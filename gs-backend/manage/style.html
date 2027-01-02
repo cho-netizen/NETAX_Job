@@ -691,6 +691,17 @@
   .tc-scen{ display:inline-flex; gap:6px; align-items:center; padding:4px 6px; margin:0 6px; border:1px dashed var(--line); border-radius:8px; }
   /* 세액 계산은 화면 아래에 늘 떠 있게 */
   #view-taxcalc :is([data-action="run-transfer"], [data-action="run-gift"], [data-action="run-inheritance"]){ position:sticky; bottom:10px; z-index:6; max-width:360px; box-shadow:0 2px 12px rgba(0,0,0,.28); }
+  /* [2027-01-02] 아래 빈자리를 여백(padding)으로 두면 붙박이 「세액 계산」이 그만큼 떠올라 칸을 덮었다(휴대폰 82px) — 빈자리를 글 끝 상자로 옮겨 단추는 바닥에 붙인다 */
+  #view-taxcalc .taxcalc-body{ padding-bottom:0; scroll-padding:12px 0 64px; } #view-taxcalc .taxcalc-body::after{ content:""; display:block; height:var(--nx-fab-pad, 72px); }
+  /* [2027-01-02] 낮은 화면(taxcalc.html ③) — 세목 줄만 붙고 나머지는 밀면 함께 올라간다 / 적는 동안은 사건 머리줄·아래 메뉴·이음챗까지 접는다 */
+  #view-taxcalc.active.tc-flow{ display:block; overflow-y:auto; scroll-padding:58px 0 64px; } #view-taxcalc.tc-flow #taxCalcView{ display:block !important; } #view-taxcalc.tc-flow .taxcalc-body{ overflow:visible; }
+  #view-taxcalc.tc-flow .taxcalc-tabs{ position:sticky; top:0; z-index:7; background:var(--bg); }
+  body.tc-typing :is(#nxCaseBar, #nxPhoneBar, #nxDock, #nxSplitBar, #centerWork > #view-eumchat){ display:none !important; } body.tc-typing #centerWork > #view-taxcalc.active{ bottom:0 !important; }
+  body.tc-typing #view-taxcalc [data-action^="run-"]{ position:static; }
+  /* 손가락 화면의 「단추 최소 폭 40」이 탭을 글자보다 좁게 눌러 「양…」「종…」으로 잘렸다 — 글자 폭은 지키고 모자라면 옆으로 민다 */
+  body.lay-touch #appRoot :is(#view-taxcalc, #view-lawsearch, #view-print) :is(.taxcalc-tab, .taxcalc-subtab, .nx-tab){ min-width:max-content; flex-shrink:0; }
+  .taxcalc-field > input.tc-date-bad{ border-color:var(--taxcalc-danger) !important; background-color:var(--taxcalc-danger-bg) !important; color:var(--taxcalc-danger) !important; box-shadow:0 0 0 1px var(--taxcalc-danger); }
+  .taxcalc-field:has(> input.tc-date-bad)::after{ content:"없는 날짜입니다"; font-size:12px; font-weight:700; color:var(--taxcalc-danger); }
   :is(select, input:not([type=checkbox]):not([type=radio]))[id^="ohj"]{ min-height:36px; font-size:13.5px; padding:4px 8px; } body.lay-touch :is(select, input:not([type=checkbox]):not([type=radio]))[id^="ohj"]{ min-height:42px; }
   /* 탭 줄 끝의 접는 묶음(점검 도구 ▾) */
   .nx-fold{ position:relative; flex:0 0 auto; } .nx-fold > .nx-fp{ display:none; position:absolute; right:0; top:100%; z-index:40; min-width:170px; flex-direction:column; gap:4px; padding:6px; background:var(--panel); border:1px solid var(--line); border-radius:8px; box-shadow:0 6px 18px rgba(0,0,0,.18); } .nx-fold.open > .nx-fp{ display:flex; } .nx-fold > .nx-fp > button{ max-width:none; width:100%; text-align:left; border-radius:6px; flex:none; }
@@ -1178,6 +1189,7 @@
      position:absolute로 레이아웃 흐름에서 아예 빼서, 보이든 안 보이든 필드 자체의
      폭 계산에 전혀 영향을 못 주게 한다(입력칸 바로 아래에 살짝 뜨는 방식으로 표시). */
   .taxcalc-field-help{
+    pointer-events:none; /* [2027-01-02] 떠 있는 설명이 바로 아래 칸을 덮어, 다음 칸을 눌러도 설명이 눌리고 커서가 사라졌다 */
     display:none; position:absolute; top:100%; left:0; margin-top:2px; z-index:20;
     width:max-content; max-width:260px; padding:3px 6px; border-radius:5px;
     background:var(--panel); border:1px solid var(--taxcalc-border); box-shadow:0 2px 6px rgba(0,0,0,0.12);
@@ -1437,6 +1449,7 @@
   .taxcalc-field input[readonly], input[readonly]{ background-color:#e4e7ed; }
   input[type=text], input[type=date], input[type=password], input[type=tel], input[type=number], input[type=search], input[type=email], input[type=url], input:not([type]), select{
     height:var(--ctl-h); box-sizing:border-box; padding-top:0; padding-bottom:0; vertical-align:middle; }
+  select:not([multiple]):not([size]){ padding-top:0 !important; padding-bottom:0 !important; } /* [2027-01-02] 화면마다 따로 적은 위아래 여백 4~8px이 남아(더 센 줄·칸에 적은 모양) 높이 30·26에서 받침이 깎였다 — 높이는 칸이 정하고 글자는 저절로 가운데 온다 */
   input::placeholder, textarea::placeholder{ color:#687080; opacity:1; font-style:italic; } /* 보기 글은 옅게·기울여 실제 값과 헷갈리지 않게 */
   .taxcalc-field input::placeholder{ color:#687080; opacity:1; font-style:italic; }
   /* [2026.11.02] 고르기 칸도 입력칸과 같게 — 아직 안 고른 칸의 「선택」류 안내 줄(script.html이 data-nx-ph로 표시)은 옅게·기울여 진짜 값과 가른다. 「해당 없음」「전체」처럼 고를 수 있는 답은 보통 글자 */
