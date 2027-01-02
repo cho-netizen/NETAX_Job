@@ -8345,7 +8345,7 @@ function callClaude(body, model, cfg, effort, maxTokens, systemPrompt, apiKey) {
       if (block.name === 'get_building_price_index_tables') {
         // [2026-12-16 양코 포섭] year(2001~2025)를 주면 그 해 고시 표(엔진 BLDG_HIST_ — 조견표 2부-08)
         const yr_ = Number((block.input || {}).year) || 0;
-        if (yr_ && yr_ < 2026) { let t_; try { t_ = getUiCalcEngine_().listBuildingPriceTablesByYearJS(yr_); } catch (e) { t_ = { error: '그 해 표를 못 읽음: ' + e.message }; } return { type: 'tool_result', tool_use_id: block.id, content: JSON.stringify(t_) }; }
+        if (yr_ && yr_ !== 2026) { let t_; try { t_ = getUiCalcEngine_().listBuildingPriceTablesByYearJS(yr_); } catch (e) { t_ = { error: '그 해 표를 못 읽음: ' + e.message }; } return { type: 'tool_result', tool_use_id: block.id, content: JSON.stringify(t_) }; }
         return { type: 'tool_result', tool_use_id: block.id, content: JSON.stringify(toolGetBuildingPriceIndexTables()) };
       }
 
@@ -8358,10 +8358,10 @@ function callClaude(body, model, cfg, effort, maxTokens, systemPrompt, apiKey) {
           const eng_ = getUiCalcEngine_();
           // [2026-12-16 양코 포섭] baseDate가 2026년 전이면 그 해 고시(2001~2025)·2000년 이전은 2001 고시 × 기준율(시행령 §164⑤)
           const bd_ = String(input.baseDate || '').slice(0, 10);
-          if (block.name === 'calculate_building_standard_price' && /^\d{4}-\d{2}-\d{2}$/.test(bd_) && Number(bd_.slice(0, 4)) < 2026) resultObj = eng_.calculateBuildingStandardPriceByDateJS(input);
+          if (block.name === 'calculate_building_standard_price' && /^\d{4}-\d{2}-\d{2}$/.test(bd_)) resultObj = eng_.calculateBuildingStandardPriceByDateJS(input);
           else resultObj = block.name === 'calculate_building_standard_price'
             ? eng_.calculateBuildingStandardPriceJS(input.structureName, input.useNo, input.officialLandPricePerSqm, input.builtYear, input.floorAreaSqm, input.taxType, input.adjustmentNos)
-            : eng_.calculateBuildingStandardPriceMultiJS(input.rows, input.officialLandPricePerSqm, input.taxType);
+            : eng_.calculateBuildingStandardPriceMultiJS(input.rows, input.officialLandPricePerSqm, input.taxType, bd_);
           if (resultObj && resultObj.error && /구조명|용도번호/.test(resultObj.error)) resultObj.error += ' — get_building_price_index_tables로 정확한 구조명·용도번호를 먼저 확인하세요.';
         } catch (e) {
           resultObj = block.name === 'calculate_building_standard_price'
@@ -10583,47 +10583,47 @@ function improveReportRebuildSoon() {
  */
 var NX_NIGHT_T0_ = 0; // [2026.11.13 5차 재점검 C] 새벽 2시 묶음이 시작한 때 — 맨 끝 단계(장부 건강표)가 구글 실행 한도 6분 안에서만 돌게
 function runNightlyChiefManager() {
-  NX_NIGHT_T0_ = Date.now(); const uwT0 = NX_NIGHT_T0_; try { PropertiesService.getScriptProperties().setProperty('SV_START_밤 점검(2시)', Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyyMMdd')); } catch (e) {} // [2026-12-24] 시작 표시 — 끝 기록이 없으면 도중에 끊긴 것(SelfInnov.js sv_beats_)
+  OG_NIGHT_BAD_ = []; og_nightSave_(); NX_NIGHT_T0_ = Date.now(); const uwT0 = NX_NIGHT_T0_; try { PropertiesService.getScriptProperties().setProperty('SV_START_밤 점검(2시)', Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyyMMdd')); } catch (e) {} // [2026-12-24] 시작 표시 — 끝 기록이 없으면 도중에 끊긴 것(SelfInnov.js sv_beats_)
   // [2026-12-01 무료 몫] 걸린 시간은 끝에서 하루 합에(배포 점검이 이 본문 글자를 읽어 감싸지 않음)
-  try { runNightlySystemAudit(); } catch (err) { console.error('야간 점검 실패: ' + err.message); }
-  try { processImprovementRequests(); } catch (err) { console.error('개선요구사항 처리 실패: ' + err.message); }
+  try { runNightlySystemAudit(); } catch (err) { og_nightFail_('야간 점검', err); }
+  try { processImprovementRequests(); } catch (err) { og_nightFail_('개선요구사항 처리', err); }
   // [2026.10.09] 템플릿 점검(Sonnet)은 야간 자동 실행을 멈추고 "템플릿다듬기" 화면 버튼으로만 돈다 —
   // 세무사님 결정(시스템 루틴은 토큰 0). 함수·버튼은 그대로 있다.
   // [2026.10.20] 세무사님 "중복이면 정리하자" — '오늘의 요약.md'(기본 작업폴더) 새벽 생성을 멈춘다. 내용(경과지 마감 현황·어젯밤
   // 자기점검 한 줄·은퇴한 admin 안내)이 대시보드 "📋 사건 경과·마감 현황" 카드·"시스템 자기점검" 줄과 겹쳤다.
   // [2026.09 신규] 사건 폴더 안의 현금영수증 파일을 매일 밤 훑어 자문내역에 자동 기록.
-  try { runCashReceiptScan_(); } catch (err) { console.error('현금영수증 자동 인식 실패: ' + err.message); }
-  try { booking_nightlyLinkReview_(); } catch (err) { console.error('예약 연결 후보 점검 실패: ' + err.message); } // [2026.10.30] 사건에 안 이은 확정 예약 ↔ 같은 고객 새 사건 짝(토큰 0)
-  try { ensureDailyReminderTrigger_(); } catch (err) { console.error('아침 알림 트리거 확인 실패: ' + err.message); } // [2026.10.22]
+  try { runCashReceiptScan_(); } catch (err) { og_nightFail_('현금영수증 자동 인식', err); }
+  try { booking_nightlyLinkReview_(); } catch (err) { og_nightFail_('예약 연결 후보 점검', err); } // [2026.10.30] 사건에 안 이은 확정 예약 ↔ 같은 고객 새 사건 짝(토큰 0)
+  try { ensureDailyReminderTrigger_(); } catch (err) { og_nightFail_('아침 알림 트리거 확인', err); } // [2026.10.22]
   // [2026.10.09] 토큰 0 자가점검 — 세무사님이 버그로 AI와 씨름하지 않도록 job이 매일 밤 스스로 확인
-  try { runSelfCheck_(); } catch (err) { console.error('자가점검 실패: ' + err.message); }
+  try { runSelfCheck_(); } catch (err) { og_nightFail_('자가점검', err); }
   // [2026.10.13] 서류 정리 회귀시험(토큰 0) — 밤마다 8건씩, 7일에 표본 한 바퀴
-  try { docRegressRunNightly_(false); } catch (err) { console.error('서류 회귀시험 실패: ' + err.message); }
+  try { docRegressRunNightly_(false); } catch (err) { og_nightFail_('서류 회귀시험', err); }
   // [2026.10.09] 개선 후보 보고서(토큰 0) — 자가점검 다음에 만들어야 그 결과까지 담긴다
   // [2026.10.13] 환경 감시(토큰 0)는 오래 걸릴 수 있어(법령 11개·주간 정찰) 이 묶음(6분 제한) 안에서 돌리지 않고 새벽 4시 따로 돈다 —
   // 여기서는 그 시간 트리거가 있는지만 확인해 없으면 만든다. 감시가 끝나면 개선 후보 보고서를 다시 만들어 결과를 싣는다.
-  try { envEnsureTrigger_(); } catch (err) { console.error('환경 감시 트리거 확인 실패: ' + err.message); }
-  try { cpPrereadEnsureTrigger_(); } catch (err) { console.error('서류 미리 읽기 트리거 확인 실패: ' + err.message); } // [2026.10.23 속도 S4]
+  try { envEnsureTrigger_(); } catch (err) { og_nightFail_('환경 감시 트리거 확인', err); }
+  try { cpPrereadEnsureTrigger_(); } catch (err) { og_nightFail_('서류 미리 읽기 트리거 확인', err); } // [2026.10.23 속도 S4]
   // [2026.10.13] AI 회의 위원 API 점검은 새벽 5시 별도 트리거(Federation.js aiFederationNightly) — 있는지만 확인
-  try { aiFedEnsureTrigger_(); } catch (err) { console.error('AI 회의 트리거 확인 실패: ' + err.message); }
+  try { aiFedEnsureTrigger_(); } catch (err) { og_nightFail_('AI 회의 트리거 확인', err); }
   // [2026.10.20] 지침 무료 AI 점검(제미니, 바뀐 지침만)은 새벽 3시 별도 트리거(SysAudit.js runSysAuditAiNightly) — 있는지만 확인
-  try { sysAuditEnsureTrigger_(); } catch (err) { console.error('지침 AI 점검 트리거 확인 실패: ' + err.message); }
+  try { sysAuditEnsureTrigger_(); } catch (err) { og_nightFail_('지침 AI 점검 트리거 확인', err); }
   // [2026.10.20] 지침·템플릿 정비 판정(KnowHow.js, 토큰 0) — 자기점검 다음·개선 후보 보고서 앞(보고서에 판정이 실리게)
-  try { if (typeof knhNightly_ === 'function') knhNightly_(); } catch (err) { console.error('지침·템플릿 정비 판정 실패: ' + err.message); }
+  try { if (typeof knhNightly_ === 'function') knhNightly_(); } catch (err) { og_nightFail_('지침·템플릿 정비 판정', err); }
   // [2026.10.21] 노하우 폴더 목록 색인(_색인.json)을 실제 파일 목록과 맞춘다(KnowHow.js, 토큰 0 — 바뀐 파일만 읽음)
-  try { if (typeof knhIdxNightly_ === 'function') knhIdxNightly_({ budgetMs: 40000 }); } catch (err) { console.error('노하우 색인 맞추기 실패: ' + err.message); }
+  try { if (typeof knhIdxNightly_ === 'function') knhIdxNightly_({ budgetMs: 40000 }); } catch (err) { og_nightFail_('노하우 색인 맞추기', err); }
   // [2026-12-24 RSI 고침] 보고서(운영 213초)를 여기서 만들면 묶음이 구글 6분 한도에 걸려 뒤쪽 일과 끝 기록이 빠졌다 — 뒤에서 따로 한 번(자기 6분)
-  try { bgEnqueue_('improve_report', {}, 'improve_report', '밤 점검 뒤 보고서'); } catch (err) { console.error('개선 후보 보고서 예약 실패: ' + err.message); }
+  try { bgEnqueue_('improve_report', {}, 'improve_report', '밤 점검 뒤 보고서'); } catch (err) { og_nightFail_('개선 후보 보고서 예약', err); }
   // [2026.09.15 신규] 홈택스 매출내역 엑셀(0_NX_0 폴더)도 매일 밤 같이 확인 — 세무사님이
   // 새 파일을 올려두면 다음날 밤 자동으로 반영된다(수동 버튼도 별도로 있음).
-  try { receipt_importHometaxExports_(); } catch (err) { console.error('홈택스 수금 가져오기 실패: ' + err.message); }
+  try { receipt_importHometaxExports_(); } catch (err) { og_nightFail_('홈택스 수금 가져오기', err); }
   // [2026.09.16 신규] 보고서 모음(모아보기)이 매번 실시간 재스캔하지 않고 인덱스 파일만 읽도록
   // 바꿨다 — 저장/발행 시점에 그 건만 즉시 반영되지만, 혹시 놓친 변경(수동 삭제 등)이 있어도
   // 매일 밤 전체를 다시 훑어 인덱스를 바로잡는 안전망.
-  try { rh_rebuildReportIndexFull_(); } catch (err) { console.error('보고서 인덱스 재구성 실패: ' + err.message); }
+  try { rh_rebuildReportIndexFull_(); } catch (err) { og_nightFail_('보고서 인덱스 재구성', err); }
   // [2026.11.04 혼자 도는 ③④⑤⑥] 법정기한 모으기·미수·멈춘 사건·완료 사건 공유 정리 — AutoWatch.js, 결과는 대시보드 「답하실 것」
   // [2026-12-10 기장 서버 나누기] 기장 거래처 사업자 상태(밤)는 기장 서버 자기 예약(새벽 2시)으로 옮김 — gs-backend/BookkeepRoutes.js bkNight_
-  try { if (typeof awNightly_ === 'function') awNightly_(); } catch (err) { console.error('혼자 도는 점검 실패: ' + err.message); }
+  try { if (typeof awNightly_ === 'function') awNightly_(); } catch (err) { og_nightFail_('혼자 도는 점검', err); }
   try { if (typeof uwAddRun_ === 'function') uwAddRun_('밤 점검(2시)', Date.now() - uwT0); } catch (e) {}
 }
 
@@ -10762,6 +10762,9 @@ function handleGetNightlyStatus(body) {
 
   // [2026.10.20] '오늘의 요약' 줄 제거 — 새벽 생성을 멈췄다(runNightlyChiefManager 참고). 마감은 대시보드 "⏰ 마감임박 작업"(사건 기록 법정일)에서 본다 — 같은 날 "📋 사건 경과·마감 현황" 카드도 낡은 경과지 자료라 뺐다.
 
+  // [2027-01-02] 줄마다 결과를 볼 자리(OrgSeat.js) — 이상이 나오면 누가 처리하는지 화면과 아침 브리핑에 함께 보인다
+  try { const nf = og_nightItem_(); if (nf) items.push(nf); } catch (e) {}
+  items.forEach(function (i) { if (!i.team && !/^밤 일 실패/.test(i.label)) i.team = og_nightRow_(i.label); });
   return { items: items, allOk: items.every(function (i) { return i.ok; }) };
 }
 
