@@ -34,6 +34,11 @@
   .login-box .login-pub input{ width:auto; margin:0; flex:none; }
   .login-err{ color:var(--danger); font-size:12px; margin-top:8px; min-height:16px; }
 
+  .login-box .login-opening{ display:none; color:var(--navy); font-size:15px; font-weight:700; padding:14px 0; }
+  #loginGate.opening .login-opening{ display:block; }
+  #loginGate.opening :is(form, .login-err){ display:none; }
+  .login-re{ margin:0 0 14px; font-size:13.5px; line-height:1.6; color:var(--ink); word-break:keep-all; }
+
   /* ===== 3단 레이아웃 ===== */
   #appRoot{ display:none; height:100%; }
   #appRoot.shown{ display:flex; }
@@ -124,6 +129,8 @@
   /* [2026.11.01] 오른쪽 아래 떠 있는 단추(넥스·펜·메모·?)가 화면 맨 아래 내용(처리개요 「저장」 등)을 가리던 것 — 화면마다 끝까지 내려도 단추 위로 올라오게 아래 여백을 둔다.
      통째로 스크롤하는 화면은 화면 자체에, 칸이 나뉜 화면은 오른쪽 아래 끝에 닿는 스크롤 칸에. */
   #centerWork > .view{ padding-bottom:var(--nx-fab-pad, 72px); }
+  body:not(.lay-phone) #centerWork > #view-casedesk{ padding-bottom:max(24px, var(--nx-fab-pad, 72px)); } /* [2027-01-02] 묶음이 덮는 만큼만(menudock.html pad_) */
+  body:not(.lay-phone) #view-taxcalc{ --nx-fab-pad:16px; } /* 계산기는 맨 아래에 늘 붙어 있는 단추 줄이 있다 */
   /* [2026-11-14] 이 줄이 위 「#centerWork > .view」(더 센 규칙)에 져서 아홉 화면 모두 맨 아래 72px 빈칸이 남아 있었다 — 같은 세기로 앞에 #centerWork > 를 붙임(세무사님 "일곱화면도 고치고 커밋하라") */
   #centerWork > #view-ai, #centerWork > #view-workmanage, #centerWork > #view-clientmanage, #centerWork > #view-docs, #centerWork > #view-taxcalc, #centerWork > #view-reportwriter, #centerWork > #view-memo-text, #centerWork > #view-reporthub{ padding-bottom:0; }
   /*  화면 아래 빈칸을 걷은 대신, 떠 있는 단추 밑에 오는 굴리는 칸·쓰는 칸 안쪽에 72px — 끝까지 굴리거나 써도 단추 위로 올라온다.
@@ -194,6 +201,7 @@
   body.nx-split.nx-top-band #nxTopBand{ display:flex; top:0; }
   body.nx-split.nx-eum-band #nxEumBand{ display:flex; bottom:0; }
   body.nx-split.nx-top-band #nxCaseBar{ visibility:hidden; }
+  body.nx-split.nx-top-band #centerWork > .view:not(#view-eumchat){ visibility:hidden; } /* [2027-01-02] 접은 위 칸의 글이 이음챗 위에 얹혀 보이던 것 */
   body.nx-split.nx-eum-band #centerWork > #view-eumchat{ visibility:hidden; }
   @media print{
     body.nx-split #centerWork > #view-eumchat, body.nx-split #nxSplitBar, body.nx-split .nx-band{ display:none !important; }
@@ -408,6 +416,11 @@
   body.nx-split #view-eumchat:has(.ec-wrap:not(.narrow):not(.list-hidden)) .ec-rooms{ margin-top:36px; }
   body.nx-split #view-eumchat:has(.ec-wrap:not(.narrow)) #ecTop{ min-height:36px; padding-top:2px; padding-bottom:2px; }
   body.nx-split #ecModes{ top:18px; }
+  /* [2027-01-02] 손가락 화면은 단추가 40px라 36px 줄에서 위가 잘리고 첫 고객 줄이 덮였다 — 그만큼 높게 */
+  body.nx-split.lay-touch #view-eumchat:has(.ec-wrap:not(.narrow):not(.list-hidden)) .ec-head{ height:46px; min-height:46px; }
+  body.nx-split.lay-touch #view-eumchat:has(.ec-wrap:not(.narrow):not(.list-hidden)) .ec-rooms{ margin-top:46px; }
+  body.nx-split.lay-touch #view-eumchat:has(.ec-wrap:not(.narrow)) #ecTop{ min-height:46px; }
+  body.nx-split.lay-touch #ecModes{ top:23px; }
   .view-body{ padding:0 22px 24px; }
 
   /* [2026.09 버그수정] 접힌 상태 배경이 #f1f2f5로 중앙 작업영역 배경(--bg:#e9eaee)과 거의
@@ -424,6 +437,11 @@
   #sideAI:not(.expanded){ width:6px; border-left:none; }
   @media (pointer:coarse){ #sideAI:not(.expanded){ width:14px; } }
   #sideAI:not(.expanded):hover{ background:var(--gold); }
+  /* [2027-01-02] 태블릿 — 넥스를 여는 오른쪽 띠에 이름을 쓰고, 접는 단추에도 「접기」라고 쓴다 */
+  body.lay-tablet #sideAI:not(.expanded), body.lay-tablet #sideAI.expanded:not(.pinned):not(.nx-big){ width:26px; }
+  body.lay-tablet #sideAI:not(.expanded)::after{ content:'넥스 펴기'; position:absolute; inset:0; display:flex; align-items:center; justify-content:center; writing-mode:vertical-rl; text-orientation:upright; font-size:13px; font-weight:700; letter-spacing:2px; color:#fff; pointer-events:none; }
+  body.lay-tablet .nxai.mode-side #nxAiCollapse{ width:auto; padding:0 10px; white-space:nowrap; }
+  body.lay-tablet .nxai.mode-side #nxAiCollapse::before{ content:'접기 '; font-size:13px; }
   #sideAI.expanded.pinned{ width:var(--ai-w, min(320px, 88vw)); }
   #sideAI.expanded:not(.pinned){ width:6px; overflow:visible; z-index:1000; border-left:none; }
   @media (pointer:coarse){ #sideAI.expanded:not(.pinned){ width:14px; } }
@@ -592,11 +610,15 @@
   .nx-chip.fix{ background:var(--navy); color:#fff; }
   .nx-chip.prov{ background:#f7efd9; color:var(--gold-ink); border:1px solid var(--gold-light); }
   .nx-chip.blank{ background:transparent; color:var(--danger); border:1px dashed var(--danger); }
-  .toast{ position:fixed; bottom:24px; left:50%; transform:translateX(-50%); background:var(--navy);
-    color:#fff; padding:10px 18px; border-radius:8px; font-size:13.5px; z-index:999; opacity:0; transition:opacity .2s; pointer-events:none; }
+  /* [2027-01-02] 알림 글은 위쪽 가운데 — 아래에 두니 떠 있는 단추 묶음·휴대폰 아래 메뉴·방금 쓴 칸과 겹쳐 끝이 안 읽혔다. 물음 창이 떠 있어도 그 위에 보인다 */
+  .toast{ position:fixed; top:calc(12px + env(safe-area-inset-top, 0px)); left:50%; transform:translateX(-50%); background:var(--navy); width:max-content; max-width:min(620px, calc(100vw - 24px)); box-sizing:border-box;
+    color:#fff; padding:10px 18px; border-radius:8px; font-size:13.5px; line-height:1.5; text-align:center; word-break:keep-all; overflow-wrap:anywhere; box-shadow:0 4px 16px rgba(0,0,0,.3); z-index:10050; opacity:0; transition:opacity .2s; pointer-events:none; }
   .toast.shown{ opacity:1; }
+  /* [2027-01-02] 물음 창 — Enter가 누를 단추(커서가 놓인 것)가 보이게, 손가락 기기는 44px로 */
+  #nxDialogOverlay button:focus{ outline:3px solid var(--gold); outline-offset:2px; }
+  body.lay-touch #nxDialogOverlay .modal-body button{ min-height:44px; min-width:64px; }
   /* [2026.11.03] 기다림 띠(script.html nxWait_) — 세무사님 "기다리는 동안 지루하지 않도록" → "권장안대로 하자". 알림(토스트) 바로 위 가운데, 끝남 알림은 오른쪽 아래 떠 있는 단추 위 */
-  #nxWaitBar{ position:fixed; bottom:76px; left:50%; transform:translateX(-50%); z-index:998; width:min(440px, calc(100vw - 32px));
+  #nxWaitBar{ position:fixed; bottom:76px; left:50%; transform:translateX(-50%); z-index:1002; width:min(440px, calc(100vw - 32px));
     background:var(--panel, #fff); color:var(--ink, #222); border:1px solid var(--line); border-left:4px solid var(--gold); border-radius:8px;
     box-shadow:0 4px 14px rgba(0,0,0,.14); padding:8px 12px; font-size:13.5px; line-height:1.5; }
   #nxWaitBar[hidden], #nxWaitDone[hidden]{ display:none; }
@@ -611,7 +633,7 @@
   #nxWaitBar .nw-act{ display:flex; gap:8px; justify-content:flex-end; margin-top:4px; }
   #nxWaitBar.mini{ width:auto; max-width:calc(100vw - 32px); padding:4px 10px; cursor:pointer; }
   #nxWaitBar.mini .nw-bar, #nxWaitBar.mini .nw-slow, #nxWaitBar.mini .nw-see, #nxWaitBar.mini .nw-act{ display:none; }
-  #nxWaitDone{ position:fixed; right:16px; bottom:72px; z-index:998; max-width:min(360px, calc(100vw - 32px)); display:flex; gap:10px; align-items:center;
+  #nxWaitDone{ position:fixed; right:16px; bottom:80px; z-index:1002; max-width:min(360px, calc(100vw - 32px)); display:flex; gap:10px; align-items:center;
     background:var(--navy); color:#fff; border-radius:8px; padding:9px 12px; font-size:13.5px; box-shadow:0 4px 14px rgba(0,0,0,.18); }
   #nxWaitDone.fail{ background:#b3261e; }
   #nxWaitDone button{ background:#fff; color:var(--navy); border:none; border-radius:6px; padding:3px 10px; font:inherit; font-weight:700; cursor:pointer; }
@@ -900,8 +922,9 @@
   .scan-tray-item .name{ font-size:12px; color:var(--ink); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
   .scan-tray-item button{ border:none; background:none; cursor:pointer; font-size:15px; color:var(--sub); padding:2px 6px; }
   .scan-tray-item button:hover{ color:var(--danger); }
-  .ghost-btn:disabled{ opacity:0.5; cursor:not-allowed; }
-  button[aria-disabled="true"]{ opacity:0.5; cursor:help; }
+  .ghost-btn:disabled{ opacity:0.72; filter:grayscale(1); cursor:not-allowed; } /* [2027-01-02] 꺼진 단추 글자가 너무 흐려(2.5~3.1 대 1) 읽히게 — 대신 색을 빼 꺼진 것을 알림 */
+  button[aria-disabled="true"]{ opacity:0.72; filter:grayscale(1); cursor:help; }
+  html.nx-dark .nxai.mode-side :is(.nxai-empty, .nxai-history-hint){ color:#aab4c8; } /* 어두운 화면의 넥스 안내 글 */
 
   /* ===== 메모 ===== */
   .memo-toolbar{ display:flex; align-items:center; gap:8px; min-height:44px; padding:6px 12px; border-bottom:1px solid var(--line); flex-shrink:0; background:#f9fafb; flex-wrap:wrap; }
@@ -1354,8 +1377,9 @@
   #nxCoverQr[data-k=chat] .nm, #nxCoverGateQr .q[data-k=chat] .nm{ color:#0B5A32; background:#CDF0DB; }
   #nxCoverQr[data-k=home] .nm, #nxCoverGateQr .q[data-k=home] .nm{ color:#8A3209; background:#FFDFC9; }
   #nxCoverQr[data-k=pay] .nm, #nxCoverGateQr .q[data-k=pay] .nm{ color:#4B1F86; background:#E7DBFA; }
-  body.lay-cover.nx-cv-qr .nx-cv-hint.left, body.lay-cover.nx-cv-qr .nx-cv-hint.up, #nxCoverGateQr button{ left:auto; right:3px; writing-mode:vertical-rl; text-orientation:upright; transform:none; padding:8px 3px; border-radius:10px; }
+  body.lay-cover.nx-cv-qr .nx-cv-hint.left, body.lay-cover.nx-cv-qr .nx-cv-hint:is(.up, .down), #nxCoverGateQr button{ left:auto; right:3px; writing-mode:vertical-rl; text-orientation:upright; transform:none; padding:8px 3px; border-radius:10px; }
   body.lay-cover.nx-cv-qr .nx-cv-hint.left{ top:8px; }
+  body.lay-cover.nx-cv-qr .nx-cv-hint.down{ top:calc(50% - 30px); } /* [2027-01-02] QR 윗부분을 덮던 안내를 오른쪽 여백으로 */
   body.lay-cover.nx-cv-qr .nx-cv-hint.up, #nxCoverGateQr button{ top:auto; bottom:8px; }
   body.lay-cover #view-dashboard .view-head{ padding:8px 10px 4px; }
   body.lay-cover #view-dashboard .view-head h2{ font-size:17px; }

@@ -140,15 +140,16 @@
   function room_(){ var r = dock.getBoundingClientRect(); return { w:Math.max(1, window.innerWidth - r.width), h:Math.max(1, window.innerHeight - r.height) }; }
   function put_(x, y){ var z = zoom_(); dock.style.left = x / z + 'px'; dock.style.top = y / z + 'px'; } // x·y = 화면 px
   var work_ = document.getElementById('centerWork');
-  function blocks_(x, y, w, h){ // 그 자리에 늘 붙어 있는 칸·단추가 있나(밀면 비켜 나는 목록 속 단추는 세지 않음)
+  function blocks_(x, y, w, h, all){ // all: 밀면 비켜 나는 단추까지 셈 · 그 자리에 늘 붙어 있는 칸·단추가 있나(밀면 비켜 나는 목록 속 단추는 세지 않음)
     for (var i = 0; i <= 7; i++) for (var j = 0; j <= 3; j++){
       var el = document.elementsFromPoint(x + 1 + (w - 2) * i / 7, y + 1 + (h - 2) * j / 3).filter(function(n){ return n !== work_ && work_.contains(n); })[0];
-      var c = el && el.closest('button, input, select, textarea, canvas, a[href], [contenteditable="true"]'); if (!c || !work_.contains(c)) continue;
-      for (var p = c.parentElement, s = false; p && p !== work_ && !s; p = p.parentElement) s = p.scrollHeight > p.clientHeight + 4 && /auto|scroll/.test(getComputedStyle(p).overflowY);
+      var c = el && el.closest('button, input, select, textarea, canvas, a[href], [contenteditable="true"]'); if (!c || !work_.contains(c)) continue; if (all) return true;
+      for (var p = c, s = false, k = false; p && p !== work_ && !s && !k; p = p.parentElement){ var cs = getComputedStyle(p); k = /sticky|fixed/.test(cs.position); s = !k && p !== c && p.scrollHeight > p.clientHeight + 4 && /auto|scroll/.test(cs.overflowY); } // k: 밀어도 따라다니는 붙박이 줄(「세액 계산」 줄) 안의 단추 — 밀려 비켜나지 않는다
       if (!s) return true;
     }
     return false;
   }
+  var spot_ = { key:'', t:0, q:null };
   function auto_(){
     var nd = document.body.classList.contains('cd-desk'), av = nd && work_.querySelector('.view.active:not(#view-eumchat)'), r = dock.getBoundingClientRect(), a = (av || work_).getBoundingClientRect(), G = 8; if (!r.width || !a.width) return;
     var right = a.right, ai = document.getElementById('sideAI'), n = ai && ai.classList.contains('expanded') ? ai.getBoundingClientRect() : null;
@@ -157,12 +158,22 @@
     var at = [0.78, 0.7, 0.62, 0.54, 0.46, 0.38, 0.86].map(function(y){ return [1, y]; });
     if (nd) at.unshift([1, 1]); // [2027-01-02] 새 배치 — 보는 화면의 오른쪽 맨 아래가 글을 가장 덜 가린다(아래로 더 밀 수 있는 자리)
     for (var x = 20; x >= 0; x--) at.push([x / 20, 0]);
-    var hit = at.filter(function(q){ return !blocks_(L + W * q[0], T + H * q[1], r.width, r.height); })[0] || at[0];
+    // [2027-01-02] 화면을 막 열었을 때(4초 안, 내용이 차는 동안)는 밀리는 목록 속 단추(「모두 요청」)도 가리지 않는 오른쪽 끝자리를 먼저 찾고, 그 뒤엔 그 자리에 머문다(누를 때마다 옮겨 다니지 않게)
+    var key = [av && av.id, Math.round(a.width), Math.round(a.height), Math.round(right)].join(), free = function(all){ return function(q){ return !blocks_(L + W * q[0], T + H * q[1], r.width, r.height, all); }; };
+    if (key !== spot_.key){ spot_ = { key:key, t:Date.now(), q:null }; setTimeout(again_, 1300); setTimeout(again_, 3400); }
+    var fresh = Date.now() - spot_.t < 4000; if (!fresh && spot_.q) at.unshift(spot_.q);
+    var hit = (fresh && at.filter(function(q){ return q[0] === 1 && q[1] > 0; }).filter(free(true))[0]) || at.filter(free(false))[0] || at[0]; spot_.q = hit;
     put_(L + W * hit[0], T + H * hit[1]);
   }
-  function place_(){ var p = pos_(), m; if (!p){ auto_(); return; } m = room_(); put_(p.x * m.w, p.y * m.h); }
+  function place_(){ var p = pos_(), m; if (!p) auto_(); else { m = room_(); put_(p.x * m.w, p.y * m.h); } pad_(); }
+  // [2027-01-02] 묶음이 작업 칸 맨 아래에 있으면 본문 끝에 그 높이만큼 빈자리를 둔다 — 끝까지 내리면 마지막 글·단추가 묶음 위로 올라온다. 위쪽에 있으면 비우지 않는다
+  function pad_(){
+    var b = document.body, r = dock.getBoundingClientRect(), av = work_.querySelector('.view.active:not(#view-eumchat)'), a = (av && av.getClientRects().length ? av : work_).getBoundingClientRect(), v = ''; // 위아래로 나눈 화면은 위 칸 바닥을 잰다
+    if (!b.classList.contains('lay-phone') && r.width && r.right > a.left && r.left < a.right && a.bottom - r.bottom < 60 && r.top < a.bottom) v = Math.max(16, Math.round((a.bottom - r.top + 10) / zoom_())) + 'px';
+    if (b.style.getPropertyValue('--nx-fab-pad') !== v){ if (v) b.style.setProperty('--nx-fab-pad', v); else b.style.removeProperty('--nx-fab-pad'); }
+  }
   function home_(){ try { localStorage.removeItem('nx_dock_pos_' + lay_()); } catch (e) {} place_(); }
-  var pt = null, again_ = function(){ clearTimeout(pt); pt = setTimeout(function(){ if (!drag && pop.hidden && !pos_()) auto_(); }, 260); }; // 화면·창이 바뀌면 다시 가늠(끌어다 놓으신 자리는 그대로)
+  var pt = null, again_ = function(){ clearTimeout(pt); pt = setTimeout(function(){ if (!drag && pop.hidden && !pos_()) auto_(); if (!drag) pad_(); }, 260); }; // 화면·창이 바뀌면 다시 가늠(끌어다 놓으신 자리는 그대로)
 
   function btn_(icon, text, title){
     var b = document.createElement('button'); b.type = 'button'; b.className = 'nx-dk'; b.title = title; b.setAttribute('aria-label', title);

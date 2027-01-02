@@ -305,6 +305,12 @@
     try { if (window.matchMedia('(pointer: coarse)').matches) return true; } catch (e) {}
     return !nxPcOs_() && navigator.maxTouchPoints > 0;
   }
+  // [2027-01-02] 터치 되는 노트북 — 배치는 PC 그대로 두고, 손가락으로 처음 누른 뒤부터 단추만 손가락 크기(40px)로 키운다(이 창에 기억)
+  var nxTouched_ = false; try { nxTouched_ = sessionStorage.getItem('nxTouched') === '1'; } catch (e) {}
+  document.addEventListener('pointerdown', function(e){
+    if (nxTouched_ || e.pointerType !== 'touch') return; nxTouched_ = true; try { sessionStorage.setItem('nxTouched', '1'); } catch (x) {}
+    if (!nxFinger_()) setTimeout(nxApplyLayout_, 400); // 지금 누르는 단추가 손가락 밑에서 움직이지 않게 누름이 끝난 뒤에
+  }, true);
   function nxDevice_(){
     if (!nxFinger_()) return 'pc';
     // 짧은 쪽은 눕혀도 바뀌지 않는다. 접는 폰은 펼친 뒤에도 screen 값이 늦게 바뀌므로 창이 더 크면 창을 따른다
@@ -362,6 +368,10 @@
     //  예전 결정 「태블릿 화면 나누기처럼 크기·비율만 맞는 큰 기기에서 뜨면 안 됨」은 그대로: 화면 나누기는 창 한 변이 화면 끝까지 닿고, 팝업은 두 변 모두 작게 떠 있다.
     if (nxTabletPopup_()) return true;
     if (window.nxDeviceModel && !/^SM-F7/i.test(window.nxDeviceModel)) return false;
+    // [2027-01-02] 펼친 폰을 위아래로 나눈 창(412x450)도 네모나 커버로 잘못 알았다 — 펼친 화면 너비를 그대로 쓰면서 기기 화면이 창보다 1.5배 넘게 길면 나눈 창이다.
+    //  접고 펼 때는 기기 화면 크기가 늦게 바뀌므로(아래 설명) 잠깐 이렇게 보일 수 있는데, 크기가 바뀌면 다시 재어(아래 resize·1.2초 뒤) 바로잡는다.
+    var sS = Math.min(screen.width || 0, screen.height || 0), sL = Math.max(screen.width || 0, screen.height || 0);
+    if (sS && sL / sS > 1.6 && window.innerWidth >= sS * 0.96 && window.innerWidth <= sS * 1.04 && window.innerHeight < sL * 0.67) return false;
     // 워치 화면(짧은 쪽 240 미만, 거의 정사각·원형)도 작은 정사각으로 본다(2026.10.22 — 150부터)
     function squareSmall(w, h){ var s = Math.min(w, h), l = Math.max(w, h); return s >= 150 && s <= 640 && l <= 760 && l / s <= 1.45; }
     // 화면 크기(screen) 값은 접고 펼칠 때 늦게 바뀌어(시험에서 펼친 크기인데 커버로 판정) 쓰지 않고 실제 창 크기만 본다.
@@ -397,8 +407,10 @@
     ['pc', 'tablet', 'phone'].forEach(function(s){ document.body.classList.toggle('lay-' + s, s === st); });
     // lay-wide 눕힌 태블릿(가운데와 오른쪽 두 창이 들어감) · lay-touch 손가락으로 누르는 배치 · lay-short 세로가 낮음(눕힌 휴대폰, 낮게 줄인 창)
     var bc = document.body.classList, ih = window.innerHeight;
-    bc.toggle('lay-wide', st === 'tablet' && !nxStep_(window.innerWidth, 1200, !bc.contains('lay-wide')));
-    bc.toggle('lay-touch', nxFinger_());
+    var wasWide = bc.contains('lay-wide'); bc.toggle('lay-wide', st === 'tablet' && !nxStep_(window.innerWidth, 1200, !wasWide));
+    // [2027-01-02] 가로에서 나란히 있던 넥스 창이 세로로 돌리면 사건창 절반을 덮었다 — 세로로 바뀌면 접는다(오른쪽 「넥스 펴기」 띠를 누르면 다시 열림)
+    if (wasWide && st === 'tablet' && !bc.contains('lay-wide')) setTimeout(function(){ var s = document.getElementById('sideAI'); if (s && !bc.contains('lay-wide') && s.classList.contains('expanded') && !s.classList.contains('pinned') && !s.classList.contains('nx-big')) s.classList.remove('expanded'); }, 300);
+    bc.toggle('lay-touch', nxFinger_() || nxTouched_);
     bc.toggle('lay-short', st !== 'pc' ? ih < 500 : ih < (bc.contains('lay-short') ? 580 : 560));
     if (typeof nxFontZoomApply_ === 'function') nxFontZoomApply_(); // [2026.11.11] 글자 크기 — 배치별 기본값이 있어 배치가 바뀌면 다시 맞춘다
     var cover = st === 'phone' && nxIsCoverScreen_();
@@ -508,6 +520,7 @@
     if (kind === 'suggest'){ if (typeof nxSuggestOpen_ === 'function') nxSuggestOpen_(); return; }
     if (kind === 'help'){ var h = document.getElementById('globalHelpBtn'); if (h) h.click(); return; }
     var url = NX_FIELD_URLS_[kind]; if (!url) return;
+    if (kind === 'memo'){ var av = nxCbActiveView_(); try { sessionStorage.setItem('nxMemoCase', /^(casedesk|casehandling)$/.test(av) && window.NX_NOW_ && NX_NOW_.cid || ''); } catch (e) {} } // 보던 사건을 통화 메모에 먼저 골라 둔다(번호만 — 이름은 넘기지 않음)
     if (typeof nxSideMenuPeek_ === 'function') nxSideMenuPeek_(false);
     location.href = url;
   }
@@ -1180,10 +1193,11 @@
   function nxOutboxBar_(){
     var a = nxOutboxRead_(), sending = a.filter(function(j){ return j.state === 'sending'; }), failed = a.filter(function(j){ return j.state === 'failed'; });
     var bar = document.getElementById('nxOutboxBar');
-    if (!sending.length && !failed.length){ if (bar) bar.remove(); return; }
+    var down = !!window.nxNetDown_; // [2027-01-02] 인터넷이 끊기면 그렇다고 바로 알린다(gasbridge.html — 이어지면 저절로 보냄)
+    if (!sending.length && !failed.length && !down){ if (bar) bar.remove(); return; }
     if (!bar){
       bar = document.createElement('div'); bar.id = 'nxOutboxBar'; bar.setAttribute('role', 'status');
-      bar.style.cssText = 'position:fixed; left:12px; bottom:12px; z-index:9000; max-width:min(440px, calc(100vw - 24px)); padding:7px 10px; border-radius:8px; font-size:12px; line-height:1.5; box-shadow:0 2px 8px rgba(0,0,0,.18);';
+      bar.style.cssText = 'position:fixed; left:8px; bottom:12px; z-index:9000; max-width:min(440px, calc(100vw - 16px)); padding:7px 10px; border-radius:8px; font-size:12px; line-height:1.5; box-shadow:0 2px 8px rgba(0,0,0,.18);';
       bar.addEventListener('click', function(ev){
         var b = ev.target.closest && ev.target.closest('[data-ob-act]'); if (!b) return;
         var act = b.getAttribute('data-ob-act'), id = b.getAttribute('data-ob-id');
@@ -1193,17 +1207,34 @@
       });
       document.body.appendChild(bar);
     }
+    bar.style.zIndex = down ? 10001 : 9000; bar.style.pointerEvents = failed.length ? 'auto' : 'none'; // 보내는 동안은 누름이 통과한다(뒤의 단추가 눌리게)
     if (failed.length){
       bar.style.background = '#fff4f3'; bar.style.border = '1px solid #b3261e'; bar.style.color = '#4a1410';
-      bar.innerHTML = '<b style="color:#b3261e;">저장 안 됨 ' + failed.length + '건</b>' + (sending.length ? ' · 저장 중 ' + sending.length + '건' : '')
+      bar.innerHTML = (down ? '<div><b>인터넷이 끊겼습니다</b> — 이어지면 저절로 보냅니다</div>' : '') + '<b style="color:#b3261e;">저장 안 됨 ' + failed.length + '건</b>' + (sending.length ? ' · 저장 중 ' + sending.length + '건' : '')
         + failed.slice(0, 4).map(function(j){ return '<div style="overflow-wrap:anywhere;">▪ ' + esc(j.label) + ' — ' + esc(j.err || '') + '</div>'; }).join('')
         + (failed.length > 4 ? '<div>그 밖 ' + (failed.length - 4) + '건</div>' : '')
         + '<div style="margin-top:4px; display:flex; gap:6px;"><button type="button" class="save-btn sm" data-ob-act="retry">다시 보내기</button><button type="button" class="ghost-btn sm" data-ob-act="drop">지우기</button></div>';
+    } else if (down){
+      bar.style.background = '#fff6dd'; bar.style.border = '1px solid #b98a1e'; bar.style.color = '#4a3508';
+      bar.innerHTML = '<b>인터넷이 끊겼습니다</b> — 이어지면 저절로 ' + (sending.length ? '보냅니다(보낼 것 ' + sending.length + '건)' : '보냅니다');
     } else {
       bar.style.background = '#fff'; bar.style.border = '1px solid var(--line, #d9dde5)'; bar.style.color = 'inherit';
       bar.textContent = '저장 중 ' + sending.length + '건 — 다른 일을 하셔도 됩니다';
     }
+    nxOutboxPlace_();
   }
+  // [2027-01-02] 띠 자리 — 왼쪽 목록 맨 아래 단추(새 고객·새 수금…)와 휴대폰 아래 메뉴를 덮지 않게 그 위로 올린다
+  function nxOutboxPlace_(){
+    var bar = document.getElementById('nxOutboxBar'); if (!bar) return;
+    var H = window.innerHeight, top = H, z = bar.offsetWidth ? bar.getBoundingClientRect().width / bar.offsetWidth : 1;
+    ['frListFoot', 'cdListFoot', 'nxPhoneBar'].forEach(function(id){ var e = document.getElementById(id), r = e && e.getBoundingClientRect(); if (r && r.height && r.left < 40 && r.bottom > H - 140) top = Math.min(top, r.top); });
+    var b = Math.round((H - top + (top < H ? 6 : 12)) / (z || 1)) + 'px'; if (bar.style.bottom !== b) bar.style.bottom = b;
+  }
+  document.addEventListener('nx-net', function(e){
+    nxOutboxBar_(); if (e.detail && e.detail.down) { nxWaitTick_(); return; }
+    toast('인터넷이 이어졌습니다');
+    nxOutboxRead_().forEach(function(j){ if (j.state === 'failed' && /인터넷/.test(j.err || '')) nxOutboxSend_(j); }); // 끊겨서 못 보낸 것만
+  });
   // 창을 다시 열었을 때 — 못 보낸 것(보내는 중에 창이 닫힘)은 다시 보내고, 실패한 것은 띠로 보인다. 로그인 뒤에만(10-14 장애)
   function nxOutboxResume_(){
     var tok = null; try { tok = sessionStorage.getItem('nxManageSessionToken'); } catch (e) {}
@@ -1445,7 +1476,8 @@
     var h = '<div class="nw-top"><span class="nw-name">' + nxWaitEsc_(j.name) + more + '</span><span class="nw-sec">' + (med ? '보통 ' + (med < 1000 ? '1초 안' : nxWaitSec_(med)) + ' · ' : '') + nxWaitSec_(el) + ' 지남</span>'
       + (nxWait_.mini ? '<span class="nw-sec">· 눌러서 펼치기</span>' : '') + '</div>';
     if (med) h += '<div class="nw-bar"><i style="width:' + Math.min(100, Math.round(el / med * 100)) + '%"></i></div>';
-    if (med && el > med * 2) h += '<div class="nw-slow">평소보다 오래 걸립니다 — 구글 서버가 느립니다. 다른 화면으로 가셔도 끝나면 알려 드립니다.</div>';
+    if (window.nxNetDown_) h += '<div class="nw-slow"><b>인터넷이 끊겼습니다</b> — 이어지면 저절로 보냅니다.</div>';
+    else if (med && el > med * 2) h += '<div class="nw-slow">평소보다 오래 걸립니다 — 구글 서버가 느립니다. 다른 화면으로 가셔도 끝나면 알려 드립니다.</div>';
     if (el >= 10000){
       if (!nxWait_.seeList || now - nxWait_.seeAt > 4000){ nxWait_.seeList = nxWaitSeeList_(); nxWait_.seeAt = now; nxWait_.seeIdx++; }
       var sl = nxWait_.seeList;
@@ -1558,7 +1590,33 @@
   };
   function nxRunAfterLogin_(){ nxInDone_ = true; var q = nxAfterLogin_.splice(0); q.forEach(function(fn){ try { fn(); } catch (e) {} }); }
 
+  // [2027-01-02] 로그인이 끝나면(12시간) 화면을 새로 열지 않고 그 자리에서 비밀번호만 다시 받는다 — 적던 글은 뒤에 그대로 있고, 못 보낸 저장은 로그인 뒤 저절로 이어서 보낸다.
+  //  로그인 창은 처음 들어올 때의 그 창이 화면을 통째로 가린다(뒤 화면은 눌리지도 글자판이 닿지도 않음). 비밀번호는 어디에도 남기지 않는다.
+  //  「로그인 필요」로 거절된 요청은 서버가 실행하지 않은 것이라 다시 보내도 두 번 저장되지 않는다.
+  var nxRe_ = { on: false, p: null, done: null, n: 0 };
+  function nxReauth_(){
+    if (nxRe_.p) return nxRe_.p;
+    nxRe_.on = true; nxRe_.n = 0; nxRe_.p = new Promise(function(r){ nxRe_.done = r; });
+    var gate = function(){ if (window.nxReGate_) window.nxReGate_(); };
+    // 워치로 기억된 기기는 묻지 않고 새 로그인 표를 받는다. 1분 안에 두 번째면 비밀번호 창으로(소리 없이 되풀이하지 않게)
+    var wt = null, last = 0; try { wt = localStorage.getItem('nxWatchTok'); last = Number(sessionStorage.getItem('nxWatchReloadAt') || 0); } catch (e) {}
+    if (wt && Date.now() - last > 60000){
+      try { sessionStorage.setItem('nxWatchReloadAt', String(Date.now())); } catch (e) {}
+      google.script.run.withSuccessHandler(function(r){ if (r && r.ok && r.token) nxReDone_(r.token); else { if (r && /무효|기한/.test(r.message || '')) try { localStorage.removeItem('nxWatchTok'); } catch (e) {} gate(); } }).withFailureHandler(gate).manageApp_deviceLogin(wt);
+    } else gate();
+    return nxRe_.p;
+  }
+  function nxReDone_(tok){
+    manageAppSessionToken_ = tok; try { sessionStorage.setItem('nxManageSessionToken', tok); } catch (e) {}
+    if (window.nxReGateOff_) window.nxReGateOff_();
+    var d = nxRe_.done; nxRe_.on = false; nxRe_.p = null; nxRe_.done = null; if (d) d();
+    setTimeout(nxAuthNotesFlush_, 4000);
+  }
   function callGasRaw_(action, payload){
+    if (nxRe_.on){ // 로그인 창이 떠 있는 동안 — 저장은 기다렸다 보내고, 화면이 혼자 되풀이해 읽는 것은 쌓지 않는다(밤새 켜 둔 화면)
+      if (action !== 'ai_log_bug' && (nxIsWrite_(action, payload) || (!(payload && payload._bg) && nxRe_.n++ < 20))) return nxReauth_().then(function(){ return callGasRaw_(action, payload); });
+      var ew = new Error('AUTH_REQUIRED'); ew.nxAction = action; return Promise.reject(ew);
+    }
     // 보낼 함 저장(_ob)은 뒤에서 — 단추를 막거나 위 진행 막대를 켜지 않는다(아래 띠 「저장 중」이 대신 알림)
     // [2026-12-01] _bg = 화면이 혼자 부르는 뒤 일(이음챗 새 글 확인·마무리 등) — 세무사님 「이음챗이 열려있을때 아무 채팅도 하지 않는데 진행중 표시가 계속」:
     //  이음챗 화면이 20초마다 새 글을 job 서버(한 번에 5~10초)에 물으면서 위 진행 막대를 켜, 막대가 거의 늘 켜져 있었다. 뒤 일은 막대·기다림 띠·단추 막기를 하지 않는다
@@ -1587,15 +1645,14 @@
           if (res && res.error === 'AUTH_REQUIRED'){
             var hadTok = null; try { hadTok = sessionStorage.getItem('nxManageSessionToken'); } catch (e) {}
             if (!hadTok || !sentTok || sentTok !== hadTok){
-              if (hadTok) nxAuthNote_('늦게 온 거절 무시', action + ' — 보낼 때 ' + (sentTok ? '다른 표' : '표 없음') + ', 지금 표는 그대로 둠');
+              if (sentTok && (nxRe_.on || hadTok)){ (nxRe_.on ? nxReauth_() : Promise.resolve()).then(function(){ return callGasRaw_(action, payload); }).then(resolve, reject); return; } // 앞 로그인 표로 보냈던 것 — 새 표로 다시 보낸다
+              if (hadTok) nxAuthNote_('늦게 온 거절 무시', action + ' — 보낼 때 표 없음, 지금 표는 그대로 둠');
               var ea = new Error('AUTH_REQUIRED'); ea.nxAction = action; reject(ea); return;
             }
           }
           if (res && res.error === 'AUTH_REQUIRED'){
-            // 세션 토큰이 없거나 만료됨 — 다시 로그인하도록 강제.
+            // 로그인 표가 끝남 — 그 자리에서 다시 로그인하게 한다(nxReauth_)
             try{ sessionStorage.removeItem('nxManageSessionToken'); }catch(e){}
-            // [2026.10.22] 워치로 기억된 기기면 알림 없이 다시 들어간다(워치 열쇠로 새 로그인 표를 받음)
-            // [2026-11-17] 단 1분 안에 두 번째면 멈추고 알린다 — 무엇 때문이든 소리 없이 다시 열기를 되풀이하지 않게
             var hasWatch = false; try { hasWatch = !!localStorage.getItem('nxWatchTok'); } catch (e) {}
             var lastWatchReload = 0; try { lastWatchReload = Number(sessionStorage.getItem('nxWatchReloadAt') || 0); } catch (e) {}
             var again = hasWatch && Date.now() - lastWatchReload < 60000;
@@ -1605,8 +1662,7 @@
             var tokExp = 0; try { tokExp = Number(String(sentTok || '').split('.')[0]) || 0; } catch (e) {}
             var naturalExpiry = tokExp > 0 && Date.now() >= tokExp - 5000;
             if (!naturalExpiry || again) nxAuthNote_(hasWatch ? (again ? '워치 다시 열기 멈춤(1분 안 두 번째)' : '워치 열쇠로 다시 열기') : '로그인 만료 알림', action + (tokExp ? ' — 표 만료 ' + new Date(tokExp).toLocaleString('ko-KR') : ''));
-            if (hasWatch && !again){ try { sessionStorage.setItem('nxWatchReloadAt', String(Date.now())); } catch (e) {} location.reload(); return; }
-            nxAlert_('로그인이 만료되었습니다. 다시 로그인해주세요.').then(function(){ location.reload(); });
+            nxReauth_().then(function(){ return callGasRaw_(action, payload); }).then(resolve, reject);
             return;
           }
           if (res && res.error){ var er = new Error(res.error); er.nxAction = action; er.nxRes = res; reject(er); }
@@ -1628,10 +1684,24 @@
   // 맨 위에 "n-xxxx.script.googleusercontent.com에 삽입된 페이지 내용:" 같은 불필요한 안내를
   // 강제로 붙인다 — 이건 페이지 코드로는 절대 없앨 수 없는 브라우저 자체 보안 표시라, 네이티브
   // 대화상자 자체를 안 쓰고 화면 안에 직접 그리는 커스텀 대화상자로 전부 바꾼다.
+  // [2027-01-02] 확인 창 글자판 — Enter는 커서가 놓인 단추를 따른다(「취소」에 놓고 쳐도 「확인」이 되던 것). 창이 뜬 바로 그 Enter(꾹 누른 것·0.3초 안)와
+  //  한글을 짓는 중의 Enter는 듣지 않는다(단추를 Enter로 누르면 그다음 물음까지 한꺼번에 넘어가던 것). 떠 있던 창을 새 창이 밀어내면 앞 창은 「취소」로 닫는다.
+  function nxDialogOld_(){ var o = document.getElementById('nxDialogOverlay'); if (!o) return; if (o._nxCancel) o._nxCancel(); else o.remove(); }
+  function nxDialogKeys_(overlay, onEnter, onEsc){
+    var at = Date.now();
+    var onKey = function(e){
+      if (e.key !== 'Enter' && e.key !== 'Escape') return;
+      if (e.isComposing || e.keyCode === 229) return;
+      e.preventDefault();
+      if (e.key === 'Escape') { if (!e.repeat) onEsc(); return; }
+      if (e.repeat || Date.now() - at < 300) return;
+      var b = document.activeElement; onEnter(b && b.tagName === 'BUTTON' && overlay.contains(b) ? b : null);
+    };
+    document.addEventListener('keydown', onKey); overlay._nxKey = onKey; overlay._nxCancel = onEsc;
+  }
   function nxDialog_(opts){
     return new Promise(function(resolve){
-      var old = document.getElementById('nxDialogOverlay');
-      if (old) old.remove();
+      nxDialogOld_();
       var overlay = document.createElement('div');
       overlay.id = 'nxDialogOverlay';
       overlay.className = 'modal-overlay';
@@ -1650,7 +1720,7 @@
         '</div>';
       document.body.appendChild(overlay);
       var finish = function(val){
-        document.removeEventListener('keydown', onKey);
+        document.removeEventListener('keydown', overlay._nxKey);
         overlay.remove();
         resolve(val);
       };
@@ -1666,13 +1736,10 @@
       if (primaryIdx === -1) primaryIdx = opts.buttons.length - 1;
       var cancelIdx = opts.buttons.findIndex(function(b){ return b.isCancel; });
       if (cancelIdx === -1) cancelIdx = 0;
-      var onKey = function(e){
-        if (e.key === 'Enter') finish(opts.buttons[primaryIdx].value);
-        else if (e.key === 'Escape') finish(opts.buttons[cancelIdx].value);
-      };
-      document.addEventListener('keydown', onKey);
-      var primaryBtn = overlay.querySelector('[data-nx-val="' + primaryIdx + '"]');
-      if (primaryBtn) primaryBtn.focus();
+      var firstBtn = overlay.querySelector('[data-nx-val="' + (opts.danger ? cancelIdx : primaryIdx) + '"]');
+      nxDialogKeys_(overlay, function(b){ b = b || (opts.danger ? null : overlay.querySelector('[data-nx-val="' + primaryIdx + '"]')); if (b) b.click(); else if (firstBtn) firstBtn.focus(); },
+        function(){ finish(opts.buttons[cancelIdx].value); });
+      if (firstBtn) firstBtn.focus();
     });
   }
   // 기존 네이티브 alert()과 같은 자리에 그대로 쓰도록 이름을 맞춘다.
@@ -1682,28 +1749,39 @@
   // 네이티브 confirm()과 달리 Promise<boolean>을 돌려준다 — 호출부는
   // `if (!confirm(x)) return;` 대신 `nxConfirm_(x).then(function(ok){ if(!ok) return; ... })`로 바꿔야 한다.
   // 앱 전체의 "저장이 왼쪽·취소가 오른쪽" 관례에 맞춰 확인을 먼저 놓는다.
-  function nxConfirm_(message, title){
-    return nxDialog_({ title: title || '확인', message: message, buttons: [
-      { label: '확인', value: true, className: 'save-btn', primary: true },
+  //  셋째 인자 { ok: '지우기', danger: true } — ok는 단추 이름, danger면 처음 커서를 「취소」에 둔다. danger를 안 적어도 지우기·고객에게 나가는 문자를 묻는 글이면 그렇게 한다.
+  var NX_DANGER_RE_ = /되돌릴 수 없|(지울|삭제할|비울|버릴|거둘)까요|(지우|삭제하)(시겠|겠)|지웁니다|(사라|버려)집니다|저장하지 않은|고객에게[^]{0,60}갑니다|방으로 (보냅|나갑)니다|바로 올릴까요|문자[^]{0,24}(나갑|보냅|발송|보낼까요)|보낼까요[^]{0,40}문자/;
+  function nxConfirm_(message, title, opt){
+    opt = opt || {};
+    var danger = opt.danger === undefined ? NX_DANGER_RE_.test(String(message || '')) : !!opt.danger;
+    return nxDialog_({ title: title || '확인', message: message, danger: danger, buttons: [
+      { label: opt.ok || '확인', value: true, className: opt.danger ? 'btn danger' : 'save-btn', primary: true },
       { label: '취소', value: false, className: 'ghost-btn', isCancel: true }
     ] });
   }
   // [2026.11.01] 기본서(닐슨 4 일관성) — 확인 창은 이 화면 창(nxConfirm_) 하나로. 「확인하면 이어서 하던 일」이 바로 답을 받아야 하는 곳은
   //  처음 누를 땐 창만 띄우고(false), [확인]을 누르면 같은 단추를 한 번 더 눌러 준다(그때는 true) — 부르는 쪽 코드를 바꾸지 않아도 된다.
   var nxGateOk_ = {};
-  function nxConfirmGate_(key, message, title){
+  // 적은 것이 있을 때 세 갈래로 묻는 창 — 'save'(저장하고) · 'drop'(버리고) · null(머무르기)
+  function nxLeave3_(message, title){
+    return nxDialog_({ title: title || '저장하지 않은 내용', message: message, stack: true, buttons: [
+      { label: '저장하고 닫기', value: 'save', className: 'save-btn', primary: true },
+      { label: '적은 것 버리기', value: 'drop', className: 'btn danger' },
+      { label: '머무르기', value: null, className: 'ghost-btn', isCancel: true }
+    ] });
+  }
+  function nxConfirmGate_(key, message, title, opt){
     if (nxGateOk_[key]){ delete nxGateOk_[key]; return true; }
     var b = nxPressed_ && Date.now() - nxPressed_.at < 1500 ? nxPressed_.el : null;
     if (!b) return window.confirm(message); // 단추 없이 불린 경우(드묾)만 브라우저 창
-    nxConfirm_(message, title).then(function(ok){ if (ok && b.isConnected){ nxGateOk_[key] = true; b.click(); delete nxGateOk_[key]; } });
+    nxConfirm_(message, title, opt).then(function(ok){ if (ok && b.isConnected){ nxGateOk_[key] = true; b.click(); delete nxGateOk_[key]; } });
     return false;
   }
   // 네이티브 prompt()도 같은 이유(iframe 안내문구)로 못 쓴다 — 입력칸이 있는 커스텀 대화상자로
   // 대체. 네이티브 prompt()과 달리 Promise<string|null>을 돌려준다(취소=null).
   function nxPrompt_(message, defaultValue, title){
     return new Promise(function(resolve){
-      var old = document.getElementById('nxDialogOverlay');
-      if (old) old.remove();
+      nxDialogOld_();
       var overlay = document.createElement('div');
       overlay.id = 'nxDialogOverlay';
       overlay.className = 'modal-overlay';
@@ -1724,17 +1802,13 @@
       var input = overlay.querySelector('#nxPromptInput');
       input.value = defaultValue || '';
       var finish = function(val){
-        document.removeEventListener('keydown', onKey);
+        document.removeEventListener('keydown', overlay._nxKey);
         overlay.remove();
         resolve(val);
       };
       overlay.querySelector('[data-nx-val="cancel"]').addEventListener('click', function(){ finish(null); });
       overlay.querySelector('[data-nx-val="ok"]').addEventListener('click', function(){ finish(input.value); });
-      var onKey = function(e){
-        if (e.key === 'Enter') finish(input.value);
-        else if (e.key === 'Escape') finish(null);
-      };
-      document.addEventListener('keydown', onKey);
+      nxDialogKeys_(overlay, function(b){ if (b) b.click(); else finish(input.value); }, function(){ finish(null); });
       input.focus();
       input.select();
     });
@@ -2107,21 +2181,44 @@
         .withSuccessHandler(function(res){
           btn.disabled = false; btn.textContent = btnText0;
           if (res && res.ok && res.token){
-            manageAppSessionToken_ = res.token;
-            try{ sessionStorage.setItem(STORAGE_KEY, res.token); }catch(e){}
-            enterApp();
+            input.value = '';
+            in_(res.token);
           } else {
-            err.textContent = '비밀번호가 올바르지 않습니다.';
+            err.textContent = (res && res.locked && res.message) || '비밀번호가 올바르지 않습니다.';
             input.value = '';
             input.focus();
           }
         })
         .withFailureHandler(function(e){
           btn.disabled = false; btn.textContent = btnText0;
-          err.textContent = '확인 중 오류: ' + (e && e.message ? e.message : e);
+          err.textContent = /인터넷/.test(e && e.message || '') ? e.message : '확인 중 오류: ' + (e && e.message ? e.message : e);
         })
         .manageApp_checkPassword(pw);
     }
+    function in_(tok){
+      if (nxRe_.on){ nxReDone_(tok); return; }
+      manageAppSessionToken_ = tok;
+      try{ sessionStorage.setItem(STORAGE_KEY, tok); }catch(e){}
+      enterApp();
+    }
+    // [2027-01-02] 쓰시던 중에 로그인이 끝났을 때 — 이 창을 다시 띄워 비밀번호(또는 지문)만 받는다(nxReauth_)
+    var gateEl = document.getElementById('loginGate'), reSay = null, reFocus = null, reInert = [];
+    window.nxReGate_ = function(){
+      if (!form.contains(input)) form.insertBefore(input, btn);
+      input.value = ''; err.textContent = ''; var pr = document.getElementById('loginPubRow'); if (pr) pr.style.display = 'none'; // 공용 PC를 바꾸면 화면이 새로 열려 적던 글이 없어진다
+      if (!reSay){ reSay = document.createElement('p'); reSay.className = 'login-re'; form.parentNode.insertBefore(reSay, form); }
+      reSay.textContent = '로그인한 지 오래되어 비밀번호를 다시 받습니다. 적던 글은 그대로 있고, 저장하던 것은 이어서 보냅니다.'; reSay.hidden = false;
+      fpBtn_(); reFocus = document.activeElement;
+      reInert = Array.prototype.filter.call(document.body.children, function(e){ return e !== gateEl && !e.inert && !/^(SCRIPT|STYLE)$/.test(e.tagName) && !/^(toast|nxOutboxBar)$/.test(e.id); }); reInert.forEach(function(e){ e.inert = true; });
+      gateEl.style.zIndex = 10000; gateEl.classList.remove('hidden'); input.focus();
+    };
+    window.nxReGateOff_ = function(){
+      var shown = !gateEl.classList.contains('hidden'); gateEl.classList.add('hidden'); gateEl.style.zIndex = ''; input.value = ''; input.remove(); if (reSay) reSay.hidden = true;
+      reInert.forEach(function(e){ e.inert = false; }); reInert = [];
+      if (reFocus && reFocus.isConnected && reFocus.focus) reFocus.focus(); reFocus = null;
+      if (shown) toast('다시 로그인했습니다');
+    };
+    gateEl.addEventListener('keydown', function(e){ if (nxRe_.on) e.stopPropagation(); }); // 뒤에 떠 있는 물음 창이 이 창의 Enter·Esc를 듣지 않게
     // [2026.09 버그수정] "<입장>을 직접 눌러야만 로그인된다"는 지적. button을 type="submit"으로
     // 바꿔 <form>의 표준 제출(submit) 이벤트로 Enter를 잡는 게 기본이지만, 실제 기기·브라우저
     // 환경에 따라 Enter 키 이벤트 자체가 브라우저의 "이 폼을 제출하라"는 기본동작으로 이어지지
@@ -2138,6 +2235,7 @@
 
     var savedToken = null;
     try{ savedToken = sessionStorage.getItem(STORAGE_KEY); }catch(e){}
+    gateEl.classList.remove('opening'); // 「여는 중…」(index.html) 끝
     // [2026.11.30 미니앱] 세무사님 「미니앱를 권장대로 만들로 커푸배하라」 — 봇 글의 [넥스에서 열기]로 텔레그램 안에서 열리면,
     //  텔레그램이 주소 뒤(#tgWebAppData=…)에 붙여 준 서명된 실행 값을 서버가 확인해(Telegram.js tg_webappLogin_) 비밀번호 없이 들어간다.
     //  바깥 스크립트는 싣지 않는다. 실행 값은 읽은 뒤 주소에서 지운다. 서명이 안 맞거나 세무사님이 아니면 비밀번호 창 그대로.
@@ -2170,18 +2268,17 @@
       }).withFailureHandler(function(e){ err.textContent = '확인 중 오류: ' + (e && e.message ? e.message : e); }).manageApp_deviceLogin(localStorage.getItem('nxWatchTok'));
     } else {
       input.focus();
-      // [2026.10.22] 지문 로그인 — 이 기기에서 켜 두었으면 "👆 지문으로 입장" 단추(세무사님 "지문으로")
-      if (nxFp_.ready()){
+      fpBtn_();
+    }
+    // [2026.10.22] 지문 로그인 — 이 기기에서 켜 두었으면 "👆 지문으로 입장" 단추(세무사님 "지문으로")
+    function fpBtn_(){
+      if (nxFp_.ready() && !document.getElementById('loginFpBtn')){
         var fpBtn = document.createElement('button'); fpBtn.type = 'button'; fpBtn.id = 'loginFpBtn'; fpBtn.textContent = '지문으로 입장';
         fpBtn.style.cssText = 'margin-top:10px; width:100%;';
         (form || btn).parentNode.insertBefore(fpBtn, err);
         fpBtn.addEventListener('click', function(){
           fpBtn.disabled = true; err.textContent = '';
-          nxFp_.login().then(function(tok){
-            manageAppSessionToken_ = tok;
-            try{ sessionStorage.setItem(STORAGE_KEY, tok); }catch(e){}
-            enterApp();
-          }).catch(function(e){ fpBtn.disabled = false; err.textContent = (e && e.message) || '지문 확인을 못 했습니다 — 비밀번호로 들어오세요.'; });
+          nxFp_.login().then(function(tok){ fpBtn.disabled = false; in_(tok); }).catch(function(e){ fpBtn.disabled = false; err.textContent = (e && e.message) || '지문 확인을 못 했습니다 — 비밀번호로 들어오세요.'; });
         });
       }
     }
@@ -2349,28 +2446,87 @@
   window.NX_NOW_ = window.NX_NOW_ || { cid: '', pid: '' };
   Object.defineProperty(window, 'nxLastCaseId_', { configurable: true, get: function(){ return NX_NOW_.cid; }, set: function(v){ v = String(v || ''); if (v && v !== NX_NOW_.cid) NX_NOW_.pid = ''; NX_NOW_.cid = v; } });
   // [2027-01-02] 뒤로 가기·새로고침 — 보던 화면과 사건으로 돌아온다(계획서 12번). 주소는 바꾸지 않고 이 탭 안에만 적어 둔다.
-  var nxHere_ = { last: '', on: false };
-  function nxHereNow_(){ var v = nxCbActiveView_(); return { v: v, cid: NX_NOW_.cid, pid: NX_NOW_.pid, tab: v === 'casedesk' && window.CDK_ ? CDK_.tab : v === 'bookkeep' && typeof BKB_ !== 'undefined' ? BKB_.tab : v === 'settings' && window.stHalfNow_ ? stHalfNow_() : '' }; }
+  //  [2027-01-02] 걸음마다 차례 번호(n)를 적는다 — 뒤로 가기인지 알고, 열린 창만 닫고 제자리에 남을 때는 새 걸음을 더하지 않고 그 걸음으로 되돌아온다(history.go).
+  var nxHere_ = { last: '', on: false, n: 0, guard: 0 };
+  function nxDialogUp_(){ var d = document.getElementById('nxDialogOverlay'), v = document.getElementById('ecVeil'); return !!(d || (v && !v.hidden)); }
+  function nxEumRoomNow_(){ var w = document.getElementById('ecWrap'); return w && w.classList.contains('narrow') && w.classList.contains('open') && typeof EC_ !== 'undefined' ? String(EC_.pid || '') : ''; } // 좁은 화면에서 열어 둔 대화방
+  // 맨 위에 덮인 창 하나 — { el, close() }. 화면을 통째로 덮은 창은 무엇이든 찾고, 덮지 않는 것(메뉴·도구 상자·사건 목록 서랍)은 이름으로 찾는다
+  function nxLayerTop_(){
+    var g = function(id){ return document.getElementById(id); }, seen = function(e){ return !!(e && e.getClientRects().length && getComputedStyle(e).visibility !== 'hidden'); }, b = document.body.classList;
+    var gate = g('loginGate'); if (nxRe_.on && gate) return { el: gate, close: function(){} };
+    var d = g('nxDialogOverlay'); if (seen(d)) return { el: d, close: function(){ if (d._nxCancel) d._nxCancel(); else nxLayerX_(d); } };
+    var ids = [['nxDockPop', function(){ document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); }], ['nxFieldSheet', function(){ nxFieldOpen_('close'); }]];
+    for (var i = 0; i < ids.length; i++) if (seen(g(ids[i][0]))) return { el: g(ids[i][0]), close: ids[i][1] };
+    var w = window.innerWidth, h = window.innerHeight, pts = [[w / 2, h / 2], [w / 2, h / 4], [4, h / 2], [w - 4, h / 2]], hit = null;
+    pts.some(function(p){
+      for (var e = document.elementFromPoint(p[0], p[1]); e && e !== document.body && e.id !== 'appRoot'; e = e.parentElement){
+        var cs = getComputedStyle(e); if (cs.position !== 'fixed' && !e.classList.contains('ec-veil') && !e.classList.contains('nxsl-big')) continue;
+        var r = e.getBoundingClientRect(); if (e.classList.contains('ec-veil') || e.classList.contains('nxsl-big') || (r.width >= w * 0.95 && r.height >= h * 0.9 && cs.position === 'fixed')){ hit = e; return true; }
+      }
+      return false;
+    });
+    if (hit && hit.id === 'ecVeil' && window.ecBack_) return { el: hit, close: window.ecBack_ };
+    if (hit && hit.id === 'cdVeil') return { el: hit, close: function(){ hit.click(); } };
+    if (hit && !/^(loginGate|nxPhoneBar|sideMenu|sideAI|centerWork|cdList|nxAiLiveLock)$/.test(hit.id)){
+      if (hit.id === 'cdEdit' && window.cdEditBack_) return { el: hit, close: function(){ window.cdEditBack_(); } };
+      if (hit.id === 'nxQrVeil') return { el: hit, close: nxQrClose_ };
+      return { el: hit, close: function(){ nxLayerX_(hit); } };
+    }
+    if (b.contains('lay-phone') || b.contains('lay-tablet')){ var m = g('sideMenu'); if (m && m.classList.contains('peek') && typeof nxSideMenuPeek_ === 'function') return { el: m, close: function(){ nxSideMenuPeek_(false); } }; }
+    if (window.cdEditBack_ && g('cdEdit')) return { el: g('cdEdit'), close: function(){ window.cdEditBack_(); } };
+    if (b.contains('nx-present')) return { el: document.body, close: function(){ document.body.classList.remove('nx-present'); } };
+    return null;
+  }
+  // 그 창의 닫는 단추를 누른다(적던 글을 묻는 일은 창마다 제 단추에 있다). 단추를 못 찾으면 Esc를 보낸다
+  function nxLayerX_(ov){
+    var esc = function(){ (ov.isConnected ? ov : document).dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', keyCode: 27, bubbles: true, cancelable: true })); };
+    if (ov.classList.contains('nxfv-ov')) { esc(); return; } // 파일 창은 Esc가 한 걸음씩(분리선 → 목록 → 닫기)
+    var vis = function(e){ return e.getClientRects().length > 0; }, L = Array.prototype.filter.call(ov.querySelectorAll('.modal-close, [data-close], .nxai-close, [data-doc="close"]'), vis);
+    if (!L.length) L = Array.prototype.filter.call(ov.querySelectorAll('button, [role="button"]'), function(e){ return vis(e) && /^(✕|×|닫기|취소|그만두기|돌아가기)$|^✕ ?닫기$/.test((e.textContent || '').trim()); });
+    if (L.length) L[0].click(); else esc();
+  }
+  function nxHereNow_(){ var v = nxCbActiveView_(); return { v: v, cid: NX_NOW_.cid, pid: NX_NOW_.pid, room: v === 'eumchat' ? nxEumRoomNow_() : '', tab: v === 'casedesk' && window.CDK_ ? CDK_.tab : v === 'bookkeep' && typeof BKB_ !== 'undefined' ? BKB_.tab : v === 'settings' && window.stHalfNow_ ? stHalfNow_() : '' }; }
   function nxHereTick_(){
     if (!nxHere_.on || window.nxCover || !document.getElementById('appRoot').classList.contains('shown')) return;
     var s = nxHereNow_(); if (!s.v) return; var k = JSON.stringify(s); if (k === nxHere_.last) return;
-    var p = nxHere_.last ? JSON.parse(nxHere_.last) : null, same = p && p.v === s.v && s.v !== 'casedesk';
+    var p = nxHere_.last ? JSON.parse(nxHere_.last) : null, same = p && p.v === s.v && s.v !== 'casedesk' && !(s.v === 'eumchat' && !p.room && s.room); // 좁은 화면의 대화방 열기는 한 걸음 — 뒤로 가면 목록
+    if (p && p.v === 'eumchat' && s.v === 'eumchat' && p.room && !s.room && !nxHere_.back && history.state && history.state.rm){ nxHere_.last = k; history.back(); return; } // 「목록」 단추로 나왔으면 방을 연 걸음도 거둔다
     nxHere_.last = k; try { sessionStorage.setItem('nxHere', k); } catch (e) {}
-    try { history[p && !same && !nxHere_.back ? 'pushState' : 'replaceState']({ nxHere: s }, ''); } catch (e) {} nxHere_.back = false;
+    var push = p && !same && !nxHere_.back; if (push){ nxHere_.n++; nxHere_.guard = 0; }
+    try { history[push ? 'pushState' : 'replaceState']({ nxHere: s, n: nxHere_.n, rm: push && s.v === 'eumchat' && p.v === 'eumchat' ? 1 : (!push && history.state && history.state.rm && s.room ? 1 : 0) }, ''); } catch (e) {} nxHere_.back = false;
+  }
+  // 첫 화면에서 창을 열고 뒤로 가면 앱이 통째로 닫힌다(물러날 걸음이 없어서) — 창이 떠 있는 동안만 한 걸음을 깔아 두고, 창이 닫히면 거둔다
+  function nxHereGuard_(){
+    if (!nxHere_.on || window.nxCover || nxHere_.n > 1 || (nxHere_.n === 1 && !nxHere_.guard)) return; var open = !!nxLayerTop_();
+    if (open && !nxHere_.guard && nxHere_.n === 0 && history.state && history.state.nxHere){ nxHere_.n = 1; nxHere_.guard = 1; try { history.pushState({ nxHere: history.state.nxHere, n: 1 }, ''); } catch (e) {} }
+    else if (!open && nxHere_.guard && nxHere_.n === 1 && history.state && history.state.n === 1){ nxHere_.guard = 0; history.back(); }
   }
   function nxHereGo_(s){
     if (!s || !/^[\w-]{2,40}$/.test(s.v || '') || !document.getElementById('view-' + s.v)) return;
+    if (s.v === 'eumchat'){
+      var ew = document.getElementById('ecWrap'), here = nxCbActiveView_() === 'eumchat', has = typeof EC_ !== 'undefined' && s.room && String(EC_.pid) === s.room;
+      if (ew && ew.classList.contains('narrow')){ if (!s.room) ew.classList.remove('open'); else if (has) ew.classList.add('open'); else window.nxEumWant_ = s.room; }
+      if (here && (!s.room || has)) return;
+    }
     NX_NOW_.cid = String(s.cid || ''); NX_NOW_.pid = String(s.pid || '');
     if (s.v === 'casedesk' && window.cdDesk_ && window.cdDesk_()){ if (s.cid) window.cdGo_(s.cid, s.tab); else if (s.pid) window.cdGoRoom_(s.pid); else goToView_('casedesk'); return; }
     if (s.v === 'bookkeep' && s.tab) window.nxBkWantTab_ = s.tab;
     if (s.cid && nxCbIsCaseView_(s.v)){ nxCbGo_(nxCbViewOf_(s.v), s.cid, true); return; }
     goToView_(s.v === 'settings' && s.tab === 'sys' ? 'settings-sys' : s.v);
   }
-  window.addEventListener('popstate', function(e){ var s = e.state && e.state.nxHere; if (!s || !nxHere_.on) return; if (window.cdEditBack_ && window.cdEditBack_()){ try { history.pushState({ nxHere: nxHereNow_() }, ''); } catch (x) {} return; } nxHere_.back = true; nxHereGo_(s); });
+  window.addEventListener('popstate', function(e){
+    var s = e.state && e.state.nxHere; if (!s || !nxHere_.on) return;
+    var n = e.state.n || 0, d = n - nxHere_.n; if (!d) return; // 창만 닫고 제자리로 되돌아온 것
+    if (d < 0 && !nxDialogUp_() && !(s.v === 'eumchat' && !s.room) && nxEumRoomNow_() && window.ecBack_ && window.ecBack_()){ history.go(-d); return; } // 알림 따위로 방이 곧장 열려 목록 걸음이 없을 때 — 목록부터
+    var top = d < 0 ? nxLayerTop_() : null; // 뒤로 가기는 맨 위에 열린 창부터 — 확인 창은 「취소」로, 적던 글이 있는 창은 먼저 여쭌다
+    if (top){ try { top.close(); } catch (x) {} if (nxHere_.guard){ nxHere_.n = n; nxHere_.guard = 0; } else history.go(-d); return; }
+    nxHere_.n = n; nxHere_.guard = 0; if (JSON.stringify(s) === JSON.stringify(nxHereNow_())) return;
+    nxHere_.back = true; nxHereGo_(s);
+  });
   function nxHereStart_(){ // 로그인 뒤 한 번 — 새로고침이면 보던 자리로
     var s = null, re = false; try { s = JSON.parse(sessionStorage.getItem('nxHere') || 'null'); re = (performance.getEntriesByType('navigation')[0] || {}).type === 'reload'; } catch (e) {}
     if (re && s && !window.nxCover && !nxTalkForced_() && !/^(dashboard)$/.test(s.v)) nxHereGo_(s);
-    nxHere_.on = true; setInterval(nxHereTick_, 400);
+    nxHere_.n = re && history.state && history.state.n || 0; nxHere_.on = true; setInterval(function(){ nxHereTick_(); nxHereGuard_(); nxOutboxPlace_(); }, 400);
   }
   var NX_CASE_FOLLOW_VIEWS_ = ['casehandling', 'ledger', 'lawsearch', 'docs', 'taxcalc', 'print', 'reportwriter'];
   function nxScreenCaseIdOf_(v){
@@ -3104,8 +3260,9 @@
       'body.lay-cover.nx-cv-touch .nx-cv-hint{opacity:.9}' + /* 평소엔 옅게(글을 가리지 않게), 손가락을 대면 또렷하게 */
       'body.lay-cover .nx-cv-hint[hidden]{display:none}' +
       '.nx-cv-hint.up{bottom:6px;left:50%;transform:translateX(-50%)}' +
-      '.nx-cv-hint.down{top:40px;left:50%;transform:translateX(-50%)}' +
+      '.nx-cv-hint.down{top:37px;left:50%;transform:translateX(-50%)}' +
       '.nx-cv-hint.right{left:0;top:50%;transform:translateY(-50%);border-radius:0 10px 10px 0;transform-origin:left center}' +
+      'body.lay-cover:not(.nx-watch):not(.nx-cv-intro) :is(.nx-cv-hint.right,.nx-cv-hint.left){writing-mode:vertical-rl;text-orientation:upright;padding:6px 1px;font-size:11px;letter-spacing:-1px}' + /* [2027-01-02] 옆 글자는 세워 가장자리로 — 목록 글을 덮지 않게 */
       '.nx-cv-hint.left{right:0;top:50%;transform:translateY(-50%);border-radius:10px 0 0 10px;transform-origin:right center}' +
       'body.lay-cover.nx-cv-intro .nx-cv-hint{font-size:16px;opacity:1;background:rgba(201,162,39,.95);color:#0D1B3D}' +
       'body.lay-cover .nx-cv-hint.ready{background:#c9a227;color:#0D1B3D;opacity:1}' +
@@ -3144,7 +3301,7 @@
     // ---- G1 방향 표시 — 지금 화면에서 실제로 갈 수 있는 쪽만(아래 밀기 처리와 같은 표) ----
     var MOVES_ = {
       dashboard:  { up: '↑ 밀면 넥스 말하기', down: '↓ 밀면 상담 녹음', right: '고객 →' },
-      coverqr:    { up: '↑ 밀면 넥스 말하기', down: '↓ 밀면 상담 녹음', left: '← 다음 QR' }, // [2026-12-24] QR 네 장
+      coverqr:    { up: '↑ 넥스', down: '↓ 녹음', left: '← 다음 QR' }, // [2026-12-24] QR 네 장
       ai:         { up: '↑ 밀면 요약', down: '↓ 밀면 상담 녹음', right: '고객 →', left: '← 소리/글' },
       consult:    { up: '↑ 밀면 돌아가기', right: '고객 →' },
       clientcard: { up: '↑ 밀면 넥스 말하기', down: '↓ 밀면 상담 녹음', left: '← 돌아가기' }
