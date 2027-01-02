@@ -5,7 +5,7 @@
      · 부르는 곳: 넥스 창 「저절로 정리」·서류 화면 「저절로 정리」의 「분리선 보기」·「확인할 묶음」. -->
 <style>
   .nxsl-body{ flex:1; min-height:0; overflow:hidden auto; padding:10px 12px 24px; }
-  .nxsl-note{ padding:6px 12px; font-size:13px; border-bottom:1px solid var(--line, #ddd); display:flex; flex-wrap:wrap; gap:4px 14px; align-items:center; }
+  .nxsl-note{ padding:6px 12px; font-size:13.5px; border-bottom:1px solid var(--line, #ddd); display:flex; flex-wrap:wrap; gap:4px 14px; align-items:center; }
   .nxsl-key{ display:inline-flex; align-items:center; gap:5px; color:var(--muted, #667); white-space:nowrap; }
   .nxsl-key i{ display:inline-block; width:4px; height:15px; border-radius:2px; }
   .nxsl-flow{ display:flex; flex-wrap:wrap; align-items:stretch; row-gap:16px; user-select:none; }
@@ -13,8 +13,8 @@
   .nxsl-doc{ height:54px; padding:0 2px 3px; overflow:visible; position:relative; }
   .nxsl-name{ position:absolute; left:2px; top:0; width:250px; z-index:2; display:flex; flex-direction:column; gap:1px; }
   .nxsl-cell.one .nxsl-name{ width:132px; }
-  .nxsl-name input{ width:100%; height:25px; box-sizing:border-box; border:1px solid var(--line, #ccd); border-radius:5px; padding:0 5px; font-size:12.5px; font-weight:600; background:var(--panel, #fff); color:var(--ink, #111); }
-  .nxsl-name span{ font-size:11.5px; color:var(--muted, #667); white-space:nowrap; }
+  .nxsl-name input{ width:100%; height:25px; box-sizing:border-box; border:1px solid var(--line, #ccd); border-radius:5px; padding:0 5px; font-size:12px; font-weight:600; background:var(--panel, #fff); color:var(--ink, #111); }
+  .nxsl-name span{ font-size:12px; color:var(--muted, #667); white-space:nowrap; }
   .nxsl-name label{ cursor:pointer; }
   .nxsl-pic{ position:relative; height:180px; border:1px solid var(--line, #ccd); border-radius:4px; background:#fff; cursor:pointer; overflow:hidden; display:flex; align-items:center; justify-content:center; touch-action:pan-y; }
   .nxsl-pic img{ max-width:100%; max-height:100%; display:block; pointer-events:none; }
@@ -35,18 +35,18 @@
   .nxsl-key .q{ background:repeating-linear-gradient(180deg, #d9822b 0 4px, transparent 4px 7px); }
   .nxsl-cut.q::after{ content:'?'; position:absolute; top:26px; left:4px; width:18px; height:18px; line-height:18px; border-radius:9px; font-size:12px; font-weight:700; text-align:center; background:#d9822b; color:#fff; }
   .nxsl-cut.over i{ background:#c0392b; width:7px; }
-  .nxsl-cut b{ position:absolute; top:50%; left:3px; width:20px; height:20px; line-height:18px; border-radius:10px; text-align:center; font-size:14px; background:#eef1f7; color:#445; box-shadow:inset 0 0 0 1px #aab3c5; }
+  .nxsl-cut b{ position:absolute; top:50%; left:3px; width:20px; height:20px; line-height:18px; border-radius:10px; text-align:center; font-size:13.5px; background:#eef1f7; color:#445; box-shadow:inset 0 0 0 1px #aab3c5; }
   .nxsl-cut.g b, .nxsl-cut:hover b, .nxsl-cut:focus-visible b{ background:#20407a; color:#fff; box-shadow:none; }
   .nxsl-cut.m b{ background:#c0392b; color:#fff; box-shadow:none; }
   .nxsl-foot{ display:flex; flex-wrap:wrap; gap:6px; align-items:center; padding:9px 12px; border-top:1px solid var(--line, #ddd); background:var(--bg-soft, #f4f6fa); }
-  .nxsl-foot .st{ flex:1 1 200px; font-size:13px; min-width:0; }
+  .nxsl-foot .st{ flex:1 1 200px; font-size:13.5px; min-width:0; }
   .nxsl-foot .nxfv-btn:disabled{ opacity:.45; cursor:default; }
-  .nxsl-near{ margin-top:18px; border-top:1px solid var(--line, #ddd); padding-top:10px; font-size:13px; }
+  .nxsl-near{ margin-top:18px; border-top:1px solid var(--line, #ddd); padding-top:10px; font-size:13.5px; }
   .nxsl-near label{ display:flex; gap:7px; align-items:center; padding:3px 0; }
   .nxsl-big{ position:absolute; inset:0; z-index:5; background:var(--panel, #fff); display:flex; flex-direction:column; }
   .nxsl-big .pg{ flex:1; min-height:0; overflow:auto; text-align:center; background:#8a90a0; padding:10px; }
   .nxsl-big .pg canvas{ background:#fff; max-width:100%; }
-  .nxsl-list{ width:100%; border-collapse:collapse; font-size:13px; }
+  .nxsl-list{ width:100%; border-collapse:collapse; font-size:13.5px; }
   .nxsl-list th, .nxsl-list td{ text-align:left; padding:7px 8px; border-bottom:1px solid var(--line, #e3e6ee); white-space:nowrap; }
   .nxsl-list td.n{ white-space:normal; word-break:break-all; min-width:160px; }
   body.lay-phone .nxsl-cell{ width:104px; }
@@ -121,7 +121,7 @@
     try {
       var r = await gas(caseId, 'splitList', { deep: true }); if (W !== w) return;
       if (!r.items.length){ b.textContent = '이 사건에는 나눈 묶음 PDF가 없습니다.'; return; }
-      b.innerHTML = '<div style="margin-bottom:8px;font-size:13px;">확인할 묶음 <b>' + r.need + '</b> · 확인하신 ' + r.checked + '개 가운데 고칠 것 없이 통과 <b>' + r.clean + '</b>' + (r.checked ? '(' + Math.round(r.clean / r.checked * 100) + '%)' : '') + '</div><div style="overflow-x:auto;"><table class="nxsl-list"><tr><th>상태</th><th>원본 묶음</th><th>서류</th><th></th></tr>'
+      b.innerHTML = '<div style="margin-bottom:8px;font-size:13.5px;">확인할 묶음 <b>' + r.need + '</b> · 확인하신 ' + r.checked + '개 가운데 고칠 것 없이 통과 <b>' + r.clean + '</b>' + (r.checked ? '(' + Math.round(r.clean / r.checked * 100) + '%)' : '') + '</div><div style="overflow-x:auto;"><table class="nxsl-list"><tr><th>상태</th><th>원본 묶음</th><th>서류</th><th></th></tr>'
         + r.items.map(function(x, i){ return '<tr><td>' + (x.need ? '<b>' + esc(x.state) + '</b>' : esc(x.state)) + (x.want ? ' · 넥스가 고치는 중' : '') + '</td><td class="n">' + esc(x.name) + (x.why ? '<div style="color:var(--muted,#667);">' + esc(x.why) + '</div>' : '') + '</td><td>' + (x.docs || '') + '</td><td><button type="button" class="nxfv-btn" data-i="' + i + '">분리선 보기</button></td></tr>'; }).join('') + '</table></div>';
       b.querySelectorAll('[data-i]').forEach(function(bt){ bt.addEventListener('click', function(){ var x = r.items[+bt.getAttribute('data-i')]; SL.open({ caseId: caseId, fileId: x.orig, name: x.name, items: r.items, onClose: onClose }); }); });
     } catch (e) { if (W === w) b.textContent = '묶음 목록을 불러오지 못했습니다: ' + errText(e); }
@@ -136,11 +136,11 @@
     if (W !== w) return;
     var mine = R.items.filter(function(x){ return x.scope === 'all' || String(x.scope) === String(caseId); });
     b.innerHTML = (R.broken ? '<div style="color:#b3261e;margin-bottom:8px;">' + esc(R.broken) + '</div>' : '')
-      + '<div style="font-size:13px;margin-bottom:8px;">GAS가 서류를 잘못 알아볼 때 여기에 낱말을 적으시면 다음 서류 읽기부터 그대로 봅니다. 이미 정하신 서류 종류는 바꾸지 못합니다.</div>'
+      + '<div style="font-size:13.5px;margin-bottom:8px;">GAS가 서류를 잘못 알아볼 때 여기에 낱말을 적으시면 다음 서류 읽기부터 그대로 봅니다. 이미 정하신 서류 종류는 바꾸지 못합니다.</div>'
       + '<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;"><select data-r="kind" style="max-width:100%;"><option value="doctype">이 글이 있으면 이 서류로</option><option value="title">이 글이면 새 서류 시작</option><option value="notTitle">이 글은 서류 제목 아님</option></select>'
       + '<input data-r="word" placeholder="낱말(두 글자 이상)" style="width:180px;"><input data-r="to" list="nxslRoles" placeholder="서류 종류" style="width:150px;"><datalist id="nxslRoles">' + (R.roles || []).map(function(x){ return '<option value="' + esc(typeof x === 'string' ? x : (x.v || x.name || '')) + '">'; }).join('') + '</datalist>'
-      + '<select data-r="scope"><option value="case">이 사건만</option><option value="all">모든 사건</option></select><button type="button" class="nxfv-btn" data-r="see">바뀌는 것 보기</button></div><div data-r="out" style="margin:8px 0;font-size:13px;"></div>'
-      + (mine.length ? '<div style="overflow-x:auto;"><table class="nxsl-list"><tr><th>갈래</th><th>낱말</th><th>종류</th><th>어디에</th><th>누가</th><th></th></tr>' + mine.map(function(x){ return '<tr><td>' + esc((R.kinds || {})[x.kind] || x.kind) + '</td><td>' + esc(x.word) + '</td><td>' + esc(x.to || '') + '</td><td>' + (x.scope === 'all' ? '모든 사건' : '이 사건만') + '</td><td>' + esc(x.by || '') + '</td><td><button type="button" class="nxfv-btn" data-off="' + esc(x.id) + '">지우기</button></td></tr>'; }).join('') + '</table></div>' : '<div style="font-size:13px;">더하신 규칙이 없습니다. 지금은 원래 규칙으로만 봅니다.</div>')
+      + '<select data-r="scope"><option value="case">이 사건만</option><option value="all">모든 사건</option></select><button type="button" class="nxfv-btn" data-r="see">바뀌는 것 보기</button></div><div data-r="out" style="margin:8px 0;font-size:13.5px;"></div>'
+      + (mine.length ? '<div style="overflow-x:auto;"><table class="nxsl-list"><tr><th>갈래</th><th>낱말</th><th>종류</th><th>어디에</th><th>누가</th><th></th></tr>' + mine.map(function(x){ return '<tr><td>' + esc((R.kinds || {})[x.kind] || x.kind) + '</td><td>' + esc(x.word) + '</td><td>' + esc(x.to || '') + '</td><td>' + (x.scope === 'all' ? '모든 사건' : '이 사건만') + '</td><td>' + esc(x.by || '') + '</td><td><button type="button" class="nxfv-btn" data-off="' + esc(x.id) + '">지우기</button></td></tr>'; }).join('') + '</table></div>' : '<div style="font-size:13.5px;">더하신 규칙이 없습니다. 지금은 원래 규칙으로만 봅니다.</div>')
       + (R.canBack ? '<div style="margin-top:10px;"><button type="button" class="nxfv-btn" data-r="back">직전 판으로 되돌리기</button></div>' : '');
     var g = function(k){ return b.querySelector('[data-r="' + k + '"]'); }, out = g('out');
     var val = function(){ return { kind: g('kind').value, word: g('word').value, to: g('to').value, scope: g('scope').value }; };

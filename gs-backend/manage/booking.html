@@ -11,7 +11,7 @@
       <h3>상담신청 목록
         <span class="h-act">
           <!-- [2026.11.14] 「연결 확인」 걷음(목록 「사건 연결 (후보 ○)」와 중복) · 「+」 뗌 — 세무사님 "중복이면 없애라 … 직권등록버튼에 +는 없애라 버튼이 지저분하다" -->
-          <button type="button" id="bkRcpt" class="ghost-btn sm" title="받은 착수금·정산 가운데 현금영수증을 아직 발급하지 않은 것">영수증</button>
+          <button type="button" id="bkRcpt" class="ghost-btn sm" title="받은 착수금·정산 가운데 현금영수증을 아직 발급하지 않은 것">안 뗀 현금영수증</button>
           <button type="button" id="bkWalk" class="ghost-btn sm" title="예고 없이 오신 분 — 고객·이음챗 방·예약 줄·착수금을 한 번에 적습니다">현장접수</button>
           <button type="button" id="bkAdminToggle" class="ghost-btn sm">직권등록</button>
         </span>
@@ -256,14 +256,14 @@
     var b = bookingFind_(rowIndex); if (!b) return;
     var opts = BOOKING_RESULT_OPTS_.slice();
     if (b.result === '상담완료' || b.result === '노쇼') opts.push({ v: '지우기', t: '↩ 결과 지우기', d: '잘못 적은 결과를 지웁니다(지운 일은 메모에 남음)', sms: null });
-    var h = '<div style="font-size:13px; color:var(--sub); margin-bottom:6px;">' + esc(b.reservedDate) + ' ' + esc(b.reservedTime) + ' · ' + esc(b.name) + (b.phone ? ' · ' + esc(b.phone) : '') +
+    var h = '<div style="font-size:13.5px; color:var(--sub); margin-bottom:6px;">' + esc(b.reservedDate) + ' ' + esc(b.reservedTime) + ' · ' + esc(b.name) + (b.phone ? ' · ' + esc(b.phone) : '') +
       (b.result ? '<br>지금 결과: <b>' + esc(b.result) + '</b>' + (b.resultDate ? ' (' + esc(b.resultDate) + ')' : '') : '') + '</div>';
     opts.forEach(function(o){
       h += '<label style="display:flex; gap:8px; align-items:flex-start; padding:6px 4px; border-bottom:1px solid var(--line); cursor:pointer; font-size:13.5px;">' +
-        '<input type="radio" name="bkResPick" value="' + esc(o.v) + '" style="margin-top:3px;"><span><b>' + esc(o.t) + '</b><br><span style="color:var(--sub); font-size:12.5px;">' + esc(o.d) + '</span></span></label>';
+        '<input type="radio" name="bkResPick" value="' + esc(o.v) + '" style="margin-top:3px;"><span><b>' + esc(o.t) + '</b><br><span style="color:var(--sub); font-size:12px;">' + esc(o.d) + '</span></span></label>';
     });
     h += '<div id="bkResWhen" style="display:none; gap:8px; margin-top:8px;"><label style="font-size:12px; color:var(--sub);">새 날짜<br><input type="date" id="bkResDate"></label><label style="font-size:12px; color:var(--sub);">새 시간<br><input type="time" id="bkResTime"></label></div>' +
-      '<div id="bkResSmsRow" style="display:none; margin-top:8px; font-size:13px;"><label style="cursor:pointer;"><input type="checkbox" id="bkResSms"> 고객에게 문자 보내기</label><div id="bkResSmsText" style="color:var(--sub); font-size:12.5px; margin-top:2px;"></div></div>' +
+      '<div id="bkResSmsRow" style="display:none; margin-top:8px; font-size:13.5px;"><label style="cursor:pointer;"><input type="checkbox" id="bkResSms"> 고객에게 문자 보내기</label><div id="bkResSmsText" style="color:var(--sub); font-size:12px; margin-top:2px;"></div></div>' +
       '<label style="font-size:12px; color:var(--sub); margin-top:8px;">메모(선택)<br><textarea title="예: 다음 주 서류 가지고 다시 오기로" id="bkResMemo" rows="2" style="width:100%; box-sizing:border-box; font-family:inherit;"></textarea></label>' +
       (b.resultMemo ? '<div style="font-size:12px; color:var(--sub); white-space:pre-wrap; margin-top:4px;">지난 기록\n' + esc(b.resultMemo) + '</div>' : '') +
       '<div style="display:flex; gap:8px; margin-top:12px;"><button type="button" class="save-btn" id="bkResSave">저장</button><button type="button" class="ghost-btn" data-bk-close="1">닫기</button></div>';
@@ -329,8 +329,8 @@
   window._bkPairs = {};
   function bookingPairHtml_(key, p, mainHtml, allowDismiss){
     window._bkPairs[key] = p;
-    var why = p.근거 ? '<span style="font-size:11.5px; padding:1px 6px; border-radius:8px; border:1px solid ' + (p.강함 ? '#0D1B3D; color:#0D1B3D' : '#7a5c14; color:#7a5c14') + ';">' + esc(p.근거) + (p.강함 ? '' : ' — 동명이인일 수 있음') + '</span>' : '';
-    return '<div data-bk-pair-row="' + esc(key) + '" style="display:flex; flex-wrap:wrap; align-items:center; gap:6px; padding:6px 2px; border-bottom:1px solid var(--line); font-size:13px;">' +
+    var why = p.근거 ? '<span style="font-size:12px; padding:1px 6px; border-radius:8px; border:1px solid ' + (p.강함 ? '#0D1B3D; color:#0D1B3D' : '#7a5c14; color:#7a5c14') + ';">' + esc(p.근거) + (p.강함 ? '' : ' — 동명이인일 수 있음') + '</span>' : '';
+    return '<div data-bk-pair-row="' + esc(key) + '" style="display:flex; flex-wrap:wrap; align-items:center; gap:6px; padding:6px 2px; border-bottom:1px solid var(--line); font-size:13.5px;">' +
       '<span style="flex:1 1 220px;">' + mainHtml + ' ' + why + '</span>' +
       '<button type="button" class="save-btn" data-bk-pair-link="' + esc(key) + '" style="white-space:nowrap;">연결</button>' +
       (allowDismiss ? '<button type="button" class="ghost-btn" data-bk-pair-dismiss="' + esc(key) + '" style="white-space:nowrap;" title="이 사건은 이 예약의 후보에서 뺍니다(다시 묻지 않음)">같은 건 아님</button>' : '') + '</div>';
@@ -384,7 +384,7 @@
       var body = document.getElementById('bkModalBody'); if (!body) return;
       if (!res || res.success === false){ body.innerHTML = '<div class="empty-row">' + esc((res && res.message) || '불러오지 못했습니다') + '</div>'; return; }
       var caseLine = function(c){ return '「' + esc(c.사건명 || '') + '」 <span style="color:var(--sub); font-size:12px;">' + esc(c.고객명 || '') + ' · 만든 날 ' + esc(c.생성일 || '-') + (c.상태 ? ' · ' + esc(c.상태) : '') + '</span>'; };
-      var h = '<div style="font-size:12.5px; color:var(--sub);">이으면 이 예약의 결과가 "사건접수"가 되고, 예약 캘린더 일정은 지워집니다(사건 일정은 사건 쪽에서 관리).</div>';
+      var h = '<div style="font-size:12px; color:var(--sub);">이으면 이 예약의 결과가 "사건접수"가 되고, 예약 캘린더 일정은 지워집니다(사건 일정은 사건 쪽에서 관리).</div>';
       h += '<div class="nx-l3" style="margin:10px 0 6px;">같은 건일 수 있는 사건</div>';
       if ((res.candidates || []).length){
         res.candidates.forEach(function(c, i){ h += bookingPairHtml_('c' + i, { rowIndex: rowIndex, caseId: c.caseId, 사건명: c.사건명, bookingName: b.name, 근거: c.근거, 강함: c.강함 }, caseLine(c), true); });
@@ -409,7 +409,7 @@
     var cands = res && res.bookingCandidates;
     if (!cands || !cands.length || !res.case) return;
     window._bkPairs = {};
-    var h = '<div style="font-size:13px;">「' + esc(res.case.사건명 || '') + '」 사건을 등록했습니다. 아래 확정 예약과 같은 건이면 이어 두세요 — 이으면 예약 결과가 "사건접수"로 남습니다.</div>';
+    var h = '<div style="font-size:13.5px;">「' + esc(res.case.사건명 || '') + '」 사건을 등록했습니다. 아래 확정 예약과 같은 건이면 이어 두세요 — 이으면 예약 결과가 "사건접수"로 남습니다.</div>';
     cands.forEach(function(c, i){
       h += bookingPairHtml_('a' + i, { rowIndex: c.rowIndex, caseId: res.case.id, 사건명: res.case.사건명, bookingName: c.name, 근거: c.근거, 강함: c.강함 },
         esc(c.reservedDate) + ' ' + esc(c.reservedTime) + ' · <b>' + esc(c.name) + '</b>' + (c.phone ? ' · ' + esc(c.phone) : '') + (c.result ? ' · ' + esc(c.result) : ''), true);

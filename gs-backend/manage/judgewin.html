@@ -11,7 +11,7 @@
   .jw-chip { border:1px solid var(--line); background:var(--bg, #fff); border-radius:12px; padding:2px 9px; font-size:12px; cursor:pointer; color:var(--text, inherit); }
   .jw-chip.on { background:var(--navy, #1f2d4d); border-color:var(--navy, #1f2d4d); color:#fff; }
   .jw-list { overflow:auto; border:1px solid var(--line); border-radius:6px; flex:1; min-height:120px; }
-  .jw-item { display:block; width:100%; text-align:left; border:0; border-bottom:1px solid var(--line); background:none; padding:6px 8px; cursor:pointer; font-size:13px; color:var(--text, inherit); }
+  .jw-item { display:block; width:100%; text-align:left; border:0; border-bottom:1px solid var(--line); background:none; padding:6px 8px; cursor:pointer; font-size:13.5px; color:var(--text, inherit); }
   .jw-item small { color:var(--sub); margin-left:4px; }
   .jw-item.on { background:var(--navy, #1f2d4d); color:#fff; }
   .jw-item.on small { color:#dfe5f2; }
@@ -22,31 +22,31 @@
   .jw-fields { display:grid; grid-template-columns:repeat(auto-fill, minmax(210px, 1fr)); gap:8px 10px; }
   .jw-f { display:flex; flex-direction:column; gap:2px; min-width:0; }
   .jw-f.wide { grid-column:1 / -1; }
-  .jw-f > label { font-size:12.5px; font-weight:600; }
+  .jw-f > label { font-size:12px; font-weight:600; }
   .jw-f input, .jw-f select, .jw-f textarea { width:100%; box-sizing:border-box; }
-  .jw-from { font-size:11.5px; color:var(--sub); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .jw-from { font-size:12px; color:var(--sub); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
   .jw-from.tent { color:var(--gold, #b8860b); }
   .jw-sub { border:1px solid var(--line); border-radius:6px; padding:6px; display:flex; flex-direction:column; gap:6px; }
   .jw-subrow { display:grid; grid-template-columns:repeat(auto-fill, minmax(120px, 1fr)); gap:4px 6px; align-items:end; position:relative; padding-right:26px; }
   .jw-subrow + .jw-subrow { border-top:1px dashed var(--line); padding-top:6px; }
-  .jw-subrow label { font-size:11.5px; color:var(--sub); display:flex; flex-direction:column; gap:1px; }
+  .jw-subrow label { font-size:12px; color:var(--sub); display:flex; flex-direction:column; gap:1px; }
   .jw-subdel { position:absolute; right:0; bottom:2px; }
   .jw-actions { display:flex; flex-wrap:wrap; gap:6px; margin:10px 0 6px; align-items:center; }
   .jw-res { border-top:1px solid var(--line); padding-top:8px; display:flex; flex-direction:column; gap:8px; }
-  .jw-verdict { display:flex; flex-wrap:wrap; gap:6px; align-items:center; font-size:14px; }
-  .jw-badge { border-radius:4px; padding:2px 8px; font-weight:700; font-size:13px; }
+  .jw-verdict { display:flex; flex-wrap:wrap; gap:6px; align-items:center; font-size:13.5px; }
+  .jw-badge { border-radius:4px; padding:2px 8px; font-weight:700; font-size:13.5px; }
   .jw-badge.ok { background:#e3f1e6; color:#1d6b32; }
   .jw-badge.no { background:#fbe5e5; color:#a12626; }
   .jw-badge.tent { background:#fbf1d8; color:#8a6412; }
-  .jw-req { width:100%; border-collapse:collapse; font-size:12.5px; table-layout:fixed; }
+  .jw-req { width:100%; border-collapse:collapse; font-size:12px; table-layout:fixed; }
   .jw-req th, .jw-req td { border-bottom:1px solid var(--line); padding:4px 6px; text-align:left; vertical-align:top; }
   .jw-req col.c1 { width:30%; } .jw-req col.c2 { width:44px; } .jw-req col.c4 { width:24%; }
   .jw-req td.r { text-align:center; font-weight:700; }
   .jw-req td.law { color:var(--sub); }
-  .jw-res h4 { margin:2px 0; font-size:13px; }
-  .jw-res ul { margin:0; padding-left:18px; font-size:12.5px; }
-  .jw-res pre { white-space:pre-wrap; font-size:11.5px; max-height:220px; overflow:auto; background:var(--bg2, #f6f7f9); padding:6px; border-radius:4px; }
-  .jw-empty { color:var(--sub); font-size:13px; padding:20px 4px; }
+  .jw-res h4 { margin:2px 0; font-size:13.5px; }
+  .jw-res ul { margin:0; padding-left:18px; font-size:12px; }
+  .jw-res pre { white-space:pre-wrap; font-size:12px; max-height:220px; overflow:auto; background:var(--bg2, #f6f7f9); padding:6px; border-radius:4px; }
+  .jw-empty { color:var(--sub); font-size:13.5px; padding:20px 4px; }
   @media (max-width:700px){ .jw-body { grid-template-columns:1fr; overflow:auto; align-content:start; } .jw-left { min-height:auto; } .jw-right { min-height:auto; } .jw-list { max-height:180px; flex:none; } .jw-right { overflow:visible; } }
 </style>
 <script>
@@ -129,7 +129,7 @@
     if (x.따로창 === 'calc') { nxJwDrawCalc_(x); return; }
     if (x.따로창){
       var why = x.따로창 === 'taxRelief' ? '계산기 양도 카드의 물건·세대를 읽어 판정합니다. 장부에 적힌 사실로 바로 돌릴 수도 있습니다.' : '계산기 화면의 창으로 엽니다(그 창의 칸을 채워 판정).';
-      R.innerHTML = head + '<p style="font-size:13px;">' + why + '</p><div class="jw-actions">' +
+      R.innerHTML = head + '<p style="font-size:13.5px;">' + why + '</p><div class="jw-actions">' +
         (x.따로창 === 'taxRelief' ? '<button type="button" class="primary-btn" id="jgwRun">장부로 돌리기</button><button type="button" class="ghost-btn" id="jgwSave" disabled title="먼저 돌려 보세요">장부에 남기기</button>' : '') +
         '<button type="button" class="ghost-btn" id="jgwOther">계산기 창 열기</button></div><div id="jgwRes"></div>';
       R.querySelector('#jgwOther').onclick = function(){ nxJwOpenOld_(x.따로창); };
@@ -152,7 +152,7 @@
   function nxJwDrawCalc_(x){
     var R = document.getElementById('jgwRight');
     var html = '<div class="jw-head"><b>' + nxJwEsc_(x.이름) + '</b><span class="jw-law">' + nxJwEsc_((x.근거 || []).join(' · ')) + '</span></div>';
-    html += '<p style="font-size:12.5px; color:var(--sub); margin:0 0 8px;">넥스가 쓰는 것과 같은 계산 엔진으로 바로 돌립니다(보기만 — 장부에는 넣지 않음). * 칸은 꼭 넣을 칸, 칸 이름에 손을 대면 자세한 설명이 뜹니다.</p>';
+    html += '<p style="font-size:12px; color:var(--sub); margin:0 0 8px;">넥스가 쓰는 것과 같은 계산 엔진으로 바로 돌립니다(보기만 — 장부에는 넣지 않음). * 칸은 꼭 넣을 칸, 칸 이름에 손을 대면 자세한 설명이 뜹니다.</p>';
     html += '<div class="jw-fields">' + (x.칸 || []).map(function(f){
       var lab = nxJwCalcLabel_(f), tip = nxJwEsc_(f.이름 + ' — ' + (f.설명 || ''));
       var id = 'jw_' + f.이름.replace(/[^\w가-힣]/g, '_');
@@ -178,7 +178,7 @@
       var h = '<div class="jw-res">' + (bad ? '<div class="jw-verdict"><span class="jw-badge no">계산 못 함</span><span>' + nxJwEsc_(bad) + '</span></div>' : '') +
         (lines.length ? '<div style="overflow-x:auto;"><table class="jw-req"><tbody>' + lines.map(function(k){ var v = r[k]; return '<tr><td>' + nxJwEsc_(k) + '</td><td class="r">' + nxJwEsc_(typeof v === 'number' ? v.toLocaleString('ko-KR') : v === true ? '예' : v === false ? '아니오' : String(v)) + '</td></tr>'; }).join('') + '</tbody></table></div>' : '');
       var note = nxJwList_([].concat(r.알림 || [], r.warnings || [], r.notes || [])); if (note) h += '<h4>알림</h4>' + note;
-      h += '<details><summary style="cursor:pointer; font-size:12.5px;">계산 결과 전체 보기</summary><pre>' + nxJwEsc_(JSON.stringify(r, null, 1)) + '</pre></details></div>';
+      h += '<details><summary style="cursor:pointer; font-size:12px;">계산 결과 전체 보기</summary><pre>' + nxJwEsc_(JSON.stringify(r, null, 1)) + '</pre></details></div>';
       box.innerHTML = h;
     };
   }
@@ -211,7 +211,7 @@
     var fields = x.칸 || [];
     var html = '<div class="jw-head"><b>' + nxJwEsc_(x.이름) + '</b><span class="jw-law">' + nxJwEsc_((x.근거 || []).join(' · ')) + '</span></div>';
     var filled = Object.keys(from).length;
-    html += '<p style="font-size:12.5px; color:var(--sub); margin:0 0 8px;">' + (filled ? '장부·지난 판정에서 ' + filled + '칸을 채웠습니다. ' : '') + '모르는 칸은 비워 두면 「?」로 남고 판정은 잠정이 됩니다.</p>';
+    html += '<p style="font-size:12px; color:var(--sub); margin:0 0 8px;">' + (filled ? '장부·지난 판정에서 ' + filled + '칸을 채웠습니다. ' : '') + '모르는 칸은 비워 두면 「?」로 남고 판정은 잠정이 됩니다.</p>';
     html += '<div class="jw-fields">' + fields.map(function(f){
       var fr = from[f.이름] ? '<span class="jw-from' + (/잠정/.test(from[f.이름]) ? ' tent' : '') + '" title="' + nxJwEsc_(from[f.이름]) + '">' + nxJwEsc_(from[f.이름]) + '</span>' : '';
       if ((f.종류 === '목록' || f.종류 === '묶음') && f.속칸 && f.속칸.length){
@@ -312,7 +312,7 @@
     var todo = nxJwList_(r.할일); if (todo) h += '<h4>할 일</h4>' + todo;
     var law = nxJwList_(r.근거); if (law) h += '<h4>근거</h4>' + law;
     var note = nxJwList_([].concat(r.알림 || [], out.알림 || [])); if (note) h += '<h4>알림</h4>' + note;
-    if (r.엔진칸) h += '<details><summary style="cursor:pointer; font-size:12.5px;">계산기에 넣을 칸 보기</summary><pre>' + nxJwEsc_(JSON.stringify(r.엔진칸, null, 1)) + '</pre></details>';
+    if (r.엔진칸) h += '<details><summary style="cursor:pointer; font-size:12px;">계산기에 넣을 칸 보기</summary><pre>' + nxJwEsc_(JSON.stringify(r.엔진칸, null, 1)) + '</pre></details>';
     h += '<div style="font-size:12px; color:var(--sub);">' + nxJwEsc_(wrote ? '장부: ' + (out.장부 || '남김') : (out.장부 || '보기만 — 장부에 넣지 않음')) + '</div></div>';
     box.innerHTML = h;
   }

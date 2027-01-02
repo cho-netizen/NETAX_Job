@@ -1,6 +1,6 @@
 // 자동 생성 파일 — 직접 고치지 말 것. 원본: gs-backend/*.js, 생성: tools/build-light.js
 // 조회 시작점: work_getCases, client_getClients, client_getConsultLogs, booking_getBookings, jsonResponse, todoList_, ledgerView_, ledgerFlowBrief_, work_findCaseRow_, work_values_, caseProcRouteTax_, CP_SHEET_MEMO_ON_, eumAuth_, eumRead_, eumFastSend_, eumWait_, eumAdmLight_, eumFbCheck_, eumSeenMark_, eumDocsPub_, eumPubRep_, eumAdmRep_, tg_parseCmd_, tg_runCmd_, tg_runOnCase_, tg_caseById_, tg_send_, tg_isOwner_, tg_filter_, tg_api_
-// 포함한 최상위 선언 474개 (시트 쓰기가 들어 있는 것: bk_tab_, bk_book_, getOrCreateSubfolder_, client_ensureSheet_, work_getSheet_, ocrFileText_, tcOcrStoreFolder_, tcOcrBlob_, tcBlobText_, tcPptxText_, tc_docText_, eumSheet_, eumAdd_, eumSeenTouch_, eumSeenMark_, tg_curSheet_, tg_cur_, tg_curSet_)
+// 포함한 최상위 선언 475개 (시트 쓰기가 들어 있는 것: bk_tab_, bk_book_, getOrCreateSubfolder_, client_ensureSheet_, work_getSheet_, ocrFileText_, tcOcrStoreFolder_, tcOcrBlob_, tcBlobText_, tcPptxText_, tc_docText_, eumSheet_, eumAdd_, eumSeenTouch_, eumSeenMark_, tg_curSheet_, tg_cur_, tg_curSet_)
 
 function akReadCase_(caseId) {
   const sheet = work_getSheet_(), col = work_colMap_(sheet.getDataRange().getValues()[0]);
@@ -964,7 +964,9 @@ function ledgerView_(c) {
   const by = {}; LEDGER_STATES_.forEach(function (s) { by[s] = []; });
   rows.forEach(function (r) { (by[r.state] || (by[r.state] = [])).push(r); });
   const calcs = (Array.isArray(c.세액계산결과) ? c.세액계산결과 : []).slice(-12).map(function (e) { return { id: e.id, 구분: e.구분, 세목: e.세목 || '', 이름: e.안 ? e.안.이름 : '기본 저장본', 최종세액: e.최종세액, 계산일: e.계산일 }; }); // [2026.10.30] 안 이름·id도(⑥ 자문과 맞대어 보게)
-  return { ok: true, 사건: (c.사건명 || c.고객명 || '') + ' · ' + (c.세목 || ''), 요약: ledgerSummary_(c.id), 줄: rows, 상태별: by, 기록: (L.log || []).slice(-40), 계산저장본: calcs, 자문: ledgerAdvBrief_(c, L, true), 판정들: L.judge || {} /* [2027-01-02] 사건창 「쟁점·법령」 요건표 — 읽기만 */, 칸코드: LEDGER_ENUMS_, 서류역할: LEDGER_DOC_ROLES_, 바탕: ledgerKbView_(c.id, c), 흐름: ledgerFlowView_(c, L, rows), 도구카드: ledgerToolCard_(L), 물건: (function () { try { return ledgerObjList_(c, L); } catch (e) { return { ok: false, error: String(e && e.message || e) }; } })() }; // [2026.11.01 물건 장부] 📒 물건 탭
+  // [2027-01-02] 상황판의 예상 세금 — 처리개요와 같은 규칙(사건 세목의 기본 계산)으로 고른다. 최근 12개로 자르기 전 목록에서 찾고, 그 세목의 계산이 없으면 비운다
+  const lb = caseProcLastCalc_(c).last, baseCalc = lb ? { id: lb.id, 세목: lb.세목, 이름: '기본 저장본', 최종세액: lb.최종세액, 계산일: lb.계산일 } : null;
+  return { ok: true, 사건: (c.사건명 || c.고객명 || '') + ' · ' + (c.세목 || ''), 요약: ledgerSummary_(c.id), 줄: rows, 상태별: by, 기록: (L.log || []).slice(-40), 계산저장본: calcs, 기본계산: baseCalc, 자문: ledgerAdvBrief_(c, L, true), 판정들: L.judge || {} /* [2027-01-02] 사건창 「쟁점·법령」 요건표 — 읽기만 */, 칸코드: LEDGER_ENUMS_, 서류역할: LEDGER_DOC_ROLES_, 바탕: ledgerKbView_(c.id, c), 흐름: ledgerFlowView_(c, L, rows), 도구카드: ledgerToolCard_(L), 물건: (function () { try { return ledgerObjList_(c, L); } catch (e) { return { ok: false, error: String(e && e.message || e) }; } })() }; // [2026.11.01 물건 장부] 📒 물건 탭
 }
 
 // [2026.10.31 J — 할 일 장부 4번 "도구 카드·성적표" / 세무사님 "한번에 몽땅 완전자동모드로 끝내라"]
@@ -3609,6 +3611,14 @@ function caseIsFiledReturnFolder_(name) { return /^\s*양도\s*코리아\s*$/.te
 
 // [2026.10.17 별건·참고 하위폴더] 판례·예규·불복사례·참고자료 폴더 이름
 function caseProcRefDirName_(n) { return /불\s*복\s*사\s*례|판\s*례|예\s*규|에\s*규|질\s*의\s*회\s*신|참\s*고\s*자\s*료|관\s*련\s*법\s*령|관\s*련\s*법\s*규|관\s*련\s*법\s*률|관\s*련\s*조\s*문|해\s*석\s*사\s*례|^\s*법\s*규\s*$/.test(String(n || '')); } // [2026.10.18 정밀분석 12] 「관련법규」 폴더(고객BD 질의회신 12건)·「에규」 오타도
+
+function caseProcLastCalc_(c) {
+  const label = CASEPROC_TAX_LABEL_[c.세목];
+  const all = label ? (Array.isArray(c.세액계산결과) ? c.세액계산결과 : []).filter(function (e) { return e && e.세목 === label; }) : [];
+  // [2026.10.27 경우별 저장] `안`이 붙은 항목은 경우(안) 저장본 — 서식·현황표·검토서의 기본 숫자(last)가 되지 않는다(따로 scenarios로)
+  const res = all.filter(function (e) { return !e.안; });
+  return { list: res, last: res[res.length - 1], scenarios: all.filter(function (e) { return e.안; }) };
+}
 
 // [2026.10.15 일괄점검] 이전 작업(옛 채팅·검토)이 만든 보고서 — 결론·세액이 들어 있어 입력으로 읽으면 답을 베끼게 된다. 원시자료(의뢰서·상담 메모·번역본)는 읽는다.
 // [2026.10.22 꿰맞추기 점검 묶음1] 일반 규칙: 우리 사무소가 만든 보고서인지는 내용(사무소 상호·사업자번호 + 계산·검토 내용 — caseProcOfficeAuthoredWhy_) 먼저 보고,

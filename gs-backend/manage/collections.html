@@ -9,7 +9,7 @@
     <!-- [2026.11.01] 세무사님 "정보가 유기적으로 배치 … 관련 버튼이나 콤보박스와 같은 도구들도 마찬가지" — 찾기·기간·거르기는 제목 바로 옆 한 묶음(기간 두 칸이 갈라지지 않게), 하는 일 단추는 오른쪽 끝 -->
     <span class="tb-group" style="display:inline-flex; align-items:center; gap:6px; flex-wrap:wrap;">
       <input type="text" id="colSearchInput" class="nx-find" list="clientNameOptions" placeholder="고객 찾기" title="고객명으로 찾기">
-      <span style="display:inline-flex; align-items:center; gap:4px; white-space:nowrap;"><label for="colFromDate" class="nx-vlabel">기간</label><input type="date" id="colFromDate" title="시작일">
+      <span style="display:inline-flex; align-items:center; gap:4px; white-space:nowrap;"><label for="colFromDate" class="nx-vlabel">기간</label><select id="colQuick" aria-label="기간 고르기" title="기간을 골라 바로 바꿉니다"><option value="">모든 기간</option><option value="m">이번 달</option><option value="p">지난달</option><option value="y">올해</option><option value="x" hidden>직접</option></select><input type="date" id="colFromDate" title="시작일">
       <span style="color:var(--sub); font-size:12px;">~</span>
       <input type="date" id="colToDate" title="종료일"></span>
       <!-- [2026.11.02] 세무사님 "미연결만이라는 체크박스뒤에 별도로 콤보박스가 있는데 합쳐야 하는 거 아닌가?" — 거르기 하나(연결 여부·자료 종류를 함께 고름, 두 조건을 같이 거는 경우도 남김) -->
@@ -22,8 +22,9 @@
       </select>
     </span>
     <span style="display:inline-flex; gap:6px; margin-left:auto; flex-wrap:wrap;">
-      <button type="button" id="btnColNew" class="save-btn">+ 수금</button>
+      <button type="button" id="btnColNew" class="save-btn">새 수금</button>
       <!-- [2026-11-25] 📱 영수증 문자(receiptsms.html) — 저장한 바로 그때 보낼 수 있게 수금 줄이 아니라 폴더의 영수증 파일에서 시작한다 -->
+      <button type="button" class="ghost-btn" onclick="goToView_('eumchat'); window.ecRcptSheet_();" title="받은 착수금·정산 가운데 현금영수증을 아직 발급하지 않은 것">안 뗀 현금영수증</button>
       <button type="button" class="ghost-btn" onclick="nxReceiptSmsOpen_()" title="「1 상담사건」 폴더·사건 폴더의 현금영수증을 고객 휴대폰에 사진 문자로 보내고, 보내는 순간 수금에 적습니다">📱 영수증 문자</button>
       <button type="button" id="btnColImportHometax" class="ghost-btn" title="고객사건/0_NX_0 폴더에 내려받아 둔 홈택스 매출내역 엑셀을 읽어, 아직 목록에 없는 현금영수증만 수금 내역에 더합니다(밤에도 한 번 자동으로 돕니다)">홈택스 매출내역</button>
       <button type="button" id="btnColStats" class="ghost-btn" title="지금 걸린 조건(고객명·기간·미연결·종류) 그대로 월별·분기별·반기별·연도별 합계를 봅니다">기간별 통계</button>
@@ -51,7 +52,7 @@
     <!-- [2026.10.31] 세무사님 "기간별통계 기능을 그냥 버튼으로 만들어 버튼줄에 배치(기간 설정을 유지하면서)" — 위 단추로 열고 닫는다. 고른 단위(월·분기·반기·연)는 닫았다 열어도 그대로 -->
     <div class="card" id="colStatsCard" style="display:none;">
       <h3>기간별 통계
-        <select id="colStatPeriod" style="font-size:12.5px; font-weight:normal;">
+        <select id="colStatPeriod" style="font-size:12px; font-weight:normal;">
           <option value="month" selected>월별</option>
           <option value="quarter">분기별</option>
           <option value="half">반기별</option>
@@ -285,7 +286,7 @@
     if (noAmt.length){
       var det = document.createElement('details');
       det.className = 'col-noamt';
-      det.innerHTML = '<summary style="cursor:pointer; font-size:12.5px; color:var(--sub); padding:6px 4px;">금액 없는 기록(문자·메모) ' + noAmt.length + '건</summary>';
+      det.innerHTML = '<summary style="cursor:pointer; font-size:12px; color:var(--sub); padding:6px 4px;">금액 없는 기록(문자·메모) ' + noAmt.length + '건</summary>';
       noAmt.forEach(function(l){
         var row = document.createElement('div');
         row.className = 'log-entry';
@@ -460,7 +461,7 @@
   // 같은 .modal-overlay/.modal-panel 컴포넌트를 그대로 재사용한다.
   function colShowDetail_(l){
     document.getElementById('colDetailBody').innerHTML =
-      '<div style="display:flex; flex-direction:column; gap:8px; font-size:13px;">' +
+      '<div style="display:flex; flex-direction:column; gap:8px; font-size:13.5px;">' +
       '<div><b>고객명</b> · ' + escapeHtml(colClientDisplayName_(l)) + '</div>' +
       '<div><b>날짜</b> · ' + escapeHtml(fmtDateShort_(l.날짜)) + '</div>' +
       '<div><b>금액</b> · ' + escapeHtml(colAmountText_(l.금액)) + '</div>' +
@@ -584,6 +585,12 @@
   });
 
   document.getElementById('colSearchInput').addEventListener('input', function(){ if (colLogsCache_.length) colRenderList_(); else loadCollections_(); }); // [2026-12-03 C1] 받은 목록에서 바로
+  document.getElementById('colQuick').addEventListener('change', function(){
+    var v = this.value, d = new Date(), y = d.getFullYear(), m = d.getMonth(), f = '', t = '';
+    if (v === 'm'){ f = new Date(y, m, 1); t = new Date(y, m + 1, 0); } else if (v === 'p'){ f = new Date(y, m - 1, 1); t = new Date(y, m, 0); } else if (v === 'y'){ f = new Date(y, 0, 1); t = new Date(y, 11, 31); }
+    document.getElementById('colFromDate').value = f ? nxLocalDateStr_(f) : ''; document.getElementById('colToDate').value = t ? nxLocalDateStr_(t) : ''; colRenderList_();
+  });
+  ['colFromDate', 'colToDate'].forEach(function(i){ document.getElementById(i).addEventListener('change', function(){ document.getElementById('colQuick').value = document.getElementById('colFromDate').value || document.getElementById('colToDate').value ? 'x' : ''; }); });
   document.getElementById('colFromDate').addEventListener('change', colRenderList_);
   document.getElementById('colToDate').addEventListener('change', colRenderList_);
   document.getElementById('colSourceFilter').addEventListener('change', function(){

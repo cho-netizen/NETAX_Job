@@ -15,21 +15,21 @@
   /* [2026.10.31] 묶음 제목은 공통 단계 모양(style.html .nx-l3·.nx-l4·.nx-in) */
   .sa-scope details.sa-rdet{ margin-bottom:4px; }
   .sa-scope .sa-rrow{ display:flex; align-items:center; gap:8px; border:1px solid var(--line); border-radius:6px; padding:5px 8px; margin-bottom:4px; background:var(--panel); min-width:0; }
-  .sa-scope .sa-rtitle{ flex:0 0 auto; font-size:13px; font-weight:700; color:var(--ink); white-space:nowrap; }
+  .sa-scope .sa-rtitle{ flex:0 0 auto; font-size:13.5px; font-weight:700; color:var(--ink); white-space:nowrap; }
   .sa-scope .sa-ruse{ flex:1 1 auto; min-width:0; font-size:12px; color:var(--sub); white-space:nowrap; overflow-x:auto; }
   .sa-scope .sa-rbtns{ flex:0 0 auto; display:flex; gap:4px; }
   .sa-scope .sa-rbtns .ghost-btn{ font-size:12px; padding:2px 8px; }
   .sa-scope .sa-item{ border:1px solid var(--line); border-radius:8px; padding:10px 12px; margin-bottom:8px; background:var(--panel); }
   .sa-scope .sa-head{ display:flex; flex-wrap:wrap; gap:4px 10px; align-items:baseline; }
-  .sa-scope .sa-title{ font-size:13px; font-weight:700; color:var(--ink); }
+  .sa-scope .sa-title{ font-size:13.5px; font-weight:700; color:var(--ink); }
   .sa-scope .sa-name{ font-size:12px; color:var(--sub); word-break:break-all; }
   .sa-scope .sa-meta{ font-size:12px; color:var(--sub); margin-top:3px; display:flex; flex-wrap:wrap; gap:2px 12px; }
-  .sa-scope .sa-first{ font-size:12.5px; margin-top:4px; color:var(--ink); word-break:break-word; }
-  .sa-scope .sa-use{ font-size:12.5px; color:var(--sub); margin-top:4px; line-height:1.45; word-break:keep-all; overflow-wrap:anywhere; }
+  .sa-scope .sa-first{ font-size:12px; margin-top:4px; color:var(--ink); word-break:break-word; }
+  .sa-scope .sa-use{ font-size:12px; color:var(--sub); margin-top:4px; line-height:1.45; word-break:keep-all; overflow-wrap:anywhere; }
   .sa-scope .sa-btns{ display:flex; flex-wrap:wrap; gap:6px; margin-top:8px; }
-  .sa-scope .sa-btns .ghost-btn{ font-size:12.5px; }
-  .sa-scope .sa-missing{ font-size:12.5px; color:var(--danger); margin-top:4px; }
-  .sa-scope .sa-warn{ font-size:12.5px; color:var(--danger); margin:4px 0; }
+  .sa-scope .sa-btns .ghost-btn{ font-size:12px; }
+  .sa-scope .sa-missing{ font-size:12px; color:var(--danger); margin-top:4px; }
+  .sa-scope .sa-warn{ font-size:12px; color:var(--danger); margin:4px 0; }
   .sa-view-panel{ width:min(920px, 96vw) !important; max-height:92vh !important; display:flex; flex-direction:column; }
   .sa-view-panel .modal-head span{ min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
   .sa-view-bar{ display:flex; flex-wrap:wrap; gap:6px; align-items:center; padding:8px 14px; border-bottom:1px solid var(--line); background:#f9fafb; }
@@ -38,11 +38,11 @@
   /* [2026.10.20] 점검 결과(SysAudit.js) */
   .sa-scope .sa-audit{ margin:0 0 4px; }
   .sa-scope .sa-audit .sa-a-sub{ font-size:12px; color:var(--sub); font-weight:400; }
-  .sa-scope .sa-a-line{ font-size:12.5px; margin:3px 0; line-height:1.45; word-break:keep-all; overflow-wrap:anywhere; }
+  .sa-scope .sa-a-line{ font-size:12px; margin:3px 0; line-height:1.45; word-break:keep-all; overflow-wrap:anywhere; }
   .sa-scope .sa-a-bad{ color:var(--danger); font-weight:700; }
   .sa-scope .sa-a-ok{ color:var(--success); font-weight:700; }
   .sa-scope .sa-audit .sa-fdet{ border-top:1px solid var(--line); padding:3px 0; }
-  .sa-scope .sa-audit .sa-fdet > summary{ cursor:pointer; font-size:12.5px; padding:3px 0; word-break:break-all; }
+  .sa-scope .sa-audit .sa-fdet > summary{ cursor:pointer; font-size:12px; padding:3px 0; word-break:break-all; }
   .sa-scope .sa-audit .sa-fdet > summary{ list-style:none; } .sa-scope .sa-audit .sa-fdet > summary::-webkit-details-marker{ display:none; }
   .sa-scope .sa-audit .sa-fdet > summary::before{ content:'▸'; display:inline-block; width:14px; color:var(--sub); } .sa-scope .sa-audit .sa-fdet[open] > summary::before{ content:'▾'; } /* [2026.10.31] 접힘 표시를 다른 묶음과 같은 ▸/▾로 */
   .sa-scope .sa-find{ display:block; width:100%; text-align:left; background:none; border:0; border-radius:4px; padding:4px 6px; font-size:12px; line-height:1.4; cursor:pointer; color:var(--ink); word-break:break-word; }
@@ -51,7 +51,7 @@
   .sa-scope .sa-find .sa-lv.lv-문제{ color:var(--danger); }
   .sa-scope .sa-find .sa-lv.lv-주의{ color:#7a5c14; }
   .sa-scope .sa-find .sa-lv.lv-참고{ color:var(--sub); }
-  .sa-scope .sa-find .sa-snip{ display:block; color:var(--sub); font-size:11.5px; margin-top:1px; }
+  .sa-scope .sa-find .sa-snip{ display:block; color:var(--sub); font-size:12px; margin-top:1px; }
   .sa-lines{ font:12.5px/1.55 ui-monospace, Consolas, monospace; margin:0; padding:8px 0; }
   .sa-lines .ln{ display:flex; gap:10px; padding:0 12px; white-space:pre-wrap; word-break:break-word; }
   .sa-lines .ln .no{ flex:0 0 38px; text-align:right; color:#9aa3ad; user-select:none; }
@@ -394,7 +394,7 @@
     (ai.items || []).forEach(function(x){
       h += '<div class="sa-a-line" style="border-top:1px dashed var(--line); padding-top:4px;">' + (x.세법판단필요 ? '<span class="sa-a-bad">세법 판단 필요</span> · ' : '') + saEsc_(x.종류) + ' — '
         + (x.파일 || []).map(function(n){ return '<a href="#" data-sa-act="aline" data-sa-file="' + saEsc_(n) + '">' + saEsc_(n) + '</a>'; }).join(' vs ')
-        + '<br>' + saEsc_(x.내용) + ((x.근거 || []).length ? '<span class="sa-snip" style="display:block; color:var(--sub); font-size:11.5px;">근거: ' + saEsc_(x.근거.join(' / ')) + '</span>' : '') + '</div>';
+        + '<br>' + saEsc_(x.내용) + ((x.근거 || []).length ? '<span class="sa-snip" style="display:block; color:var(--sub); font-size:12px;">근거: ' + saEsc_(x.근거.join(' / ')) + '</span>' : '') + '</div>';
     });
     if (ai.ran && !(ai.items || []).length) h += '<div class="sa-a-line sa-a-ok">AI가 찾은 어긋남 없음</div>';
     return h + '</div>' + saAuditBtns_(r) + '</div></details>';

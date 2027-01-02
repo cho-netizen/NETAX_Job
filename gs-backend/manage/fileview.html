@@ -10,9 +10,9 @@
   .nxfv-panel{ background:var(--panel, #fff); color:var(--ink, #111); width:96%; max-width:1180px; height:94%; max-height:1400px; /* vw·vh는 기기별 글자 크기(zoom)에서 넘쳐 % */ border-radius:10px; display:flex; flex-direction:column; overflow:hidden; box-shadow:0 12px 40px rgba(0,0,0,.4); }
   body.lay-phone .nxfv-panel{ width:100%; max-width:none; height:100%; max-height:none; border-radius:0; }
   .nxfv-head{ display:flex; flex-wrap:wrap; align-items:center; gap:6px; padding:8px 10px; border-bottom:1px solid var(--line, #ddd); background:var(--bg-soft, #f4f6fa); }
-  .nxfv-title{ flex:1 1 200px; min-width:120px; font-weight:600; font-size:14px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .nxfv-title{ flex:1 1 200px; min-width:120px; font-weight:600; font-size:13.5px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   .nxfv-tools{ display:flex; flex-wrap:wrap; align-items:center; gap:4px; }
-  .nxfv-btn{ min-width:32px; height:30px; padding:0 8px; border:1px solid var(--line, #ccd); border-radius:6px; background:var(--panel, #fff); color:inherit; font-size:13px; cursor:pointer; white-space:nowrap; }
+  .nxfv-btn{ min-width:32px; height:30px; padding:0 8px; border:1px solid var(--line, #ccd); border-radius:6px; background:var(--panel, #fff); color:inherit; font-size:13.5px; cursor:pointer; white-space:nowrap; }
   .nxfv-btn:hover{ background:var(--hover, #eef3ff); }
   .nxfv-btn[disabled]{ opacity:.4; cursor:default; }
   .nxfv-btn.pri{ background:var(--navy, #0D1B3D); color:#fff; border-color:transparent; }
@@ -25,14 +25,14 @@
   .nxfv-page.hit{ outline:3px solid #f0a000; }
   .nxfv-img{ display:block; margin:10px auto; max-width:none; transform-origin:center center; }
   .nxfv-frame{ width:100%; height:100%; border:0; display:block; background:#fff; }
-  .nxfv-msg{ padding:24px; font-size:14px; line-height:1.6; }
+  .nxfv-msg{ padding:24px; font-size:13.5px; line-height:1.6; }
   .nxfv-pre{ white-space:pre-wrap; padding:16px 20px; font-size:13.5px; line-height:1.6; margin:0; background:#fff; color:#111; }
-  .nxfv-tbl{ border-collapse:collapse; font-size:12.5px; background:#fff; margin:8px; }
+  .nxfv-tbl{ border-collapse:collapse; font-size:12px; background:#fff; margin:8px; }
   .nxfv-tbl td, .nxfv-tbl th{ border:1px solid #cfd5df; padding:2px 6px; white-space:nowrap; max-width:320px; overflow:hidden; text-overflow:ellipsis; color:#111; }
   .nxfv-tbl th{ background:#eef1f6; position:sticky; top:0; z-index:1; }
   .nxfv-tbl td.ed{ background:#fff8d6; }
   .nxfv-tbl td[contenteditable="true"]:focus{ outline:2px solid #4a7fd6; }
-  .nxfv-zip{ width:100%; border-collapse:collapse; font-size:13px; background:var(--panel, #fff); }
+  .nxfv-zip{ width:100%; border-collapse:collapse; font-size:13.5px; background:var(--panel, #fff); }
   .nxfv-zip td, .nxfv-zip th{ border-bottom:1px solid var(--line, #e3e6ec); padding:6px 8px; text-align:left; white-space:nowrap; }
   .nxfv-zip td.nm{ white-space:normal; word-break:break-all; }
   .nxfv-zip tr.clk:hover{ background:var(--hover, #eef3ff); cursor:pointer; }
@@ -40,21 +40,21 @@
   .nxfv-find{ height:28px; width:140px; padding:0 6px; border:1px solid var(--line, #ccd); border-radius:6px; }
   .nxfv-mail{ padding:10px 14px; }
   .nxfv-mail .msg{ border:1px solid var(--line, #e3e6ec); border-radius:8px; margin:0 0 10px; background:var(--panel, #fff); }
-  .nxfv-mail .mh{ padding:6px 10px; font-size:12.5px; color:var(--muted, #556); border-bottom:1px solid var(--line, #e3e6ec); display:flex; flex-wrap:wrap; gap:4px 12px; }
+  .nxfv-mail .mh{ padding:6px 10px; font-size:12px; color:var(--muted, #556); border-bottom:1px solid var(--line, #e3e6ec); display:flex; flex-wrap:wrap; gap:4px 12px; }
   .nxfv-mail .mb{ padding:10px; white-space:pre-wrap; font-size:13.5px; line-height:1.55; max-height:46vh; overflow:auto; }
-  .nxfv-mail .ma{ padding:6px 10px; border-top:1px dashed var(--line, #e3e6ec); font-size:13px; }
+  .nxfv-mail .ma{ padding:6px 10px; border-top:1px dashed var(--line, #e3e6ec); font-size:13.5px; }
   .nxfv-mail .ma label{ display:inline-flex; align-items:center; gap:4px; margin:2px 10px 2px 0; }
   /* [2026-12-22] 보내기 › 넥스 파일 창 */
   .nxfp{ padding:10px 14px 30px; }
-  .nxfp-tbl td.nxfp-where{ color:var(--muted, #556); font-size:12.5px; }
+  .nxfp-tbl td.nxfp-where{ color:var(--muted, #556); font-size:12px; }
   .nxfp-tabs{ display:flex; gap:4px; margin:14px 0 0; border-bottom:2px solid var(--line, #dde); }
-  .nxfp-tab{ padding:7px 18px; border:1px solid var(--line, #ccd); border-bottom:0; border-radius:8px 8px 0 0; background:var(--bg-soft, #f4f6fa); color:inherit; font-size:14px; cursor:pointer; }
+  .nxfp-tab{ padding:7px 18px; border:1px solid var(--line, #ccd); border-bottom:0; border-radius:8px 8px 0 0; background:var(--bg-soft, #f4f6fa); color:inherit; font-size:13.5px; cursor:pointer; }
   .nxfp-tab.on{ background:var(--navy, #0D1B3D); color:#fff; border-color:transparent; font-weight:600; }
   .nxfp-pane{ padding:10px 2px; }
   .nxfp-grp{ margin:6px 0 10px; }
-  .nxfp-gt{ font-size:12.5px; font-weight:600; color:var(--muted, #556); margin:0 0 4px; }
+  .nxfp-gt{ font-size:12px; font-weight:600; color:var(--muted, #556); margin:0 0 4px; }
   .nxfp-gb{ display:flex; flex-wrap:wrap; gap:6px; }
-  .nxfp-kinds{ display:flex; flex-wrap:wrap; gap:6px 18px; margin:4px 0 10px; font-size:14px; }
+  .nxfp-kinds{ display:flex; flex-wrap:wrap; gap:6px 18px; margin:4px 0 10px; font-size:13.5px; }
   .nxfp-kinds label{ display:inline-flex; align-items:center; gap:5px; cursor:pointer; }
   .nxfp-row{ margin:6px 0; display:flex; flex-wrap:wrap; align-items:center; gap:6px; font-size:13.5px; }
   .nxfp-go{ margin:10px 0 0; }

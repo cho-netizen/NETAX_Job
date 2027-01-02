@@ -1,11 +1,16 @@
 <div class="view" id="view-dashboard">
-  <div class="view-head"><h2>오늘</h2><div class="nx-dw" role="group" aria-label="오늘·주간 고르기"><button type="button" data-dw="dashboard" class="on" aria-pressed="true">오늘</button><button type="button" data-dw="week" aria-pressed="false">주간</button></div></div>
+  <div class="view-head"><h2>대시보드</h2><div class="nx-dw" role="group" aria-label="오늘·주간 고르기"><button type="button" data-dw="dashboard" class="on" aria-pressed="true">오늘</button><button type="button" data-dw="week" aria-pressed="false">주간</button></div></div>
   <div class="view-body">
+    <!-- [2026.11.12] 세무사님 "합쳐라" — 「답하실 것」(시스템이 올린 것)과 확인조치사항(Claude가 올린 것)을 이 카드 하나로. 시스템 묶음(#dashAskSys)은 알림이 없으면 숨고, 확인조치사항 묶음(#dashFollowCard)은 dashMoveDevCards_가 이 카드 안으로 옮긴다(법령 판단 기록은 그 끝에 접힘). 카드는 늘 보임. -->
+    <div class="card dash-cover" id="dashAskCard">
+      <h3>답하실 것</h3>
+      <div id="dashAskSys" hidden><div class="nx-l3">시스템이 올린 것 <span class="nx-l-sub">법령 개정 영향·미수·멈춘 사건·개발자 질문·고객 서류 — [확인]을 누르면 지워집니다</span></div><div id="dashFedStatus"></div></div>
+    </div>
     <!-- [2026.10.22] 오늘 할 일 한 줄(기기 3종 2차) — 휴대폰 창구·현황판과 같은 목록(todo_list)의 건수만. 목록 자체는 아래 각 카드에 있으므로
          여기서는 되풀이하지 않고(시각적 중복 금지) 누르면 그 카드로 간다. 넥스가 묻는 질문만 다른 카드에 없어 펼쳐 보인다. -->
     <div class="card dash-cover" id="dashTodayCard" style="padding:10px 14px;">
-      <div id="dashToday" style="display:flex; flex-wrap:wrap; gap:6px; align-items:center; font-size:13px;"><span class="spinner">불러오는 중…</span></div>
-      <div id="dashTodayAsks" style="font-size:12.5px;"></div>
+      <div id="dashToday" style="display:flex; flex-wrap:wrap; gap:6px; align-items:center; font-size:13.5px;"><span class="spinner">불러오는 중…</span></div>
+      <div id="dashTodayAsks" style="font-size:12px;"></div>
     </div>
     <!-- [2026.09] 사용자 요청 — 할일을 대시보드 맨 위로. 마감일 입력·수정·삭제도 여기서
          바로 되도록 카드를 다시 만듦(구글 태스크, get/add/update/delete_google_task). -->
@@ -16,8 +21,8 @@
            「추가」를 다시 누르거나 Esc면 닫힘(쓰던 글은 버림). 저장은 양식 제출 한 길(Enter도 같은 길 — 화면 규칙: Enter 제출은 keydown 말고 form submit).
            [2026.09.16] 날짜칸은 마감일이 필요할 때만 "일정" 버튼으로 펼친다(늘 보이던 빈 날짜칸 실사용 지적). -->
       <h3>할일
-        <button type="button" id="dashNewTaskOpen" class="ghost-btn sm" aria-expanded="false" title="새 할일 적기">＋ 추가</button>
-        <span class="h-act"><a href="https://tasks.google.com/tasks/" target="_blank" rel="noopener" class="ghost-btn sm" style="text-decoration:none;">열기</a></span>
+        <button type="button" id="dashNewTaskOpen" class="save-btn sm" aria-expanded="false" title="새 할일 적기">새 할일</button>
+        <span class="h-act"><a href="https://tasks.google.com/tasks/" target="_blank" rel="noopener" class="ghost-btn sm" style="text-decoration:none;">구글 할일 열기</a></span>
       </h3>
       <form id="dashNewTaskForm" style="display:none; gap:6px; margin-bottom:8px; flex-wrap:wrap; align-items:center;">
         <button type="button" id="dashNewTaskDueToggle" class="ghost-btn" title="마감일을 정하려면 눌러주세요">일정</button>
@@ -35,9 +40,9 @@
          그냥 "일정"으로 줄이고, 구글캘린더로 바로 가는 링크와 조회기간(전/후 며칠)을
          직접 지정하는 기능을 추가한다. 기본값은 전 0일·후 7일(기존과 동일한 범위). -->
     <div class="card dash-cover">
-      <h3>일정<span class="dash-range dash-range-h">        <span class="dash-step"><button type="button" data-step-for="dashCalRangeAfter" data-step="-1" title="하루 줄이기">−</button><input title="오늘부터 며칠 뒤까지의 일정" type="number" id="dashCalRangeAfter" min="0" max="99" value="7"><button type="button" data-step-for="dashCalRangeAfter" data-step="1" title="하루 늘리기">+</button></span>      </span>
-        <button type="button" id="dashNewEvOpen" class="ghost-btn sm" aria-expanded="false" title="새 일정 넣기">＋ 추가</button>
-        <span class="h-act"><a href="https://calendar.google.com/calendar/" target="_blank" rel="noopener" class="ghost-btn sm" style="text-decoration:none;">열기</a></span>
+      <h3>일정<span class="dash-range dash-range-h">        <span class="dash-step"><button type="button" data-step-for="dashCalRangeAfter" data-step="-1" title="하루 줄이기">−</button><input title="오늘부터 며칠 뒤까지의 일정" type="number" id="dashCalRangeAfter" min="0" max="99" value="7"><button type="button" data-step-for="dashCalRangeAfter" data-step="1" title="하루 늘리기">+</button></span> <select class="dash-quick" data-quick-for="dashCalRangeAfter" aria-label="기간 고르기" title="기간을 골라 바로 바꿉니다. 날수는 옆 칸에 직접 적으셔도 됩니다"><option value="">기간</option><option value="0">오늘</option><option value="7">7일</option><option value="30">30일</option></select>      </span>
+        <button type="button" id="dashNewEvOpen" class="ghost-btn sm" aria-expanded="false" title="새 일정 넣기">새 일정</button>
+        <span class="h-act"><a href="https://calendar.google.com/calendar/" target="_blank" rel="noopener" class="ghost-btn sm" style="text-decoration:none;">달력 열기</a></span>
       </h3>
       <!-- [2026-11-27 독립 업무처리 E1] 일정 넣기·고치기·지우기를 대시보드에서(구글 달력으로 나가지 않게). 할일 「＋ 추가」와 같은 모양 — 줄을 누르면 고치기 -->
       <form id="dashNewEvForm" style="display:none; gap:6px; margin-bottom:8px; flex-wrap:wrap; align-items:center;">
@@ -63,25 +68,25 @@
     <!-- [2026-12-03] 기장 기한 — 기장대행 진행판에서 14일 안 기한·지난 것(끝난 것 빼고). 진행판이 비면 카드도 숨김(서버 BookkeepCal.js bkcal_soon) -->
     <!-- [2026-12-25 업무지시 → 2026-12-31 「맡긴 일」] 맡기는 곳은 넥스 창과 넥스 봇 — 여기는 어디서 맡기셨든 모두 모아 보는 목록(서버 NexOrders.js) -->
     <div class="card dash-cover" id="dashOrderCard">
-      <h3>맡긴 일 <span id="dashOrderSum" style="font-size:12.5px; font-weight:600; color:var(--sub);"></span><span class="h-act"><button type="button" class="ghost-btn sm" id="dashOrderSheet" hidden title="구글 시트로 된 장부">장부 열기</button></span></h3>
+      <h3>맡긴 일 <span id="dashOrderSum" style="font-size:12px; font-weight:600; color:var(--sub);"></span><span class="h-act"><button type="button" class="ghost-btn sm" id="dashOrderSheet" hidden title="구글 시트로 된 장부">장부 열기</button></span></h3>
       <div id="dashOrder"></div>
     </div>
     <div class="card dash-cover" id="dashBkCard" hidden>
-      <h3>기장 기한 <span id="dashBkSum" style="font-size:12.5px; font-weight:600; color:var(--sub);"></span><span class="h-act"><button type="button" class="ghost-btn sm" id="dashBkOpen" title="기장대행 진행판으로">진행판</button></span></h3>
+      <h3>기장 기한 <span id="dashBkSum" style="font-size:12px; font-weight:600; color:var(--sub);"></span><span class="h-act"><button type="button" class="ghost-btn sm" id="dashBkOpen" title="기장대행 진행판으로">진행판</button></span></h3>
       <div id="dashBk" style="overflow-x:auto;"></div>
     </div>
-    <div class="card dash-cover">
+    <div class="card dash-cover dash-inlist">
       <h3>대기중인 상담신청</h3>
       <div id="dashBookings"><div class="spinner">불러오는 중…</div></div>
     </div>
     <!-- [2026.11.30] 세무사님이 아직 안 읽은 이음챗 방(새 글·어느 사건인지 못 정한 파일) — 없으면 카드가 숨는다. 예전 「고객 올린 자료」(옛 고객창구 체크리스트) 자리 -->
-    <div class="card">
+    <div class="card dash-inlist">
       <h3>이음챗 새 글</h3>
       <div id="dashUploads"><div class="spinner">불러오는 중…</div></div>
     </div>
     <div class="card">
       <!-- [2026-11-13] 세무사님 "<최근 수금내역>을 <최근수금>으로 고치고, 역시 <오늘부터 전>이라는 문구도 삭제하자" -->
-      <h3>최근수금<span class="dash-range dash-range-h">        <span class="dash-step"><button type="button" data-step-for="dashPayBefore" data-step="-1" title="하루 줄이기">−</button><input title="오늘부터 며칠 전까지의 수금" type="number" id="dashPayBefore" min="0" max="99" value="30"><button type="button" data-step-for="dashPayBefore" data-step="1" title="하루 늘리기">+</button></span><!-- [2026-11-13] 세무사님 "최근수금에서도 날짜 옆에 <수금>이라는 문구를 삭제하자" -->      </span>
+      <h3>최근수금<span class="dash-range dash-range-h">        <span class="dash-step"><button type="button" data-step-for="dashPayBefore" data-step="-1" title="하루 줄이기">−</button><input title="오늘부터 며칠 전까지의 수금" type="number" id="dashPayBefore" min="0" max="99" value="30"><button type="button" data-step-for="dashPayBefore" data-step="1" title="하루 늘리기">+</button></span> <select class="dash-quick" data-quick-for="dashPayBefore" aria-label="기간 고르기" title="기간을 골라 바로 바꿉니다. 날수는 옆 칸에 직접 적으셔도 됩니다"><option value="">기간</option><option value="0">오늘</option><option value="7">7일</option><option value="30">30일</option></select><!-- [2026-11-13] 세무사님 "최근수금에서도 날짜 옆에 <수금>이라는 문구를 삭제하자" -->      </span>
         <!-- [2026-11-25] 📱 영수증 문자 — 「1 상담사건」 영수증을 사진 문자로 보내고 바로 수금에 적는다(receiptsms.html) -->
         <span class="h-act"><button type="button" class="ghost-btn sm" onclick="nxReceiptSmsOpen_()" title="「1 상담사건」 폴더·사건 폴더의 현금영수증을 고객 휴대폰에 사진 문자로 보내고, 보내는 순간 수금에 적습니다">📱 영수증 문자</button> <button type="button" id="dashScanReceiptsBtn" class="ghost-btn sm" title="사건 폴더의 현금영수증 파일을 지금 확인해서 자동으로 기록합니다">확인</button></span>
       </h3>
@@ -109,13 +114,8 @@
          ✍ 개선 건의로 적은 요청 중 끝나지 않은 것(접수·재오픈·반영됨)을 한 줄로 보이고, 누르면 목록(끝난 것은 접힘). 자료는 서버 Federation.js commStatus_. -->
     <!-- [2026.11.01 화면구조 개편 ③] 세무사님 "권장안대로 하마" — 확인조치사항·야간 점검(개발자 일)은 설정 › 점검·쓰임로 옮김(dashMoveDevCards_). 그 카드 맨 위에 있던
          "세무사님이 하실 일"(개발자 질문·법령 판단 결정·고객이 보낸 서류·카카오 오류)만 여기 남긴다 — 할 것이 없으면 카드째 숨김 -->
-    <!-- [2026.11.12] 세무사님 "합쳐라" — 「답하실 것」(시스템이 올린 것)과 확인조치사항(Claude가 올린 것)을 이 카드 하나로. 시스템 묶음(#dashAskSys)은 알림이 없으면 숨고, 확인조치사항 묶음(#dashFollowCard)은 dashMoveDevCards_가 이 카드 안으로 옮긴다(법령 판단 기록은 그 끝에 접힘). 카드는 늘 보임. -->
-    <div class="card dash-cover" id="dashAskCard">
-      <h3>답하실 것</h3>
-      <div id="dashAskSys" hidden><div class="nx-l3">시스템이 올린 것 <span class="nx-l-sub">법령 개정 영향·미수·멈춘 사건·개발자 질문·고객 서류 — [확인]을 누르면 지워집니다</span></div><div id="dashFedStatus"></div></div>
-    </div>
     <div class="card dash-cover" id="dashImproveCard">
-      <h3 style="margin-bottom:0;"><button type="button" id="dashImproveHead" style="all:unset; cursor:pointer; display:block; width:100%;">개선요구 <span id="dashImproveSum" style="font-size:12.5px; font-weight:600; color:var(--sub);">불러오는 중…</span> <span id="dashImproveArrow" style="float:right; font-size:12px; color:var(--sub);">▾</span></button></h3>
+      <h3 style="margin-bottom:0;"><button type="button" id="dashImproveHead" style="all:unset; cursor:pointer; display:block; width:100%;">개선요구 <span id="dashImproveSum" style="font-size:12px; font-weight:600; color:var(--sub);">불러오는 중…</span> <span id="dashImproveArrow" style="float:right; font-size:12px; color:var(--sub);">▾</span></button></h3>
       <div id="dashImproveList" style="display:none; margin-top:8px;"></div>
     </div>
     <!-- [2026.10.20] 지침·템플릿 정비 — 밤 판정(고칠 것·폐기 후보·빈칸·[확인 필요] 보완 대기)과 밤 작업 제안 대기 수 한 줄. 누르면 설정 › 점검·쓰임 탭 「어젯밤 점검」 카드 「지침·템플릿 정비 판정」으로(manage/knowhow.html).
@@ -128,7 +128,7 @@
     <div class="card dash-cover" id="dashFollowCard">
       <h3>확인조치사항 <span id="dashFollowCount" style="font-size:12px; font-weight:600; color:var(--sub);"></span>
         <span class="h-act">
-          <button type="button" id="dashFollowReload" class="ghost-btn sm" title="파일을 다시 읽습니다">🔄</button>
+          <button type="button" id="dashFollowReload" class="ghost-btn sm" title="파일을 다시 읽습니다">새로고침</button>
           <a id="dashFollowOpen" href="#" target="_blank" rel="noopener" class="ghost-btn sm" style="display:none; text-decoration:none;">📄 원본 파일</a>
         </span>
       </h3>
@@ -145,21 +145,21 @@
         #dashFollowList .nx-l3:first-child{ margin-top:4px; }
         /* [2026.10.31] 세무사님 "카드형식으로 하지 않으려면 데이타베이스(표)형식으로 하던가 둘 중에 한 가지로 확실하게" — 확인조치사항 줄은 상태 색으로 가를 것이 없어 상자 없이 표처럼 한 줄씩(밑줄) */
         #dashFollowList .fu-row{ display:flex; gap:8px; align-items:flex-start; padding:7px 4px; } /* [2026.10.31] 체크 칸이 글머리 노릇을 하니 줄 사이 구분선 없음(세무사님) */
-        #dashFollowList .fu-body{ flex:1 1 auto; min-width:0; font-size:13px; line-height:1.5; overflow-wrap:anywhere; }
+        #dashFollowList .fu-body{ flex:1 1 auto; min-width:0; font-size:13.5px; line-height:1.5; overflow-wrap:anywhere; }
         #dashFollowList .fu-clamp{ display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
         #dashFollowList .fu-detail{ font-size:12px; color:var(--ink); margin-top:5px; line-height:1.55; }
-        #dashFollowList .fu-more{ background:none; border:none; padding:0; color:var(--gold); font-size:11.5px; font-weight:700; cursor:pointer; }
+        #dashFollowList .fu-more{ background:none; border:none; padding:0; color:var(--gold); font-size:12px; font-weight:700; cursor:pointer; }
         #dashFollowList .fu-done .fu-body{ color:var(--sub); text-decoration:line-through; }
         /* [2026.11.12] 항목마다 주고받는 대화 줄(💬) — 세무사님 "체크박스에 체크만 하도록 일방통행이네, 내가 의견개진할 방법이 없는데?" */
         #dashFollowList .fu-talk{ margin-top:5px; display:flex; flex-direction:column; gap:3px; }
-        #dashFollowList .fu-talk-line{ font-size:12.5px; line-height:1.5; padding:4px 8px; border-radius:8px; background:rgba(120,130,150,0.08); }
+        #dashFollowList .fu-talk-line{ font-size:12px; line-height:1.5; padding:4px 8px; border-radius:8px; background:rgba(120,130,150,0.08); }
         #dashFollowList .fu-talk-tax{ background:rgba(31,122,77,0.10); }
-        #dashFollowList .fu-talk-wait{ font-size:11px; color:#7a5c14; margin-top:3px; }
+        #dashFollowList .fu-talk-wait{ font-size:12px; color:#7a5c14; margin-top:3px; }
         #dashFollowList .fu-ask{ cursor:pointer; border-radius:8px; }
         #dashFollowList .fu-ask:hover{ background:rgba(31,122,77,0.06); }
         #dashFollowList .fu-ask .fuAnswerWrap{ cursor:auto; }
         #dashFollowList code{ font-size:12px; background:#f3f4f7; padding:0 3px; border-radius:3px; }
-        #dashFollowList textarea{ width:100%; box-sizing:border-box; font:inherit; font-size:13px; }
+        #dashFollowList textarea{ width:100%; box-sizing:border-box; font:inherit; font-size:13.5px; }
       </style>
     </div>
     <!-- [2026.09 신규] "매일 밤 자동으로 뭘 하는지 내가 어떻게 아느냐"는 지적에 따라 추가 —
@@ -168,14 +168,14 @@
     <div class="card" id="dashNightlyCard">
       <h3>야간 자동점검 상태</h3>
       <!-- [2026.10.20] 운영 버전 한 줄 — 세무사님 "잘난 너만 알면 되냐? 나도 알 수 있어야지"(자세한 내역은 설정 › 운영·개발 탭 「운영 버전·반영」 카드) -->
-      <a href="#" id="dashDeployLine" style="display:block; font-size:12.5px; padding:4px 0 6px; border-bottom:1px solid var(--line); color:inherit; text-decoration:none;" title="눌러서 설정 › 운영·개발 탭 「운영 버전·반영」 카드 보기">운영 버전 확인 중…</a>
-      <div id="dashRoutineLine" style="font-size:12.5px; padding:4px 0 6px; border-bottom:1px solid var(--line);"></div>
+      <a href="#" id="dashDeployLine" style="display:block; font-size:12px; padding:4px 0 6px; border-bottom:1px solid var(--line); color:inherit; text-decoration:none;" title="눌러서 설정 › 운영·개발 탭 「운영 버전·반영」 카드 보기">운영 버전 확인 중…</a>
+      <div id="dashRoutineLine" style="font-size:12px; padding:4px 0 6px; border-bottom:1px solid var(--line);"></div>
       <div id="dashNightlyStatus"><div class="spinner">불러오는 중…</div></div>
     </div>
     <!-- [2026-11-27 독립 업무처리 6단계] 넥스시스템 밖으로 나간 횟수(최근 7일, 많은 순) — 많은 것부터 다시 안으로 들인다. 센 것이 없으면 카드째 숨김(11-12 원칙) -->
     <div class="card" id="dashExtCard" style="display:none;">
       <h3>밖으로 나간 일<span class="nx-l-sub" style="font-weight:400; font-size:12px; margin-left:6px;">최근 7일 · 많은 순</span></h3>
-      <div id="dashExtList" style="font-size:12.5px;"></div>
+      <div id="dashExtList" style="font-size:12px;"></div>
     </div>
     <!-- [2026.10.31] 세무사님 "권장안대로" — "새 기능·개발자 소통·AI 회의" 카드 없앰: 세무사님이 하실 일(개발자 질문·법령 판단 대기 결정·고객 서류·카카오 오류)은
          「답하실 것」 카드로, 밤 작업·최근 바뀐 기능은 「야간 자동점검 상태」 카드 운영 버전 줄 아래 한두 줄로, 반영 확인·긴급 요청은 「개선요구」 카드(원래 거기서 처리) -->
@@ -184,6 +184,8 @@
   </div>
 </div>
 <script>
+  document.addEventListener('change', function(e){ var q = e.target.closest && e.target.closest('[data-quick-for]'); if (!q || q.value === '') return; var i = document.getElementById(q.getAttribute('data-quick-for')); i.value = q.value; q.value = ''; i.dispatchEvent(new Event('change', { bubbles: true })); });
+
   var dashboardLoaded = false;
   // [2026.10.22] 오늘 할 일 한 줄 — 건수 칩, 누르면 해당 카드로(같은 내용을 두 번 보이지 않게)
   function loadDashToday_(){
@@ -262,7 +264,7 @@
     }).catch(function(e){ orFail_(e && e.message); });
   }
   window.nxOrderReload_ = loadDashOrder_; // 제미나이 전용창에서 답이 올라왔을 때(aichat.html)
-  function orFail_(m){ var el = document.getElementById('dashOrder'); if (el && !orData_) el.innerHTML = '<div style="font-size:12.5px; color:var(--sub);">장부를 읽지 못했습니다. ' + escapeHtml(m || '') + '</div>'; }
+  function orFail_(m){ var el = document.getElementById('dashOrder'); if (el && !orData_) el.innerHTML = '<div style="font-size:12px; color:var(--sub);">장부를 읽지 못했습니다. ' + escapeHtml(m || '') + '</div>'; }
   function orHand_(o){ return o.status === '하는 중' && o.way === 'hand'; } // 제미나이 앱 — 글을 붙여 넣고 답을 올려 주셔야 이어진다
   function orWin_(o){ return o.win && o.win.k !== 'nt' ? o.win : null; } // 제미나이 전용창에서 할 수 있는 일(노트북은 다른 화면이라 붙여 넣기)
   function orAuto_(o){ var w = orWin_(o); return orHand_(o) && !!w && !!w.auto; } // 커넥터가 저절로 묻는 일(누르실 것 없음)
@@ -284,8 +286,8 @@
       return u ? '<a href="' + escapeHtml(u) + '" target="_blank" rel="noopener">파일 열기</a>' : escapeHtml(s); }).filter(Boolean).join(' · ');
   }
   function orRow_(o, done){
-    var k = done ? { t: '끝', c: 'var(--sub)' } : orKind_(o), on = !!orOpen_[o.id], box = 'white-space:pre-wrap; overflow-wrap:anywhere; font-size:12.5px; line-height:1.55;';
-    var h = '<div style="border-top:1px solid var(--line);"><button type="button" data-or-row="' + escapeHtml(o.id) + '" aria-expanded="' + on + '" style="display:flex; width:100%; gap:8px; align-items:center; background:none; border:0; padding:7px 0; font:inherit; font-size:12.5px; color:inherit; text-align:left; cursor:pointer;">' +
+    var k = done ? { t: '끝', c: 'var(--sub)' } : orKind_(o), on = !!orOpen_[o.id], box = 'white-space:pre-wrap; overflow-wrap:anywhere; font-size:12px; line-height:1.55;';
+    var h = '<div style="border-top:1px solid var(--line);"><button type="button" data-or-row="' + escapeHtml(o.id) + '" aria-expanded="' + on + '" style="display:flex; width:100%; gap:8px; align-items:center; background:none; border:0; padding:7px 0; font:inherit; font-size:12px; color:inherit; text-align:left; cursor:pointer;">' +
       '<span style="flex:none; width:68px; font-weight:700; color:' + k.c + ';">' + escapeHtml(k.t) + '</span><span style="flex:1 1 auto; min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">' + escapeHtml(o.text) + '</span>' +
       '<span style="flex:none; color:var(--sub);">' + escapeHtml(o.team || '팀 못 정함') + '</span><span style="flex:none; width:58px; text-align:right; color:var(--sub);">' + escapeHtml(orDue_(o.due)) + '</span></button>';
     if (on){
@@ -296,12 +298,12 @@
       if (win && orAuto_(o)) h += '<div style="' + box + ' margin-top:6px;">' + (win.sent ? '제미나이가 답하는 중입니다. 답이 오면 ' : '제미나이에 물을 차례를 기다립니다. 누르실 것은 없고, 답이 오면 ') + (win.k === 'pic' ? '여기에 올라옵니다.' : '담당이 가려 마무리합니다.') + '</div>';
       if (o.status === '하는 중' && o.gem) h += '<div style="' + box + ' margin-top:6px;">담당이 제미나이에 물어 두고 답을 기다립니다. 누르실 것은 없습니다.</div>';
       if (win) h += (win.k === 'up' ? '<div style="margin-top:8px;">' + orBtn_('win', '제미나이 전용창 열기', o.id, true) + '</div>' : '') + (win.k === 'up' ? '<div style="' + box + ' margin-top:6px;">전용창에 이 자료를 올린 뒤 보내세요: ' + escapeHtml(win.give) + '</div>' : '') +
-        '<details data-or-hand="' + escapeHtml(o.id) + '"' + (orOpen_['hand' + o.id] ? ' open' : '') + ' style="margin-top:8px; font-size:12.5px;"><summary style="color:var(--sub); cursor:pointer;">직접 붙여 넣기</summary>';
+        '<details data-or-hand="' + escapeHtml(o.id) + '"' + (orOpen_['hand' + o.id] ? ' open' : '') + ' style="margin-top:8px; font-size:12px;"><summary style="color:var(--sub); cursor:pointer;">직접 붙여 넣기</summary>';
       if (orHand_(o)) h += '<div style="' + box + ' margin-top:6px;">' + (o.win && o.win.k === 'nt' ? '제미나이 노트북에서 자료를 고르고,' : '제미나이 앱에서 모델을 「카본」으로 고르고,') + ' 아래 글을 붙여 넣은 뒤 받은 답을 여기에 올려 주세요.</div>';
       if (o.result) h += '<div style="' + box + ' margin-top:6px; max-height:' + (orHand_(o) ? 140 : 320) + 'px; overflow:auto;">' + escapeHtml(o.result) + '</div>';
       if (orHand_(o)) h += '<div style="display:flex; flex-wrap:wrap; gap:6px; margin-top:8px;">' + orBtn_('copy', '글 복사', o.id, true) + orBtn_('gem', '제미나이 열기', o.id) + '</div>' +
-        '<textarea data-or-paste="' + escapeHtml(o.id) + '" aria-label="제미나이 앱의 답" placeholder="제미나이 앱의 답을 여기에 붙여 넣기" style="display:block; width:100%; box-sizing:border-box; height:90px; margin:8px 0 6px; font-size:12.5px;">' + escapeHtml(orPaste_[o.id] || '') + '</textarea>' + orBtn_('paste', '답 올리기', o.id, true) + (win ? '</details>' : '');
-      var f = orLinks_(o); if (f) h += '<div style="font-size:12.5px; margin-top:6px;">' + f + '</div>';
+        '<textarea data-or-paste="' + escapeHtml(o.id) + '" aria-label="제미나이 앱의 답" placeholder="제미나이 앱의 답을 여기에 붙여 넣기" style="display:block; width:100%; box-sizing:border-box; height:90px; margin:8px 0 6px; font-size:12px;">' + escapeHtml(orPaste_[o.id] || '') + '</textarea>' + orBtn_('paste', '답 올리기', o.id, true) + (win ? '</details>' : '');
+      var f = orLinks_(o); if (f) h += '<div style="font-size:12px; margin-top:6px;">' + f + '</div>';
       if (!done) h += '<div style="display:flex; flex-wrap:wrap; gap:6px; margin-top:8px;">' + (o.status === '확인 기다림' ? orBtn_('seen', '봤음', o.id, true) : '') + (o.status === '막힘' && o.team ? orBtn_('answer', '답하기', o.id, true) : '') +
         (o.status === '확인 기다림' || (o.status === '막힘' && o.team) ? orBtn_('again', '다시 시키기', o.id) : '') + orBtn_('move', '팀 옮기기', o.id) + orBtn_('drop', '거두기', o.id) + '</div>';
       h += '</div>';
@@ -315,7 +317,7 @@
     document.getElementById('dashOrderSum').textContent = ['여쭐 것', '확인 기다림', '늦음', '하는 중'].map(function(t, i){ return cnt[i] ? t + ' ' + cnt[i] : ''; }).filter(Boolean).join(' · ');
     document.getElementById('dashOrderSheet').hidden = !orData_.url;
     var done = orData_.done || [];
-    el.innerHTML = rows.map(function(o){ return orRow_(o); }).join('') + (done.length ? '<details' + (orOpen_['_done'] ? ' open' : '') + ' id="dashOrderDone" style="font-size:12.5px; margin-top:6px;"><summary style="color:var(--sub); cursor:pointer;">최근 끝난 것 ' + done.length + '</summary>' + done.map(function(o){ return orRow_(o, true); }).join('') + '</details>' : '');
+    el.innerHTML = rows.map(function(o){ return orRow_(o); }).join('') + (done.length ? '<details' + (orOpen_['_done'] ? ' open' : '') + ' id="dashOrderDone" style="font-size:12px; margin-top:6px;"><summary style="color:var(--sub); cursor:pointer;">최근 끝난 것 ' + done.length + '</summary>' + done.map(function(o){ return orRow_(o, true); }).join('') + '</details>' : '');
     // 하는 중인 것이 있고 화면을 보고 계실 때만 1분 뒤 한 번 더
     clearTimeout(orTimer_); if (rows.some(function(o){ return (o.status === '하는 중' && (!orHand_(o) || orAuto_(o))) || o.status === '받음'; })) orTimer_ = setTimeout(orAgainLoad_, 60000);
   }
@@ -369,7 +371,7 @@
       var esc = function(v){ return String(v == null ? '' : v).replace(/[&<>"]/g, function(c){ return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
       var late = rows.filter(function(x){ return x.late; }).length;
       document.getElementById('dashBkSum').textContent = rows.length + '건' + (late ? ' · 기한 지남 ' + late : '');
-      document.getElementById('dashBk').innerHTML = '<table style="table-layout:fixed; border-collapse:collapse; font-size:12.5px; width:520px;"><colgroup><col style="width:56px"><col style="width:140px"><col style="width:220px"><col style="width:104px"></colgroup><tbody>' + rows.slice(0, 12).map(function(x){
+      document.getElementById('dashBk').innerHTML = '<table style="table-layout:fixed; border-collapse:collapse; font-size:12px; width:520px;"><colgroup><col style="width:56px"><col style="width:140px"><col style="width:220px"><col style="width:104px"></colgroup><tbody>' + rows.slice(0, 12).map(function(x){
         return '<tr data-bk-go="1" style="cursor:pointer;" title="' + esc(x.period + ' — 눌러 진행판으로') + '"><td style="white-space:nowrap;' + (x.late ? ' color:#c62828; font-weight:700;' : '') + '">' + esc(String(x.due).slice(5)) + '</td><td style="white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">' + esc(x.name) + '</td><td style="white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">' + esc(x.tax) + '</td><td style="white-space:nowrap; color:var(--sub);">' + esc(x.stage || '시작 전') + '</td></tr>';
       }).join('') + '</tbody></table>' + (rows.length > 12 ? '<div style="font-size:12px; color:var(--sub);">… 그 밖 ' + (rows.length - 12) + '건은 진행판에서</div>' : '');
     }).catch(function(){});
@@ -620,7 +622,7 @@
       // [2026.10.30 예약 결과 관리] 날짜 지난 확정 예약 중 결과를 안 적은 것·연결 후보가 있는 것 — 누르면 예약관리 '처리할 것'으로
       var today0 = (typeof workTodayStr_ === 'function') ? workTodayStr_() : new Date().toISOString().slice(0, 10);
       var needN = all.filter(function(b){ return b.status === '확정' && !b.caseId && kindOf(b) !== 'stale' && ((!b.result && b.reservedDate && b.reservedDate < today0) || (b.linkCandidates && b.linkCandidates.length)); }).length;
-      var needHtml = needN ? '<div style="margin-top:6px;"><a href="#" data-bk-need="1" style="color:#b3261e; font-size:13px;">🟠 결과를 적거나 사건에 이을 확정 예약 ' + needN + '건 — 예약·상담에서 보기</a></div>' : '';
+      var needHtml = needN ? '<div style="margin-top:6px;"><a href="#" data-bk-need="1" style="color:#b3261e; font-size:13.5px;">🟠 결과를 적거나 사건에 이을 확정 예약 ' + needN + '건 — 예약·상담에서 보기</a></div>' : '';
       // [2026.11.27 사용자 관점 점검] 결과 적을 확정 예약 수는 맨 위 「예약 결과 적기」 칩이 이미 보임 — 이 카드는 이름대로 대기 신청만(같은 사실을 두 번 안 보임)
       needHtml = '';
       dashCardShow_(box, list.length > 0);
@@ -665,7 +667,7 @@
         html += '<tr data-pay-case="' + esc(l.사건ID || '') + '" style="cursor:pointer;" title="' + (l.사건ID ? '눌러서 이 사건 개요로' : '눌러서 수금 화면으로') + '"><td style="' + nowrap + '">' + dateCell + '</td><td style="' + ellipsis + '" title="' + esc(l.고객명) + '">' + esc(l.고객명) + '</td><td style="' + nowrap + '">' +
           (l.금액 ? Number(l.금액).toLocaleString() : '') + '</td><td style="' + ellipsis + '" title="' + esc(l.수취증빙) + (l.사건ID ? '' : ' · 사건 미연결(수금 화면에서 사건을 연결할 수 있습니다)') + '">' + esc(l.수취증빙) +
           // [2026.10.29] 세무사님 "사건미연결이라는 메시지가 필요해 보인다" — 사건 없는 상담 영수증도 기록되게 하면서, 사건이 안 붙은 수금은 이 카드에서도 보이게
-          (l.사건ID ? '' : ' <span style="color:var(--sub); font-size:11px;">' + (l.수취증빙 ? '· ' : '') + '사건 미연결</span>') + '</td></tr>'; // [2026.11.27] 증빙 없으면 「· 」로 시작하던 것
+          (l.사건ID ? '' : ' <span style="color:var(--sub); font-size:12px;">' + (l.수취증빙 ? '· ' : '') + '사건 미연결</span>') + '</td></tr>'; // [2026.11.27] 증빙 없으면 「· 」로 시작하던 것
       });
       html += '</table></div>' + noAmtLine;
       box.innerHTML = html;
@@ -960,7 +962,7 @@
       + '<button type="button" class="log-del dashTaskDel" title="삭제">✕</button></div>'
       + '<div class="log-text" style="flex:0 1 auto; cursor:pointer; display:flex; flex-wrap:wrap; align-items:baseline; gap:0 8px;" title="눌러서 수정">'
       + '<span style="' + (done ? 'text-decoration:line-through; color:var(--sub);' : '') + '">' + esc(t.제목) + '</span>'
-      + (t.마감일 ? '<span style="font-size:11px; white-space:nowrap; ' + (overdue ? 'color:#b3261e; font-weight:700;' : 'color:var(--sub);') + '">📌 ' + esc(t.마감일) + '</span>' : '')
+      + (t.마감일 ? '<span style="font-size:12px; white-space:nowrap; ' + (overdue ? 'color:#b3261e; font-weight:700;' : 'color:var(--sub);') + '">📌 ' + esc(t.마감일) + '</span>' : '')
       + '</div>'
       + '</div>';
   }
@@ -1169,7 +1171,7 @@
       // [2026.11.12] 체크박스·✏ 글 고치기 걷어냄 — 세무사님 "글고치기는 없애야 하는 거네" / "답적기를 하지않고 체크할 일이 있나?" → 세무사님 손은 [💬 답 적기] 하나. 끝났는지는 답을 받은 Claude가 정해 파일에서 체크한다(서버의 toggle·edit 길은 Claude·넥스용으로 남김).
       + '<span class="fu-mark" style="margin-top:2px; flex:0 0 auto; width:14px; text-align:center; color:' + (it.done ? 'var(--success)' : 'var(--sub)') + ';">' + (it.done ? '✔' : '▪') + '</span>'
       + '<div class="fu-body">'
-      + (secLabel ? '<span style="font-size:11px; color:var(--sub);">[' + esc(secLabel) + '] </span>' : '')
+      + (secLabel ? '<span style="font-size:12px; color:var(--sub);">[' + esc(secLabel) + '] </span>' : '')
       + '<div class="fuText' + (long && !opened ? ' fu-clamp' : '') + '"' + (secLabel ? ' style="display:inline;"' : '') + '>' + dashFollowMd_(dashNoLeadIcon_(it.text)) + '</div>' // [2026.10.31] 줄 맨 앞 습관적 아이콘은 떼고 보인다(원본 파일 글은 그대로)
       + (opened && hasDetail ? '<div class="fu-detail">' + dashListHtml_(dashFollowDetailNoTalk_(it.detail), dashFollowMd_) + '</div>' : '')
       + dashFollowTalkHtml_(it)
@@ -1185,7 +1187,7 @@
     if (!talk.length) return '';
     var h = '<div class="fu-talk">' + talk.map(function(k){
       var cls = k.who === '세무사님' ? ' fu-talk-tax' : '';
-      return '<div class="fu-talk-line' + cls + '"><b>' + esc(k.who) + '</b> <span style="color:var(--sub); font-size:11px;">' + esc(k.date) + '</span> — ' + dashFollowMd_(k.text) + '</div>';
+      return '<div class="fu-talk-line' + cls + '"><b>' + esc(k.who) + '</b> <span style="color:var(--sub); font-size:12px;">' + esc(k.date) + '</span> — ' + dashFollowMd_(k.text) + '</div>';
     }).join('') + '</div>';
     return h;
   }
@@ -1216,15 +1218,15 @@
     });
     var html = openHtml || ''; // [2026.11.12] 빈 글 없음(카드엔 확인조치사항 입력칸이 있어 카드는 남김)
     if (memoRows.length){
-      html += '<details id="dashFollowMemo" style="margin-top:8px;"' + (dashFollow_.memoOpen ? ' open' : '') + '><summary style="cursor:pointer; font-size:12.5px; color:var(--sub);">사건 메모 ' + memoRows.length + '건 <span style="font-weight:400;">(넥스가 적은 기한·받을 서류 — 답하실 것 아님, 끝나면 넥스가 닫음' + (res.rests ? ' · 보류·완료·취소 사건 ' + res.rests + '건은 뺌' : '') + ')</span></summary>'
+      html += '<details id="dashFollowMemo" style="margin-top:8px;"' + (dashFollow_.memoOpen ? ' open' : '') + '><summary style="cursor:pointer; font-size:12px; color:var(--sub);">사건 메모 ' + memoRows.length + '건 <span style="font-weight:400;">(넥스가 적은 기한·받을 서류 — 답하실 것 아님, 끝나면 넥스가 닫음' + (res.rests ? ' · 보류·완료·취소 사건 ' + res.rests + '건은 뺌' : '') + ')</span></summary>'
         + memoRows.map(function(r){ return dashFollowRowHtml_(r.it, r.sec); }).join('') + '</details>';
     }
     if (answeredRows.length){
-      html += '<details id="dashFollowAnswered" style="margin-top:8px;"' + (dashFollow_.answeredOpen ? ' open' : '') + '><summary style="cursor:pointer; font-size:12.5px; color:var(--sub);">💬 답한 것 — Claude 처리 중 ' + answeredRows.length + '건 <span style="font-weight:400;">(다음 Claude 세션이 열릴 때 전달됩니다)</span></summary>'
+      html += '<details id="dashFollowAnswered" style="margin-top:8px;"' + (dashFollow_.answeredOpen ? ' open' : '') + '><summary style="cursor:pointer; font-size:12px; color:var(--sub);">💬 답한 것 — Claude 처리 중 ' + answeredRows.length + '건 <span style="font-weight:400;">(다음 Claude 세션이 열릴 때 전달됩니다)</span></summary>'
         + answeredRows.map(function(r){ return dashFollowRowHtml_(r.it, r.sec); }).join('') + '</details>';
     }
     if (doneRows.length){
-      html += '<details id="dashFollowDone" style="margin-top:8px;"' + (dashFollow_.doneOpen ? ' open' : '') + '><summary style="cursor:pointer; font-size:12.5px; color:var(--sub);">✔ 끝난 항목 ' + doneRows.length + '건</summary>'
+      html += '<details id="dashFollowDone" style="margin-top:8px;"' + (dashFollow_.doneOpen ? ' open' : '') + '><summary style="cursor:pointer; font-size:12px; color:var(--sub);">✔ 끝난 항목 ' + doneRows.length + '건</summary>'
         + doneRows.map(function(r){ return dashFollowRowHtml_(r.it, r.sec); }).join('') + '</details>';
     }
     box.innerHTML = html;
@@ -1307,7 +1309,7 @@
       box.innerHTML = '<textarea class="fuAnswerBox" rows="2" placeholder="의견·결정·해 봤다 — 적고 Enter(줄바꿈은 Shift+Enter)"></textarea>'
         + '<div style="display:flex; gap:8px; margin-top:3px; align-items:center;">'
         + '<button type="button" class="save-btn fuAnswerSave sm">저장</button>'
-        + '<span style="font-size:11px; color:var(--sub);">Claude가 다음 세션에서 받아 답합니다 · 항목을 다시 누르면 닫힘</span></div>';
+        + '<span style="font-size:12px; color:var(--sub);">Claude가 다음 세션에서 받아 답합니다 · 항목을 다시 누르면 닫힘</span></div>';
       bodyEl2.appendChild(box);
       var ta = box.querySelector('.fuAnswerBox');
       ta.value = dashFollow_.draft[key2] || '';
@@ -1368,9 +1370,9 @@
     var btns = btnList.length ? '<div style="margin-top:4px; display:flex; gap:6px; flex-wrap:wrap;">' + btnList.join('') + '</div>' : '';
     // [2026.10.31] 세무사님 "박스나 테두리로 카드모양으로 감쌀 경우에는 색상처리를 해야 하는 것 아닌가?" — 요청 하나마다 상태 색 띠(왼쪽)와 옅은 바탕을 준다
     var col = DASH_IMPROVE_COLOR_[x.status] || 'var(--sub)', bg = DASH_IMPROVE_BG_[x.status] || 'transparent';
-    return '<div style="padding:7px 10px 7px 11px; border:1px solid var(--line); border-left:4px solid ' + col + '; border-radius:8px; background:' + bg + '; margin-bottom:6px; font-size:13px; line-height:1.5; overflow-wrap:anywhere;">'
+    return '<div style="padding:7px 10px 7px 11px; border:1px solid var(--line); border-left:4px solid ' + col + '; border-radius:8px; background:' + bg + '; margin-bottom:6px; font-size:13.5px; line-height:1.5; overflow-wrap:anywhere;">'
       + '<span style="color:' + (DASH_IMPROVE_COLOR_[x.status] || 'var(--sub)') + '; font-weight:700;">[' + esc(label) + ']</span> '
-      + (x.urgent ? '🚨 ' : '') + '<span style="font-size:11.5px; color:var(--sub);">' + esc(x.id + ' · ' + String(x.at).slice(0, 10)) + (x.status !== '확인완료' ? ' · ' + (x.days || 0) + '일째' : '') + (x.ver ? ' · 운영 @' + esc(x.ver) : '') + '</span>'
+      + (x.urgent ? '🚨 ' : '') + '<span style="font-size:12px; color:var(--sub);">' + esc(x.id + ' · ' + String(x.at).slice(0, 10)) + (x.status !== '확인완료' ? ' · ' + (x.days || 0) + '일째' : '') + (x.ver ? ' · 운영 @' + esc(x.ver) : '') + '</span>'
       + '<div style="white-space:pre-wrap;">' + esc(x.text) + '</div>'
       + (x.reopenNote ? '<div style="font-size:12px; color:#b3261e;">↩ 세무사님 다시 요구: ' + esc(x.reopenNote) + '</div>' : '')
       + dashImproveHistHtml_(x)
@@ -1451,7 +1453,7 @@
       fc.classList.remove('card', 'dash-cover'); fc.style.marginTop = '10px';
       ask.appendChild(fc);
       var h3 = fc.querySelector('h3');
-      if (h3){ h3.style.cssText = 'font-size:14px; margin:6px 0 4px;'; if (h3.firstChild && h3.firstChild.nodeType === 3) h3.firstChild.textContent = 'Claude가 올린 것 — 확인조치사항 '; }
+      if (h3){ h3.style.cssText = 'font-size:13.5px; margin:6px 0 4px;'; if (h3.firstChild && h3.firstChild.nodeType === 3) h3.firstChild.textContent = 'Claude가 올린 것 — 확인조치사항 '; }
       var help = fc.querySelector('.nx-help'); if (help) help.textContent = '결정할 것·눌러 볼 것·고객 자료 정리 — 항목을 누르면 답 칸이 열립니다. 의견·결정·"해 봤다"를 적으시면 Claude가 다음 세션에서 받아 답·반영하고, 끝난 항목은 Claude가 ✔로 넘깁니다(주고받은 말이 항목 아래 쌓임). Claude가 할 일은 할 일 장부에 있습니다.';
       fc.appendChild(fed); // 법령 판단 기록(접힘)
     }
@@ -1474,7 +1476,7 @@
       var box = document.getElementById('dashFedStatus'), line = document.getElementById('dashRoutineLine');
       if (!box || !line) return;
       if (!r || r.error){ line.textContent = '개발자 실행 기록을 불러오지 못했습니다' + (r && r.error ? ': ' + r.error : ''); return; }
-      var row = function(inner, warn){ return '<div style="padding:7px 10px; border:1px solid ' + (warn ? '#b3261e' : 'var(--line)') + '; border-radius:8px; background:#fff; margin-bottom:4px; font-size:13px; line-height:1.5; overflow-wrap:anywhere;">' + inner + '</div>'; };
+      var row = function(inner, warn){ return '<div style="padding:7px 10px; border:1px solid ' + (warn ? '#b3261e' : 'var(--line)') + '; border-radius:8px; background:#fff; margin-bottom:4px; font-size:13.5px; line-height:1.5; overflow-wrap:anywhere;">' + inner + '</div>'; };
       var html = '';
       (r.questions || []).filter(function(q){ return !q.answer; }).forEach(function(q){
         html += row('❓ <b>개발자 질문</b> ' + esc(q.title) + (q.body ? '<div style="font-size:12px; color:var(--sub); white-space:pre-wrap;">' + esc(String(q.body).slice(0, 400)) + '</div>' : '') + '<div style="margin-top:4px;"><button type="button" class="ghost-btn sm" data-dashqans="' + esc(q.id) + '">답하기</button></div>');
@@ -1491,11 +1493,11 @@
       // [2026.11.12] 세무사님 "뭐가 그리 많이 올라가 있는가?" → "권장대로": 종류별로 한 줄로 접고(건수), 펼치면 줄마다 [사건 열기]·[확인]. 맨 위에 [모두 확인] 한 번으로 전부 지움
       var aws = (r.autoNotices || []).slice().reverse(), awByKind = {}, awKinds = [];
       aws.forEach(function(n){ var k = n.kind || "알림"; if (!awByKind[k]){ awByKind[k] = []; awKinds.push(k); } awByKind[k].push(n); });
-      if (aws.length) html += "<div style=\"display:flex; gap:8px; align-items:center; margin:2px 0 6px;\"><span style=\"font-size:12.5px; color:var(--sub);\">서버가 스스로 찾은 알림 <b>" + aws.length + "건</b> — 종류를 누르면 펼쳐집니다</span><button type=\"button\" class=\"ghost-btn sm\" data-dashawall=\"1\" title=\"알림 " + aws.length + "건을 한 번에 확인한 것으로 하고 지웁니다(다음 밤 점검에서 아직 남은 것은 다시 올라옵니다)\">모두 확인</button></div>";
+      if (aws.length) html += "<div style=\"display:flex; gap:8px; align-items:center; margin:2px 0 6px;\"><span style=\"font-size:12px; color:var(--sub);\">서버가 스스로 찾은 알림 <b>" + aws.length + "건</b> — 종류를 누르면 펼쳐집니다</span><button type=\"button\" class=\"ghost-btn sm\" data-dashawall=\"1\" title=\"알림 " + aws.length + "건을 한 번에 확인한 것으로 하고 지웁니다(다음 밤 점검에서 아직 남은 것은 다시 올라옵니다)\">모두 확인</button></div>";
       awKinds.forEach(function(k){
         var list = awByKind[k], warn = (k === "법령 개정 영향" || k === "기한");
         var inner = list.map(function(n){
-          return "<div data-awrow=\"" + esc(n.id) + "\" style=\"padding:5px 0; border-top:1px solid var(--line); font-size:12.5px; line-height:1.45; overflow-wrap:anywhere;\">" + esc(n.text)
+          return "<div data-awrow=\"" + esc(n.id) + "\" style=\"padding:5px 0; border-top:1px solid var(--line); font-size:12px; line-height:1.45; overflow-wrap:anywhere;\">" + esc(n.text)
             + "<div style=\"margin-top:3px; display:flex; gap:6px; align-items:center;\"><span style=\"font-size:12px; color:var(--sub);\">" + esc(String(n.at || "").slice(5)) + "</span>"
             + (n.caseId ? "<button type=\"button\" class=\"ghost-btn sm\" data-dashgo=\"work\" data-dashgo-case=\"" + esc(n.caseId) + "\">사건 열기</button>" : "")
             + "<button type=\"button\" class=\"ghost-btn sm\" data-dashaw=\"" + esc(n.id) + "\">확인</button></div></div>";

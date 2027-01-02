@@ -2,19 +2,19 @@
      셈은 app/fin-engine.js(금융 서버와 같은 코드)로 화면에서 바로 하고, 고침만 서버에 하나씩 쌓는다(되돌리기 가능). 껍데기는 finmerge.html의 #fmBook. -->
 <style>
   .fm-box.fm-wide{ width:min(1560px, 100%); }
-  #fmBook{ font-size:13px; }
+  #fmBook{ font-size:13.5px; }
   .fl-ask{ border:1px solid #e0b252; background:rgba(224,178,82,.14); border-radius:8px; padding:8px 10px; margin-bottom:8px; display:flex; flex-wrap:wrap; gap:6px; align-items:center; }
-  .fl-ask input, .fl-bar input, .fl-bar select, .fl-ed input, .fl-ed select{ font:inherit; font-size:13px; height:30px; box-sizing:border-box; border:1px solid var(--line,#ccc); border-radius:6px; padding:0 8px; background:var(--bg,#fff); color:inherit; max-width:100%; }
+  .fl-ask input, .fl-bar input, .fl-bar select, .fl-ed input, .fl-ed select{ font:inherit; font-size:13.5px; height:30px; box-sizing:border-box; border:1px solid var(--line,#ccc); border-radius:6px; padding:0 8px; background:var(--bg,#fff); color:inherit; max-width:100%; }
   .fl-sum{ display:flex; flex-wrap:wrap; gap:6px 18px; align-items:center; margin-bottom:8px; }
   .fl-sum b{ font-variant-numeric:tabular-nums; }
-  .fl-btn{ font:inherit; font-size:13px; height:30px; border:1px solid var(--line,#ccc); border-radius:6px; background:var(--panel,#f6f7f9); color:inherit; padding:0 10px; cursor:pointer; white-space:nowrap; }
+  .fl-btn{ font:inherit; font-size:13.5px; height:30px; border:1px solid var(--line,#ccc); border-radius:6px; background:var(--panel,#f6f7f9); color:inherit; padding:0 10px; cursor:pointer; white-space:nowrap; }
   .fl-btn.on, .fl-btn.go{ background:#1f6feb; border-color:#1f6feb; color:#fff; }
   .fl-btn:disabled{ opacity:.5; cursor:default; }
   .fl-cols{ display:grid; grid-template-columns:310px minmax(0,1fr); gap:10px; }
   .fl-side{ min-width:0; display:flex; flex-direction:column; gap:6px; }
   .fl-list{ overflow:auto; max-height:calc(100vh - 330px); min-height:180px; border:1px solid var(--line,#ddd); border-radius:8px; }
   #flMulti{ position:sticky; bottom:0; z-index:3; } #flMulti:not(:empty){ background:var(--card,var(--bg,#fff)); padding:4px 0 2px; }
-  .fl-t{ border-collapse:separate; border-spacing:0; table-layout:fixed; font-size:12.5px; }
+  .fl-t{ border-collapse:separate; border-spacing:0; table-layout:fixed; font-size:12px; }
   .fl-t th{ position:sticky; top:0; z-index:1; background:var(--panel,#f2f4f7); font-weight:600; text-align:center; padding:5px 6px; border-bottom:1px solid var(--line,#ddd); white-space:nowrap; }
   .fl-t td{ padding:4px 6px; border-bottom:1px solid var(--line,#eee); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   .fl-t td.n{ text-align:right; font-variant-numeric:tabular-nums; }
@@ -45,10 +45,10 @@
   .fl-flow form.fl-ans{ margin-top:6px; }
   .fl-flow1 b.fl-ok{ color:#2E8B57; } .fl-flow1 b.fl-gs{ color:#B08A2A; }
   .fl-flow1.fl-ok{ border-left-color:#2E8B57; }
-  .fl-old{ margin:10px 0; } .fl-old > .fl-btn{ white-space:normal; height:auto; min-height:30px; max-width:100%; text-align:left; } .fl-old h4{ margin:10px 0 4px; font-size:13px; }
+  .fl-old{ margin:10px 0; } .fl-old > .fl-btn{ white-space:normal; height:auto; min-height:30px; max-width:100%; text-align:left; } .fl-old h4{ margin:10px 0 4px; font-size:13.5px; }
   .fl-old1{ display:flex; gap:8px; align-items:flex-start; padding:5px 0; border-bottom:1px solid var(--line,#ddd); }
   .fl-old1 .fl-oldk{ flex:0 0 76px; font-weight:600; } .fl-old1 .fl-oldt{ flex:1; min-width:0; overflow-wrap:anywhere; } .fl-old1 i{ display:block; font-style:normal; }
-  .fl-wd{ max-height:360px; } .fl-wd form select{ font:inherit; font-size:13px; height:30px; border:1px solid var(--line,#ccc); border-radius:6px; background:var(--bg,#fff); color:inherit; max-width:100%; }
+  .fl-wd{ max-height:360px; } .fl-wd form select{ font:inherit; font-size:13.5px; height:30px; border:1px solid var(--line,#ccc); border-radius:6px; background:var(--bg,#fff); color:inherit; max-width:100%; }
   .fl-more > td{ padding:4px 2px 8px 10px !important; white-space:normal !important; } .fl-net{ padding:6px 4px 2px; } .fl-net > div:not(.fm-sub){ display:flex; justify-content:space-between; gap:8px; }
   @media (max-width:860px){ .fl-cols{ grid-template-columns:minmax(0,1fr); } .fl-side .fl-list{ max-height:210px; min-height:0; } .fl-list{ max-height:62vh; } }
 </style>

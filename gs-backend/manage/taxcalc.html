@@ -1574,7 +1574,7 @@ function renderBuildingFloorRowsHtml_(idx){
     const useOptions = (window.BUILDING_USE_TABLE || []).filter(function(u){ return u.index !== null; }).map(function(u){ return '<option value="' + u.no + '"' + (String(r.useNo) === String(u.no) ? ' selected' : '') + '>' + u.no + '. ' + u.desc + '</option>'; }).join('');
     return '<div class="taxcalc-asset-head" style="flex-basis:100%; margin-top:6px;"><span style="display:inline-flex; align-items:center; gap:8px; flex-wrap:wrap;">' +
         '<b>층 ' + tcPad2_(ridx + 1) + '</b>' +
-        (ridx > 0 ? '<button type="button" class="taxcalc-del-asset" data-action="del-building-floor-row" data-idx="' + idx + '" data-floor-idx="' + ridx + '">✕ 층 삭제</button>' : '') +
+        (ridx > 0 ? '<button type="button" class="taxcalc-del-asset" data-action="del-building-floor-row" data-idx="' + idx + '" data-floor-idx="' + ridx + '">✕ 층 지우기</button>' : '') +
         '<button type="button" class="taxcalc-add-asset-inline" data-action="add-building-floor-row" data-idx="' + idx + '">+ 층 추가</button>' +
       '</span></div>' +
     '<div class="taxcalc-grid" data-floor-idx="' + ridx + '" style="flex-basis:100%; max-width:none;padding-top:6px;border-top:1px dashed var(--line);">' +
@@ -1665,7 +1665,7 @@ function renderContractBuyersHtml_(contract){
       // 있을 때 1번째(기본) 행까지 삭제 버튼이 떠서, 원래 지우면 안 되는 첫 행도 지울 수
       // 있었다. "+ 추가"로 새로 만든 행(idx>0)만 삭제 대상이어야 한다 — 같은 실수가 비용항목
       // 등 "+ 추가" 버튼이 있는 다른 반복목록에도 전부 있어서 이번에 한꺼번에 고친다.
-      (bidx > 0 ? '<button type="button" class="taxcalc-del-asset" data-action="del-contract-buyer" data-idx="' + bidx + '">✕ 양수인 삭제</button>' : '') +
+      (bidx > 0 ? '<button type="button" class="taxcalc-del-asset" data-action="del-contract-buyer" data-idx="' + bidx + '">✕ 양수인 지우기</button>' : '') +
     '</div>';
   }).join('');
   return '<div class="taxcalc-asset-head" style="margin-top:10px;"><span style="display:inline-flex; align-items:center; gap:8px; flex-wrap:wrap;">' +
@@ -1707,7 +1707,7 @@ function renderContractCardHtml_(contract, kind, idx){
         '<option value="direct"' + (row.componentType === 'direct' ? ' selected' : '') + '>직접입력</option>' +
       '</select></div>' +
       fieldsHtml +
-      '<button type="button" class="taxcalc-del-asset" data-action="del-contract-external" data-contract-id="' + contract.id + '" data-contract-kind="' + kind + '" data-idx="' + ridx + '">✕ 안분 참여 삭제</button>' +
+      '<button type="button" class="taxcalc-del-asset" data-action="del-contract-external" data-contract-id="' + contract.id + '" data-contract-kind="' + kind + '" data-idx="' + ridx + '">✕ 안분 참여 지우기</button>' +
     '</div>';
   }).join('');
   return '<div class="taxcalc-asset taxcalc-contract" data-contract-id="' + contract.id + '" data-contract-kind="' + kind + '">' +
@@ -1723,7 +1723,7 @@ function renderContractCardHtml_(contract, kind, idx){
       // 만들고 취득계약은 만들지 않음) — 취득계약은 전부 "취득 정보 → 취득계약" 드롭다운의
       // "+새 계약 만들기"로만 생기는 진짜 추가행이라(방금 위에서 그 드롭다운 전용 생성으로
       // 바꿈), 0번째도 예외 없이 삭제 가능해야 한다. 양도계약만 idx>0 유지.
-      ((kind === 'transfer' ? idx > 0 : true) ? '<button type="button" class="taxcalc-del-asset" data-action="del-contract" data-contract-id="' + contract.id + '" data-contract-kind="' + kind + '">✕ 계약 삭제</button>' : '') +
+      ((kind === 'transfer' ? idx > 0 : true) ? '<button type="button" class="taxcalc-del-asset" data-action="del-contract" data-contract-id="' + contract.id + '" data-contract-kind="' + kind + '">✕ 계약 지우기</button>' : '') +
       (kind === 'transfer' ? '<button type="button" class="taxcalc-add-asset-inline" data-action="add-contract" data-contract-kind="' + kind + '">+ 계약</button>' : '') +
     '</span></div>' +
     '<div class="taxcalc-grid">' +
@@ -1901,7 +1901,7 @@ function renderSrAssetRows_(){
   return srAssetRows_.map(function(row, i){
     return '<div class="taxcalc-asset-head" style="margin-top:6px;"><span style="display:inline-flex; align-items:center; gap:8px; flex-wrap:wrap;">' +
         '<b>재산 ' + tcPad2_(i + 1) + '</b>' +
-        (i > 0 ? '<button type="button" class="taxcalc-del-asset" data-action="del-sr-asset-row" data-idx="' + i + '">✕ 재산 삭제</button>' : '') +
+        (i > 0 ? '<button type="button" class="taxcalc-del-asset" data-action="del-sr-asset-row" data-idx="' + i + '">✕ 재산 지우기</button>' : '') +
         '<button type="button" class="taxcalc-add-asset-inline" data-action="add-sr-asset-row">+ 재산 추가</button>' +
       '</span></div>' +
     '<div class="taxcalc-grid" data-sra-idx="' + i + '" style="padding-top:6px;border-top:1px dashed var(--line);">' +
@@ -1986,7 +1986,7 @@ function renderJtSegmentRowGroup_(yearIdx, groupKey, groupLabel){
         '<div class="taxcalc-field"><label>항목명</label><input type="text" data-jtsegfield="label" value="' + (row.label || '').replace(/"/g, '&quot;') + '"></div>' +
         '<div class="taxcalc-field"><label>전체금액</label><input type="number" data-jtsegfield="total" placeholder="원" value="' + (row.total || '') + '"></div>' +
         '<div class="taxcalc-field"><label>부문(사업기회 제공분) 금액</label><input type="number" data-jtsegfield="segment" placeholder="원" value="' + (row.segment || '') + '"></div>' +
-        (i > 0 ? '<button type="button" class="taxcalc-del-asset" data-action="del-jt-seg-row" data-year="' + yearIdx + '" data-group="' + groupKey + '" data-idx="' + i + '">✕ 삭제</button>' : '') +
+        (i > 0 ? '<button type="button" class="taxcalc-del-asset" data-action="del-jt-seg-row" data-year="' + yearIdx + '" data-group="' + groupKey + '" data-idx="' + i + '">✕ 지우기</button>' : '') +
       '</div>';
     }).join('');
 }
@@ -2406,7 +2406,7 @@ function renderShareholdingRows_(target){
     const indirect = shareholdingCountedIndirectRatio_(row, target);
     return '<div class="taxcalc-asset-head" style="margin-top:6px;"><span style="display:inline-flex; align-items:center; gap:8px; flex-wrap:wrap;">' +
         '<b>주주 ' + tcPad2_(i + 1) + '</b>' +
-        (i > 0 ? '<button type="button" class="taxcalc-del-asset" data-action="del-sh-row" data-idx="' + i + '">✕ 주주 삭제</button>' : '') +
+        (i > 0 ? '<button type="button" class="taxcalc-del-asset" data-action="del-sh-row" data-idx="' + i + '">✕ 주주 지우기</button>' : '') +
         '<button type="button" class="taxcalc-add-asset-inline" data-action="add-sh-row">+ 주주 추가</button>' +
       '</span></div>' +
     '<div class="taxcalc-grid" data-sh-idx="' + i + '" style="padding-top:6px;border-top:1px dashed var(--line);">' +
@@ -2554,7 +2554,7 @@ function renderRelatedPartyRatioRows_(){
   return relatedPartyRatioRows_.map(function(row, i){
     return '<div class="taxcalc-asset-head" style="margin-top:6px;"><span style="display:inline-flex; align-items:center; gap:8px; flex-wrap:wrap;">' +
         '<b>법인 ' + tcPad2_(i + 1) + '</b>' +
-        (i > 0 ? '<button type="button" class="taxcalc-del-asset" data-action="del-rpr-row" data-idx="' + i + '">✕ 법인 삭제</button>' : '') +
+        (i > 0 ? '<button type="button" class="taxcalc-del-asset" data-action="del-rpr-row" data-idx="' + i + '">✕ 법인 지우기</button>' : '') +
         '<button type="button" class="taxcalc-add-asset-inline" data-action="add-rpr-row">+ 법인 추가</button>' +
       '</span></div>' +
     '<div class="taxcalc-grid" data-rpr-idx="' + i + '" style="padding-top:6px;border-top:1px dashed var(--line);">' +
@@ -2940,7 +2940,7 @@ function openBuildingStandardPriceModal_(onApply, baseDate){
       const useOptions = T_.uses.map(function(u){ return '<option value="' + u.no + '"' + (String(r.useNo) === String(u.no) ? ' selected' : '') + '>' + u.no + '. ' + u.desc + '</option>'; }).join('');
       return '<div class="taxcalc-asset-head" style="flex-basis:100%; margin-top:6px;"><span style="display:inline-flex; align-items:center; gap:8px; flex-wrap:wrap;">' +
           '<b>층 ' + tcPad2_(i + 1) + '</b>' +
-          (i > 0 ? '<button type="button" class="taxcalc-del-asset" data-bsp-del-row="' + i + '">✕ 층 삭제</button>' : '') +
+          (i > 0 ? '<button type="button" class="taxcalc-del-asset" data-bsp-del-row="' + i + '">✕ 층 지우기</button>' : '') +
           '<button type="button" class="taxcalc-add-asset-inline" data-bsp-add-row="1">+ 층 추가</button>' +
         '</span></div>' +
         '<div class="taxcalc-grid" style="flex-basis:100%; max-width:none; padding-top:6px; border-top:1px dashed var(--line);">' +
@@ -3385,7 +3385,7 @@ function openTaxReliefJudgeModal_(idx){
     const box = overlay.querySelector('#ohjResult');
     if (!r || r.error){ box.innerHTML = '<div class="taxcalc-error">' + escapeHtml((r && r.error) || '판정하지 못했습니다.') + '</div>'; return; }
     let h = '<div class="taxcalc-result" style="margin-top:10px;"><div style="font-weight:700; font-size:15px; color:' + (r.결론 === '충족' && !r.잠정 ? '#1b2a41' : '#7a5c14') + ';">' + escapeHtml(r.표시) + '</div>';
-    h += '<div style="overflow-x:auto;"><table style="width:100%; margin-top:6px; border-collapse:collapse; font-size:13px;"><thead><tr><th style="white-space:nowrap;">요건</th><th>사실</th><th style="white-space:nowrap;">근거</th><th style="white-space:nowrap;">결과</th></tr></thead><tbody>' +
+    h += '<div style="overflow-x:auto;"><table style="width:100%; margin-top:6px; border-collapse:collapse; font-size:13.5px;"><thead><tr><th style="white-space:nowrap;">요건</th><th>사실</th><th style="white-space:nowrap;">근거</th><th style="white-space:nowrap;">결과</th></tr></thead><tbody>' +
       (r.셈표 || []).map(function(x){ const c = x.결과 === '안 됨' ? 'color:#b42318;' : x.결과 === '모름' ? 'color:#7a5c14;' : ''; return '<tr><td style="white-space:nowrap;">' + escapeHtml(x.요건 || '') + '</td><td style="white-space:nowrap; max-width:300px; overflow:hidden; text-overflow:ellipsis;" title="' + escapeHtml(x.사실 || '') + '">' + escapeHtml(x.사실 || '') + '</td><td style="white-space:nowrap;">' + escapeHtml(x.근거조문 || '') + '</td><td style="white-space:nowrap; font-weight:600;' + c + '">' + escapeHtml(x.결과 || '') + '</td></tr>'; }).join('') + '</tbody></table></div>';
     if ((r.확인할것 || []).length) h += '<div class="taxcalc-result-note"><b>남은 것</b> ▪ ' + r.확인할것.map(escapeHtml).join(' ▪ ') + '</div>';
     if ((r.받을서류 || []).length) h += '<div class="taxcalc-result-note"><b>받을 서류</b> ▪ ' + r.받을서류.map(escapeHtml).join(' ▪ ') + '</div>';
@@ -4898,7 +4898,7 @@ function renderValuationBuildingFloorRowsHtml_(a){
     const useOptions = (window.BUILDING_USE_TABLE || []).filter(function(u){ return u.index !== null; }).map(function(u){ return '<option value="' + u.no + '"' + (String(r.useNo) === String(u.no) ? ' selected' : '') + '>' + u.no + '. ' + u.desc + '</option>'; }).join('');
     return '<div class="taxcalc-asset-head" style="flex-basis:100%; margin-top:6px;"><span style="display:inline-flex; align-items:center; gap:8px; flex-wrap:wrap;">' +
         '<b>층 ' + tcPad2_(ridx + 1) + '</b>' +
-        (ridx > 0 ? '<button type="button" class="taxcalc-del-asset" data-action="del-valuation-building-row" data-idx="' + ridx + '">✕ 층 삭제</button>' : '') +
+        (ridx > 0 ? '<button type="button" class="taxcalc-del-asset" data-action="del-valuation-building-row" data-idx="' + ridx + '">✕ 층 지우기</button>' : '') +
         '<button type="button" class="taxcalc-add-asset-inline" data-action="add-valuation-building-row">+ 층 추가</button>' +
       '</span></div>' +
     '<div class="taxcalc-grid" data-vbf-idx="' + ridx + '" style="flex-basis:100%; max-width:none;padding-top:6px;border-top:1px dashed var(--line);">' +
@@ -4944,7 +4944,7 @@ function valuationAssetMethodFieldsHtml(m, a){
       // 항상 빈 배열로 계산엔진에 전달되고 있었다 — 해당되는 조정률 번호를 쉼표로 입력하면
       // 그대로 반영되도록 입력칸과 참고용 번호표를 추가한다.
       '<div class="taxcalc-field" style="flex-basis:100%; max-width:none;"><label>적용할 조정률 번호(쉼표구분, 시행규칙 별표 — 해당 없으면 비움)</label><input title="예: 4,26" type="text" data-field="buildingAdjustmentNos" value="' + (a.buildingAdjustmentNos || '') + '">' +
-      '<details style="margin-top:4px; font-size:11.5px; color:var(--sub);"><summary style="cursor:pointer;">조정률 번호표 보기</summary><div style="max-height:160px; overflow-y:auto; margin-top:4px; line-height:1.6;">' +
+      '<details style="margin-top:4px; font-size:12px; color:var(--sub);"><summary style="cursor:pointer;">조정률 번호표 보기</summary><div style="max-height:160px; overflow-y:auto; margin-top:4px; line-height:1.6;">' +
       (window.BUILDING_ADJUSTMENT_TABLE || []).map(function(adj){ return escapeHtml(adj.no + '. ' + adj.desc + ' (지수 ' + adj.index + ')'); }).join('<br>') +
       '</div></details></div>';
     return html;
@@ -4958,7 +4958,7 @@ function valuationAssetMethodFieldsHtml(m, a){
     // [2026.10.20] 평가기준일별 할증(2019년 이전 50% 초과 30%·중견 제외 2023~)
     '<div class="taxcalc-field"><label>평가기준일(증여일·상속개시일)</label><input type="date" data-field="lsValuationDate" value="' + (a.lsValuationDate || '') + '" min="1900-01-01" max="2099-12-31"><span class="taxcalc-field-help">비우면 지금 법으로 평가</span></div>' +
     '<div class="taxcalc-field checkbox"><input type="checkbox" data-field="lsMajorOver50" ' + (a.lsMajorOver50 ? 'checked' : '') + '><label>(2019년 이전 평가만) 최대주주등 지분 50% 초과 — 할증 30%</label></div>' +
-    '<div class="taxcalc-field" style="flex-basis:100%; max-width:none; font-size:11.5px; color:var(--sub); margin-top:2px;">그 밖의 할증평가 배제사유(시행령§53⑤, 해당하면 체크 — 하나라도 체크하면 할증 전액 배제)</div>' +
+    '<div class="taxcalc-field" style="flex-basis:100%; max-width:none; font-size:12px; color:var(--sub); margin-top:2px;">그 밖의 할증평가 배제사유(시행령§53⑤, 해당하면 체크 — 하나라도 체크하면 할증 전액 배제)</div>' +
     taxCalcMajorShareholderExemptionFieldsHtml_('ls', a);
   if (m === 'unlistedStock') return '' +
     '<div class="taxcalc-field"><label>발행주식총수</label><input type="number" data-field="uTotalShares" value="' + (a.uTotalShares || '') + '"></div>' +
@@ -4974,7 +4974,7 @@ function valuationAssetMethodFieldsHtml(m, a){
     // [2026.10.20] 평가기준일별 순자산가치 하한(2017.4.1. 전 없음·2018.3.31.까지 70%)·할증(2019년 이전 50% 초과 30%·중견 제외 2023~)
     '<div class="taxcalc-field"><label>평가기준일(증여일·상속개시일)</label><input type="date" data-field="uValuationDate" value="' + (a.uValuationDate || '') + '" min="1900-01-01" max="2099-12-31"><span class="taxcalc-field-help">비우면 지금 법으로 평가</span></div>' +
     '<div class="taxcalc-field checkbox"><input type="checkbox" data-field="uMajorOver50" ' + (a.uMajorOver50 ? 'checked' : '') + '><label>(2019년 이전 평가만) 최대주주등 지분 50% 초과 — 할증 30%</label></div>' +
-    '<div class="taxcalc-field" style="flex-basis:100%; max-width:none; font-size:11.5px; color:var(--sub); margin-top:2px;">그 밖의 할증평가 배제사유(시행령§53⑤, 해당하면 체크 — 하나라도 체크하면 할증 전액 배제)</div>' +
+    '<div class="taxcalc-field" style="flex-basis:100%; max-width:none; font-size:12px; color:var(--sub); margin-top:2px;">그 밖의 할증평가 배제사유(시행령§53⑤, 해당하면 체크 — 하나라도 체크하면 할증 전액 배제)</div>' +
     taxCalcMajorShareholderExemptionFieldsHtml_('u', a);
   if (m === 'goodwill') return '' +
     '<div class="taxcalc-field"><label>1년전 순손익액</label><input type="number" data-field="gwProfit1" placeholder="원" value="' + (a.gwProfit1 || '') + '"></div>' +
@@ -5240,7 +5240,7 @@ function renderRentalLeasesSectionHtml_(a){
   const leaseRowsHtml = leases.map(function(l, lidx){
     return '<div class="taxcalc-asset-head" style="margin-top:4px;"><span style="display:inline-flex; align-items:center; gap:8px; flex-wrap:wrap;">' +
         '<b>임대 ' + tcPad2_(lidx + 1) + '</b>' +
-        (lidx > 0 ? '<button type="button" class="taxcalc-del-asset" data-action="del-rental-lease" data-idx="' + lidx + '">✕ 임대 삭제</button>' : '') +
+        (lidx > 0 ? '<button type="button" class="taxcalc-del-asset" data-action="del-rental-lease" data-idx="' + lidx + '">✕ 임대 지우기</button>' : '') +
         '<button type="button" class="taxcalc-add-asset-inline" data-action="add-rental-lease">+ 임대 추가</button>' +
       '</span></div>' +
     '<div class="taxcalc-grid" data-lease-idx="' + lidx + '" style="padding-top:4px;border-top:1px dashed var(--line);">' +
@@ -5268,7 +5268,7 @@ function renderTrustBenefitsSectionHtml_(a){
     const undetermined = !!b.isRateUndetermined;
     return '<div class="taxcalc-asset-head" style="margin-top:4px;"><span style="display:inline-flex; align-items:center; gap:8px; flex-wrap:wrap;">' +
         '<b>연도 ' + tcPad2_(bidx + 1) + '</b>' +
-        (bidx > 0 ? '<button type="button" class="taxcalc-del-asset" data-action="del-trust-benefit" data-idx="' + bidx + '">✕ 연도 삭제</button>' : '') +
+        (bidx > 0 ? '<button type="button" class="taxcalc-del-asset" data-action="del-trust-benefit" data-idx="' + bidx + '">✕ 연도 지우기</button>' : '') +
         '<button type="button" class="taxcalc-add-asset-inline" data-action="add-trust-benefit">+ 연도 추가</button>' +
       '</span></div>' +
     '<div class="taxcalc-grid" data-tb-idx="' + bidx + '" style="padding-top:4px;border-top:1px dashed var(--line);">' +
@@ -5302,7 +5302,7 @@ function renderGiftAssetAllocationSectionHtml_(a){
     }).join('') : '';
     return '<div class="taxcalc-asset-head" style="margin-top:4px;"><span style="display:inline-flex; align-items:center; gap:8px; flex-wrap:wrap;">' +
         '<b>배분 ' + tcPad2_(alidx + 1) + '</b>' +
-        (alidx > 0 ? '<button type="button" class="taxcalc-del-asset" data-action="del-donor-alloc" data-idx="' + alidx + '">✕ 배분 삭제</button>' : '') +
+        (alidx > 0 ? '<button type="button" class="taxcalc-del-asset" data-action="del-donor-alloc" data-idx="' + alidx + '">✕ 배분 지우기</button>' : '') +
         '<button type="button" class="taxcalc-add-asset-inline" data-action="add-donor-alloc">+ 배분 추가</button>' +
       '</span></div>' +
     '<div class="taxcalc-grid" data-dalloc-idx="' + alidx + '" style="padding-top:4px;border-top:1px dashed var(--line);">' +
@@ -5323,7 +5323,7 @@ function renderInheritanceAssetAllocationSectionHtml_(a){
     }).join('');
     return '<div class="taxcalc-asset-head" style="margin-top:4px;"><span style="display:inline-flex; align-items:center; gap:8px; flex-wrap:wrap;">' +
         '<b>배분 ' + tcPad2_(alidx + 1) + '</b>' +
-        (alidx > 0 ? '<button type="button" class="taxcalc-del-asset" data-action="del-heir-alloc" data-idx="' + alidx + '">✕ 배분 삭제</button>' : '') +
+        (alidx > 0 ? '<button type="button" class="taxcalc-del-asset" data-action="del-heir-alloc" data-idx="' + alidx + '">✕ 배분 지우기</button>' : '') +
         '<button type="button" class="taxcalc-add-asset-inline" data-action="add-heir-alloc">+ 배분 추가</button>' +
       '</span></div>' +
     '<div class="taxcalc-grid" data-alloc-idx="' + alidx + '" style="padding-top:4px;border-top:1px dashed var(--line);">' +
@@ -5404,7 +5404,7 @@ function renderValuationAssetRow(a, idx){
     '<div class="taxcalc-asset" data-idx="' + idx + '">' +
       '<div class="taxcalc-asset-head"><span style="display:inline-flex; align-items:center; gap:8px; flex-wrap:wrap;">' +
         '<b>자산 ' + tcPad2_(idx + 1) + '</b>' +
-        (idx > 0 ? '<button type="button" class="taxcalc-del-asset" data-action="del-valuation-asset" data-idx="' + idx + '">✕ 자산 삭제</button>' : '') +
+        (idx > 0 ? '<button type="button" class="taxcalc-del-asset" data-action="del-valuation-asset" data-idx="' + idx + '">✕ 자산 지우기</button>' : '') +
         '<button type="button" class="taxcalc-add-asset-inline" data-action="add-valuation-asset">+ 자산</button>' +
       '</span></div>' +
       '<div class="taxcalc-grid">' +
@@ -5797,7 +5797,7 @@ function renderCostItemsSectionHtml_(a, listKey, title, placeholderExample, kind
       // [2026.09.23 버그수정] "length>1" 게이트는 2건 이상일 때 1번째(기본) 행까지 삭제 버튼이
       // 떠서 원래 지우면 안 되는 첫 행도 지울 수 있었다 — "+ 추가"로 만든 행(iidx>0)만 삭제
       // 대상이어야 한다.
-      (iidx > 0 ? '<button type="button" class="taxcalc-del-asset" data-action="del-cost-item" data-cost-list="' + listKey + '" data-idx="' + iidx + '">✕ 비용 삭제</button>' : '') +
+      (iidx > 0 ? '<button type="button" class="taxcalc-del-asset" data-action="del-cost-item" data-cost-list="' + listKey + '" data-idx="' + iidx + '">✕ 비용 지우기</button>' : '') +
     '</div>';
   }).join('');
   // [2026.09 UI개선] 세무사님 지시 — "+ 항목 추가" 버튼을 목록 아래가 아니라 제목행 맨
@@ -5914,7 +5914,7 @@ function renderOverseasPropertyCardHtml_(idx){
   return '<div class="taxcalc-asset" data-idx="' + idx + '">' +
       '<div class="taxcalc-asset-head"><span style="display:inline-flex; align-items:center; gap:8px; flex-wrap:wrap;">' +
         '<b>양도자산 ' + tcPad2_(idx + 1) + ' — 국외자산</b>' +
-        (idx > 0 ? '<button type="button" class="taxcalc-del-asset" data-action="del-asset" data-idx="' + idx + '">✕ 자산 삭제</button>' : '') +
+        (idx > 0 ? '<button type="button" class="taxcalc-del-asset" data-action="del-asset" data-idx="' + idx + '">✕ 자산 지우기</button>' : '') +
       '</span></div>' +
       '<div class="taxcalc-grid">' +
         '<div class="taxcalc-field checkbox" style="flex-basis:100%; max-width:none;"><input type="checkbox" data-field="isOverseasAsset" id="oaAsset-' + idx + '" checked><label for="oaAsset-' + idx + '">이 자산은 국외 소재(소득세법§118의2~8 — 국내자산 양도세와 완전히 별도 세목으로, 국내 합산 없이 별도 계산·별도 표시됩니다)</label></div>' +
@@ -5990,7 +5990,7 @@ function renderPropertyCardHtml_(idx, opts){
       // 자산(idx 1+)만 삭제 가능.
       '<div class="taxcalc-asset-head"><span style="display:inline-flex; align-items:center; gap:8px; flex-wrap:wrap;">' +
         '<b>양도자산 ' + tcPad2_(idx+1) + '</b>' +
-        (idx > 0 ? '<button type="button" class="taxcalc-del-asset" data-action="del-asset" data-idx="' + idx + '">✕ 자산 삭제</button>' : '') +
+        (idx > 0 ? '<button type="button" class="taxcalc-del-asset" data-action="del-asset" data-idx="' + idx + '">✕ 자산 지우기</button>' : '') +
         (opts.nested ? '<button type="button" class="taxcalc-add-asset-inline" data-action="add-property-to-contract" data-contract-id="' + (transferAssets[idx].transferContractId || '') + '" data-contract-kind="transfer">+ 자산</button>' : '') +
       '</span>' +
         '<span>' +
@@ -6404,7 +6404,7 @@ function renderSellerAllocationSectionHtml_(idx){
     }).join('');
     return '<div class="taxcalc-asset-head" style="margin-top:4px;"><span style="display:inline-flex; align-items:center; gap:8px; flex-wrap:wrap;">' +
         '<b>지분배분 ' + tcPad2_(alidx + 1) + '</b>' +
-        (alidx > 0 ? '<button type="button" class="taxcalc-del-asset" data-action="del-seller-alloc" data-idx="' + alidx + '">✕ 배분 삭제</button>' : '') +
+        (alidx > 0 ? '<button type="button" class="taxcalc-del-asset" data-action="del-seller-alloc" data-idx="' + alidx + '">✕ 배분 지우기</button>' : '') +
         '<button type="button" class="taxcalc-add-asset-inline" data-action="add-seller-alloc">+ 배분 추가</button>' +
       '</span></div>' +
     '<div class="taxcalc-grid" data-slalloc-idx="' + alidx + '" style="padding-top:4px;border-top:1px dashed var(--line);">' +
@@ -6439,7 +6439,7 @@ function renderSellerRegistry(){
         // [2026.09.23 버그수정] "length>1" 게이트는 2명 이상일 때 1번(레거시id를 쥔 기본 카드)
         // 까지 삭제 버튼이 떠서 지우면 안 되는 카드도 지울 수 있었다 — "+ 추가"로 만든
         // 카드(idx>0)만 삭제 대상이어야 한다.
-        (idx > 0 ? '<button type="button" class="taxcalc-del-asset" data-action="del-seller-row" data-idx="' + idx + '">✕ 양도인 삭제</button>' : '') +
+        (idx > 0 ? '<button type="button" class="taxcalc-del-asset" data-action="del-seller-row" data-idx="' + idx + '">✕ 양도인 지우기</button>' : '') +
         '<button type="button" class="taxcalc-add-asset-inline" data-action="add-seller-row">+ 양도인</button>' +
       '</span></div>' +
       '<div class="taxcalc-grid">' +
@@ -7593,14 +7593,14 @@ function populateTransferCalcBasis_(idx){
 function tcJudgmentPendingHtml_(list){
   return '<div class="taxcalc-result-note" style="border:1px solid #7a5c14; border-radius:6px; padding:8px 10px; margin:0 0 8px; color:#7a5c14;">' +
     list.map(function(j){
-      return '<div style="margin-bottom:6px;"><b>⚠ 세무사님 판단 대기 — ' + escapeHtml(j.제목) + '</b> <span style="font-size:11.5px;">(' + escapeHtml(j.근거) + ', 조견표 ' + escapeHtml(j.조견표) + ')</span><br>' +
-        '해석 A(지금 기본 — ' + escapeHtml(j.해석A) + '): 산출세액 <b>' + won(j.세액A) + '</b> / 해석 B(' + escapeHtml(j.해석B) + '): <b>' + won(j.세액B) + '</b>' + (j.비고 ? ' <span style="font-size:11.5px;">— ' + escapeHtml(j.비고) + '</span>' : '') + '<br>' +
+      return '<div style="margin-bottom:6px;"><b>⚠ 세무사님 판단 대기 — ' + escapeHtml(j.제목) + '</b> <span style="font-size:12px;">(' + escapeHtml(j.근거) + ', 조견표 ' + escapeHtml(j.조견표) + ')</span><br>' +
+        '해석 A(지금 기본 — ' + escapeHtml(j.해석A) + '): 산출세액 <b>' + won(j.세액A) + '</b> / 해석 B(' + escapeHtml(j.해석B) + '): <b>' + won(j.세액B) + '</b>' + (j.비고 ? ' <span style="font-size:12px;">— ' + escapeHtml(j.비고) + '</span>' : '') + '<br>' +
         '<span style="font-size:12px;">이 사건은 어느 해석으로? </span>' +
         '<button type="button" class="ghost-btn sm" data-action="judgment-pick" data-jid="' + escapeHtml(j.id) + '" data-pick="A">해석 A</button> ' +
         '<button type="button" class="ghost-btn sm" data-action="judgment-pick" data-jid="' + escapeHtml(j.id) + '" data-pick="B">해석 B</button>' +
         '<span class="tc-judgment-picked" data-jid="' + escapeHtml(j.id) + '" style="font-size:12px; margin-left:6px;"></span></div>';
     }).join('') +
-    '<div style="font-size:11.5px;">고른 답은 기록만 됩니다(계산은 해석 A 그대로). 같은 답이 되풀이되면 기본값 후보로 올립니다 — 세무사님 확인 목록(_확인조치사항.md)에 올라 있습니다.</div></div>';
+    '<div style="font-size:12px;">고른 답은 기록만 됩니다(계산은 해석 A 그대로). 같은 답이 되풀이되면 기본값 후보로 올립니다 — 세무사님 확인 목록(_확인조치사항.md)에 올라 있습니다.</div></div>';
 }
 function renderOneTransferResultHtml_(r, label, sellerIdx){
   if (r.error) return '<div class="taxcalc-error">' + (label ? label + ': ' : '') + r.error + '</div>';
@@ -8128,7 +8128,7 @@ function renderGiftDonorRegistry(){
     return '<div class="taxcalc-asset" data-donor-idx="' + idx + '">' +
       '<div class="taxcalc-asset-head"><span style="display:inline-flex; align-items:center; gap:8px; flex-wrap:wrap;">' +
         '<b>증여자 ' + tcPad2_(idx + 1) + (d.name ? ' — ' + escapeHtml(d.name) : '') + '</b>' +
-        (idx > 0 ? '<button type="button" class="taxcalc-del-asset" data-action="del-donor-row" data-idx="' + idx + '">✕ 증여자 삭제</button>' : '') +
+        (idx > 0 ? '<button type="button" class="taxcalc-del-asset" data-action="del-donor-row" data-idx="' + idx + '">✕ 증여자 지우기</button>' : '') +
         '<button type="button" class="taxcalc-add-asset-inline" data-action="add-donor-row">+ 증여자 추가</button>' +
       '</span></div>' +
       '<div class="taxcalc-grid">' +
@@ -8291,7 +8291,7 @@ function renderGiftDoneeRegistry(){
         // [2026.09.23 버그수정] "length>1" 게이트는 2명 이상일 때 1번(레거시id를 쥔 기본 카드)
         // 까지 삭제 버튼이 떠서 지우면 안 되는 카드도 지울 수 있었다 — "+ 추가"로 만든
         // 카드(idx>0)만 삭제 대상이어야 한다.
-        (idx > 0 ? '<button type="button" class="taxcalc-del-asset" data-action="del-donee-row" data-idx="' + idx + '">✕ 수증인 삭제</button>' : '') +
+        (idx > 0 ? '<button type="button" class="taxcalc-del-asset" data-action="del-donee-row" data-idx="' + idx + '">✕ 수증인 지우기</button>' : '') +
         '<button type="button" class="taxcalc-add-asset-inline" data-action="add-donee-row">+ 수증인 추가</button>' +
       '</span></div>' +
       '<div class="taxcalc-grid">' +
@@ -10270,7 +10270,7 @@ function trAttach2StockRecord_(stock, seq){
 // [2026.10.19 서식 선택 고침] 법령이 신청 서식을 정하지 않은 감면 — 서식 대신 '제출서류 안내'(화면에만, 인쇄 안 함)
 function trFilingGuidePageHtml_(title, lines){
   return '<div class="taxcalc-result-note" style="margin:8px 0; padding:8px 10px; background:#fffbea; border:1px dashed #7a5c14; border-radius:6px;"><div style="font-weight:600;">📌 ' + escapeHtml(title) + ' — 제출서류 안내(서식 아님, 인쇄되지 않음)</div>' +
-    '<ul style="font-size:12.5px; margin:6px 0 0 18px;">' + lines.map(function(l){ return '<li>' + escapeHtml(l) + '</li>'; }).join('') + '</ul></div>';
+    '<ul style="font-size:12px; margin:6px 0 0 18px;">' + lines.map(function(l){ return '<li>' + escapeHtml(l) + '</li>'; }).join('') + '</ul></div>';
 }
 function trCompensationReductionPrintPageHtml_(asset){
   // [2026.10.19 서식 선택 고침] 별지 54호는 사업시행자(매입자)가 내는 신청서(조특법 §77⑥, 영 §72④·⑦, 시행규칙 §61① 제55호) — 양도자 신고 묶음에 넣지 않는다.
@@ -11153,16 +11153,16 @@ function printFormDocHtml_(title, bodyHtml){
     'body{font-family:"Malgun Gothic","맑은 고딕",sans-serif; font-size:12px; color:#000; margin:0; padding:16px; background:#e9eaee;}' +
     '.pf-page{background:#fff; width:210mm; min-height:297mm; margin:0 auto 16px; padding:14mm 12mm; box-sizing:border-box; box-shadow:0 0 6px rgba(0,0,0,0.2);}' +
     '.pf-toolbar{max-width:210mm; margin:0 auto 8px; text-align:right;}' +
-    '.pf-toolbar button{padding:8px 16px; font-size:14px; cursor:pointer;}' +
-    '.pf-formno{text-align:right; font-size:10px; color:#333; margin:0;}' +
-    '.pf-check{text-align:center; font-size:11px; margin:4px 0 8px;}' +
-    '.pf-title{text-align:center; font-size:17px; font-weight:bold; margin:2px 0 8px;}' +
+    '.pf-toolbar button{padding:8px 16px; font-size:13.5px; cursor:pointer;}' +
+    '.pf-formno{text-align:right; font-size:12px; color:#333; margin:0;}' +
+    '.pf-check{text-align:center; font-size:12px; margin:4px 0 8px;}' +
+    '.pf-title{text-align:center; font-size:19px; font-weight:bold; margin:2px 0 8px;}' +
     'table.pf-table{width:100%; border-collapse:collapse; margin-bottom:10px; table-layout:fixed;}' +
-    'table.pf-table th, table.pf-table td{border:1px solid #333; padding:4px 6px; font-size:11px; vertical-align:middle; word-break:break-word;}' +
+    'table.pf-table th, table.pf-table td{border:1px solid #333; padding:4px 6px; font-size:12px; vertical-align:middle; word-break:break-word;}' +
     'table.pf-table th{background:#f2f2f2; font-weight:normal; text-align:left;}' +
     '.pf-section-head{background:#444; color:#fff; font-weight:bold; text-align:center; padding:4px; font-size:12px; margin-top:14px; border-radius:2px;}' +
     '.pf-right{text-align:right;}' +
-    '.pf-note{font-size:10px; color:#666; margin:2px 0 10px;}' +
+    '.pf-note{font-size:12px; color:#666; margin:2px 0 10px;}' +
     '.pf-sign{margin-top:18px; text-align:right; font-size:12px; line-height:2.1;}' +
     '@media print{ body{background:#fff; padding:0;} .pf-toolbar{display:none;} .pf-page{box-shadow:none; margin:0 auto; width:auto; min-height:auto; page-break-after:always;} .pf-page:last-child{page-break-after:auto;} }' +
     '</style></head><body>' +
@@ -12263,7 +12263,7 @@ function renderGiftPane(){
         tcDesigDueField_('id="cbDesignatedDueDate"') +
         '<div class="taxcalc-field"><label>지정납부기한까지 미납세액(원)</label><input type="number" id="cbUnpaidAtDesignated" placeholder="0"><span class="taxcalc-field-help">위와 함께 입력</span></div>' +
       '</div>' +
-      '<div class="taxcalc-field" style="font-size:11.5px; color:var(--sub);">아래 5칸은 "취득시(caseType=acquisition)"에만 적용됩니다 — 전환·양도분은 §47①에 따라 합산배제이므로 무시됩니다.</div>' +
+      '<div class="taxcalc-field" style="font-size:12px; color:var(--sub);">아래 5칸은 "취득시(caseType=acquisition)"에만 적용됩니다 — 전환·양도분은 §47①에 따라 합산배제이므로 무시됩니다.</div>' +
       '<div class="taxcalc-grid">' + taxCalcGiftAggregationFieldsHtml_('cb') + '</div>' +
       '<button type="button" class="taxcalc-run-btn" data-action="run-convertible-bond-gift">증여세 계산하기</button>' +
       '<div id="taxCalcConvertibleBondGiftResult"></div>' +
@@ -13105,7 +13105,7 @@ function renderDebtItemsList(){
       '<div class="taxcalc-field"><label>상환(예정)일</label><input type="date" data-dbfield="endDate" value="' + (item.endDate || '') + '" min="1900-01-01" max="2099-12-31"></div>' +
       '<div class="taxcalc-field"><label>채무금액</label><input type="number" data-dbfield="amount" placeholder="원" value="' + (item.amount || '') + '"></div>' +
       '<div class="taxcalc-field"><label>부담 상속인</label><select data-dbfield="heirIdx">' + heirBurdenOptionsHtml_(item.heirIdx) + '</select><span class="taxcalc-field-help">누가 갚는지(협의분할 등) — 배우자공제·상속인별 세액에 씀</span></div>' +
-      (idx > 0 ? '<button type="button" class="taxcalc-del-asset" data-action="del-debt-item" data-idx="' + idx + '">✕ 채무 삭제</button>' : '') +
+      (idx > 0 ? '<button type="button" class="taxcalc-del-asset" data-action="del-debt-item" data-idx="' + idx + '">✕ 채무 지우기</button>' : '') +
     '</div>';
   }).join('');
   container.innerHTML = rowsHtml +
@@ -13133,7 +13133,7 @@ function renderDuesItemsList(){
       '<div class="taxcalc-field"><label>분기</label><select data-duefield="quarter"><option value=""' + (!item.quarter ? ' selected' : '') + '>해당 없음</option><option value="1"' + (item.quarter === '1' ? ' selected' : '') + '>1분기</option><option value="2"' + (item.quarter === '2' ? ' selected' : '') + '>2분기</option><option value="3"' + (item.quarter === '3' ? ' selected' : '') + '>3분기</option><option value="4"' + (item.quarter === '4' ? ' selected' : '') + '>4분기</option></select></div>' +
       '<div class="taxcalc-field"><label>금액</label><input type="number" data-duefield="amount" placeholder="원" value="' + (item.amount || '') + '"></div>' +
       '<div class="taxcalc-field"><label>부담 상속인</label><select data-duefield="heirIdx">' + heirBurdenOptionsHtml_(item.heirIdx) + '</select><span class="taxcalc-field-help">누가 갚는지(협의분할 등) — 배우자공제·상속인별 세액에 씀</span></div>' +
-      (idx > 0 ? '<button type="button" class="taxcalc-del-asset" data-action="del-dues-item" data-idx="' + idx + '">✕ 공과금 삭제</button>' : '') +
+      (idx > 0 ? '<button type="button" class="taxcalc-del-asset" data-action="del-dues-item" data-idx="' + idx + '">✕ 공과금 지우기</button>' : '') +
     '</div>';
   }).join('');
   container.innerHTML = rowsHtml +
@@ -13208,7 +13208,7 @@ function renderDisposalItemsList(){
       '<div class="taxcalc-field"><label>② 2년 이내 누계 소명액(소비대차·생활비 등)</label><input type="number" data-dfield="twoYearExplained" value="' + (item.twoYearExplained || '') + '" placeholder="원"><span class="taxcalc-field-help">없으면 0</span></div>' +
       '<div class="taxcalc-field"><span class="taxcalc-result-note" data-dcomputed="twoYear" style="margin:0;"></span></div>' +
       '<div class="taxcalc-field"><span class="taxcalc-result-note" data-dcomputed="final" style="margin:0;"></span></div>' +
-      (idx > 0 ? '<button type="button" class="taxcalc-del-asset" data-action="del-disposal-item" data-idx="' + idx + '">✕ 처분 삭제</button>' : '') +
+      (idx > 0 ? '<button type="button" class="taxcalc-del-asset" data-action="del-disposal-item" data-idx="' + idx + '">✕ 처분 지우기</button>' : '') +
     '</div>';
   }).join('');
 
@@ -13253,7 +13253,7 @@ function renderForProfitPayersList(){
       '<div class="taxcalc-field"><label>성명</label><input type="text" data-fpfield="name" value="' + escapeHtml(p.name || '') + '"></div>' +
       '<div class="taxcalc-field"><label>주민등록번호</label><input type="text" data-fpfield="regNo" data-regno value="' + escapeHtml(p.regNo || '') + '"></div>' +
       '<div class="taxcalc-field"><label>지분율(0~1)</label><input title="예: 0.3" type="number" step="0.0001" data-fpfield="ratio" value="' + escapeHtml(String(p.ratio == null ? '' : p.ratio)) + '"></div>' +
-      '<button type="button" class="taxcalc-del-asset" data-action="del-forprofit-payer" data-idx="' + idx + '">✕ 삭제</button>' +
+      '<button type="button" class="taxcalc-del-asset" data-action="del-forprofit-payer" data-idx="' + idx + '">✕ 지우기</button>' +
     '</div>';
   }).join('') +
     '<button type="button" class="taxcalc-add-asset" data-action="add-forprofit-payer" style="margin-top:6px;">+ 납부의무자 추가</button>' +
@@ -13280,7 +13280,7 @@ function renderFuneralItemsList(){
       '<div class="taxcalc-field"><label>지급내역</label><input title="예: 빈소·운구·장지 비용" type="text" data-ffield="detail" value="' + (item.detail || '').replace(/"/g, '&quot;') + '" placeholder="부표3용"></div>' +
       '<div class="taxcalc-field"><label>금액</label><input type="number" data-ffield="amount" placeholder="원" value="' + (item.amount || '') + '"></div>' +
       '<div class="taxcalc-field"><label>부담 상속인</label><select data-ffield="heirIdx">' + heirBurdenOptionsHtml_(item.heirIdx) + '</select><span class="taxcalc-field-help">누가 갚는지(협의분할 등) — 배우자공제·상속인별 세액에 씀</span></div>' +
-      (idx > 0 ? '<button type="button" class="taxcalc-del-asset" data-action="del-funeral-item" data-idx="' + idx + '">✕ 장례비용 삭제</button>' : '') +
+      (idx > 0 ? '<button type="button" class="taxcalc-del-asset" data-action="del-funeral-item" data-idx="' + idx + '">✕ 장례비용 지우기</button>' : '') +
     '</div>';
   }).join('');
   const totals = computeFuneralTotals_(inheritanceFuneralItems);
@@ -13456,7 +13456,7 @@ function renderHeirRegistry(){
     return '<div class="taxcalc-asset" data-heir-idx="' + idx + '">' +
       '<div class="taxcalc-asset-head"><span style="display:inline-flex; align-items:center; gap:8px; flex-wrap:wrap;">' +
         '<b>상속인 ' + (heirNumerals_[idx] || ('#' + (idx + 1))) + (h.name ? ' — ' + escapeHtml(h.name) : '') + '</b>' +
-        (idx > 0 ? '<button type="button" class="taxcalc-del-asset" data-action="del-heir-row" data-idx="' + idx + '">✕ 상속인 삭제</button>' : '') +
+        (idx > 0 ? '<button type="button" class="taxcalc-del-asset" data-action="del-heir-row" data-idx="' + idx + '">✕ 상속인 지우기</button>' : '') +
         '<button type="button" class="taxcalc-add-asset-inline" data-action="add-heir-row">+ 상속인 추가</button>' +
       '</span></div>' +
       '<div class="taxcalc-grid">' +
@@ -13653,7 +13653,7 @@ function renderAcquirerExtraRegistry(){
     return '<div class="taxcalc-asset" data-acquirer-idx="' + idx + '">' +
       '<div class="taxcalc-asset-head"><span style="display:inline-flex; align-items:center; gap:8px; flex-wrap:wrap;">' +
         '<b>공동취득인 ' + tcPad2_(idx + 2) + (ac.name ? ' — ' + escapeHtml(ac.name) : '') + '</b>' +
-        '<button type="button" class="taxcalc-del-asset" data-action="del-acquirer-row" data-idx="' + idx + '">✕ 취득인 삭제</button>' +
+        '<button type="button" class="taxcalc-del-asset" data-action="del-acquirer-row" data-idx="' + idx + '">✕ 취득인 지우기</button>' +
         '<button type="button" class="taxcalc-add-asset-inline" data-action="add-acquirer-row">+ 취득인 추가</button>' +
       '</span></div>' +
       '<div class="taxcalc-grid">' +
@@ -14544,7 +14544,7 @@ function renderPrintPane(){
   // 다른 사건 서식을 뽑을 위험) — 맨 위에 지금 세액계산에서 열린 사건 이름을 보여주고, 세액계산으로 돌아가기·다른 화면 바로가기를 둔다.
   const printCaseName = (typeof tcCurrentCase !== 'undefined' && tcCurrentCase) ? String(tcCurrentCase.사건명 || tcCurrentCase.고객명 || '') : '';
   taxCalcPrintPane.innerHTML =
-    '<div id="printCaseLine" style="display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-bottom:10px; padding:8px 12px; border:1px solid var(--line); border-radius:8px; font-size:13px;' + (printCaseName ? '' : ' background:#fff4e5;') + '">' +
+    '<div id="printCaseLine" style="display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-bottom:10px; padding:8px 12px; border:1px solid var(--line); border-radius:8px; font-size:13.5px;' + (printCaseName ? '' : ' background:#fff4e5;') + '">' +
       (printCaseName
         ? '<span>🧮 이 서식은 「<b>' + escapeHtml(printCaseName) + '</b>」 사건의 세액계산 결과입니다.</span>'
         : '<span>⚠ 계산 탭에서 고른 사건이 없습니다 — 아래 서식은 사건 없이 계산한 값입니다(사건 서식이면 세액계산에서 사건을 먼저 고르세요).</span>') +
@@ -14565,10 +14565,10 @@ function renderPrintPane(){
       // [2026.10.19 원본 모양 출력] 법정서식 원본 PDF(드라이브 법정서식원본(법제처)) 위에 위치판대로 값을 찍는다 — 모듈은 깃허브 페이지 app/formprint(서버 용량 밖)
       ((anyReady && TC_OFFICIAL_FORM_TAX_[printActiveGroup_]) ? '<div class="taxcalc-result-note" style="margin:10px 0 4px; padding:8px 10px; border:1px solid #0D1B3D; border-radius:6px;">' +
         '<b>📄 법정서식 원본 모양으로 출력</b> <span style="font-size:12px;">(' + escapeHtml(TC_OFFICIAL_FORM_LABEL_[printActiveGroup_]) + ' — 국세청 공식 서식 PDF 위에 계산 값을 찍습니다)</span><br>' +
-        (printActiveGroup_ === '증여세' ? '' : '<label style="font-size:12.5px;">신고구분 <select id="printOfficialKind">' + (function(){ var def = tcPrintKindDefault_(printActiveGroup_); return (printActiveGroup_ === '상속세' ? ['기한 내 신고', '수정신고', '기한 후 신고'] : ['확정신고', '예정신고', '수정신고', '기한 후 신고']).map(function(o){ return '<option' + (o === def ? ' selected' : '') + '>' + o + '</option>'; }).join(''); })() + '</select></label> ' /* 서식 보기 글자와 같게 — 상속 9호는 기한 내·수정·기한 후, 양도 84호는 예정·확정·수정·기한 후 */) +
-        '<label style="font-size:12.5px;">신고일 <input type="date" id="printOfficialDate" value="' + escapeHtml(tcTodayStr_()) + '"></label> ' +
+        (printActiveGroup_ === '증여세' ? '' : '<label style="font-size:12px;">신고구분 <select id="printOfficialKind">' + (function(){ var def = tcPrintKindDefault_(printActiveGroup_); return (printActiveGroup_ === '상속세' ? ['기한 내 신고', '수정신고', '기한 후 신고'] : ['확정신고', '예정신고', '수정신고', '기한 후 신고']).map(function(o){ return '<option' + (o === def ? ' selected' : '') + '>' + o + '</option>'; }).join(''); })() + '</select></label> ' /* 서식 보기 글자와 같게 — 상속 9호는 기한 내·수정·기한 후, 양도 84호는 예정·확정·수정·기한 후 */) +
+        '<label style="font-size:12px;">신고일 <input type="date" id="printOfficialDate" value="' + escapeHtml(tcTodayStr_()) + '"></label> ' +
         '<button type="button" class="save-btn" data-action="print-official-form">원본 모양 출력</button>' +
-        '<div id="printOfficialNote" style="margin-top:6px; font-size:12.5px;"></div></div>' : '') +
+        '<div id="printOfficialNote" style="margin-top:6px; font-size:12px;"></div></div>' : '') +
       (anyReady ? '<div class="taxcalc-result-note" style="color:#7a5c14; margin:4px 0 8px;">아래 표에서 "📄 원본 모양"은 국세청 공식 서식 PDF에 값을 찍습니다. "🖨 인쇄"가 남은 서식은 원본 모양이 아직 없는 서식이라 예전 모양(칸 번호를 화면이 매김 — 원본과 다를 수 있음)입니다.</div>' : '') +
       (fpLoading ? '<div class="taxcalc-result-note" style="margin:8px 0;">⏳ 원본 모양 서식 모듈을 불러오는 중입니다 — 잠시 뒤 서식 목록이 나옵니다.</div>' : '') +
       ((!fp && printFpLoadState_ === 'fail' && anyCalc) ? '<div class="taxcalc-result-note" style="margin:8px 0; color:#b3261e;">⚠ 원본 모양 서식 모듈을 불러오지 못해 원본 모양 서식 줄을 보여 줄 수 없습니다(' + escapeHtml(printFpLoadError_) + ') — 화면을 새로 고친 뒤 다시 들어오세요.</div>' : '') +
@@ -17866,7 +17866,24 @@ function tcApplyOverviewToTransfer_(caseObj){
   if (changed && typeof renderTransferPane === 'function') renderTransferPane();
 }
 
+// [2027-01-02] 세목 탭 — 사건의 세목(과 지금 연 탭)만 보이고 나머지는 「다른 세목 ▾」으로 접는다. 사건이 없으면 모두 보인다.
+var tcAllTabs_ = false;
+function tcTabsFold_(){
+  var bar = document.querySelector('#view-taxcalc .taxcalc-tabs'); if (!bar) return;
+  var c = tcSelectedId && typeof tcCases !== 'undefined' ? (tcCases || []).filter(function(x){ return String(x.id) === String(tcSelectedId); })[0] : null, s = String(c && c.세목 || '');
+  var want = { transfer: ['transfer'], gift: ['gift', 'giftinheritanceshared'], inheritance: ['inheritance', 'giftinheritanceshared'], acquisition: ['acquisition'], registrationlicense: ['registrationlicense'], vat: ['일반'], income: ['종소'], corp: ['법인'], jong: ['종부'] }[s];
+  var mb = document.getElementById('tcTabsMore');
+  if (!mb){ mb = document.createElement('button'); mb.type = 'button'; mb.id = 'tcTabsMore'; mb.className = 'ghost-btn sm'; mb.addEventListener('click', function(){ tcAllTabs_ = !tcAllTabs_; tcTabsFold_(); }); bar.insertBefore(mb, document.getElementById('tcDocPaneBtn')); }
+  var on = !!want && !!window.cdDesk_ && window.cdDesk_(); mb.hidden = !on; mb.textContent = tcAllTabs_ ? '다른 세목 접기' : '다른 세목 ▾';
+  Array.prototype.forEach.call(bar.querySelectorAll('.taxcalc-tab'), function(t){ t.hidden = on && !tcAllTabs_ && want.indexOf(t.dataset.tab || t.dataset.biz) === -1 && !t.classList.contains('active'); });
+}
+document.addEventListener('click', function(e){
+  var t = e.target.closest && e.target.closest('#view-taxcalc .taxcalc-tab, #view-taxcalc [data-action^="run-"]'); if (!t) return;
+  if (t.classList.contains('taxcalc-tab')) setTimeout(tcTabsFold_, 0);
+  else setTimeout(function(){ var b = document.getElementById('tcSaveBtn'); if (b) b.className = 'save-btn'; }, 0); // 저장은 계산한 뒤에 진해진다
+});
 function renderTcCaseBar_(){
+  setTimeout(tcTabsFold_, 0);
   if (!tcCaseBarEl) return;
   var options = buildCaseOptionsHtml_(tcCases, { selectedId: tcSelectedId });
   // [2026.09.24 재구성, 재검토73] 세무사님 지시 — "<이 사건에 저장>을 <저장>으로 줄이고
@@ -17881,9 +17898,11 @@ function renderTcCaseBar_(){
   tcCaseBarEl.innerHTML =
     '<div class="tb-row" style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">' +
     '<select id="tcCaseSelect">' + options + '</select>' +
-    '<button type="button" id="tcSaveBtn" class="save-btn"' + (tcSelectedId ? '' : ' aria-disabled="true" data-why="먼저 위 사건 칸에서 사건을 고르세요"') + '>저장</button>' +
+    '<button type="button" id="tcSaveBtn" class="' + (window.cdDesk_ && window.cdDesk_() ? 'ghost-btn' : 'save-btn') + '"' + (tcSelectedId ? '' : ' aria-disabled="true" data-why="먼저 위 사건 칸에서 사건을 고르세요"') + '>저장</button>' +
+    '<span class="tc-scen" title="저장과 다른 일 — 지금 계산을 이름 붙인 안으로 따로 남깁니다">' +
     '<input type="text" id="tcScenarioName" placeholder="안 이름(비우면 자동)" style="width:150px;" title="경우(안) 이름 — 예: 비과세 적용 전, 필요경비 제외, 증여세로 할 때. 비우면 안N(바꾼 칸 요약)"' + (tcSelectedId ? '' : ' aria-disabled="true" data-why="먼저 위 사건 칸에서 사건을 고르세요"') + '>' +
     '<button type="button" id="tcSaveScenarioBtn" class="ghost-btn" title="지금 입력·결과를 기본 저장본과 따로 \'경우(안)\'으로 이름 붙여 저장합니다 — 기본 저장본·서식·검토서 기본 숫자는 바뀌지 않고, 검토서 \'경우(안)별 세액 비교\'에 인용됩니다"' + (tcSelectedId ? '' : ' aria-disabled="true" data-why="먼저 위 사건 칸에서 사건을 고르세요"') + '>안으로 저장</button>' +
+    '</span>' +
     '<button type="button" id="tcGasFillBtn" class="ghost-btn" title="장부 값을 세액계산기 칸으로 옮기고(답하실 질문도 셉니다) 이어서 이 화면 칸을 채웁니다 — AI 없이 0원, 넥스 calc_fill과 같은 도구"' + (tcSelectedId ? '' : ' aria-disabled="true" data-why="먼저 위 사건 칸에서 사건을 고르세요"') + '>칸 채우기</button>' +
     '<button type="button" id="tcAutoCalcBtn" class="taxcalc-ai-btn" title="넥스(AI)가 사건을 맡아 서류 읽기부터 계산까지 합니다 — 비용이 듭니다"' + (tcSelectedId ? '' : ' aria-disabled="true" data-why="먼저 위 사건 칸에서 사건을 고르세요"') + '>넥스로 자동계산</button>' +
     '<button type="button" id="tcOpenPrintBtn" class="ghost-btn"' + (tcSelectedId ? '' : ' aria-disabled="true" data-why="먼저 위 사건 칸에서 사건을 고르세요"') + '>세액인쇄</button>' + // [2026.11.01] 옆 메뉴에서 뺀 세액인쇄로 가는 길
@@ -17969,15 +17988,15 @@ function renderTcSavedList_(list){
     row.innerHTML =
       '<div style="display:flex; align-items:center; gap:8px; cursor:pointer;" class="tc-saved-toggle">' +
       '<input type="checkbox" class="tc-cmp-pick" data-id="' + escapeHtml(String(entry.id || '')) + '" aria-label="견줄 저장본으로 고르기" title="두세 개 골라 「견주기」"' + (tcCmpPicked_.indexOf(String(entry.id)) !== -1 ? ' checked' : '') + '>' +
-      '<span class="tc-saved-toggle-arrow" style="color:var(--sub); font-size:11px; flex-shrink:0; width:14px;">▾</span>' +
+      '<span class="tc-saved-toggle-arrow" style="color:var(--sub); font-size:12px; flex-shrink:0; width:14px;">▾</span>' +
       '<div class="log-date" style="flex-shrink:0;">' + escapeHtml(fmtDateShort_(entry.계산일) || entry.계산일 || '') + '</div>' +
       '<div class="log-text" style="flex:1;"><b>' + escapeHtml(entry.세목 || '') + ' · ' + escapeHtml(entry.구분 || '') + '</b>' +
       (Number.isFinite(entry.최종세액) ? ' <b style="color:var(--accent, #0D1B3D);">' + won(entry.최종세액) + '</b>' : '') +
-      (entry.기준일스냅샷 ? ' <span style="color:var(--sub); font-size:11px;">(기준일: ' + escapeHtml(entry.기준일스냅샷) + ')</span>' : '') +
-      (isScen ? ' <span style="color:#7a5c14; font-weight:700; font-size:11px;" title="' + escapeHtml((entry.안.바꾼칸 || []).map(function(d){ return (d.이름 || d.칸) + ' ' + d.전 + ' → ' + d.후; }).join(' / ') || '바꾼 칸 기록 없음') + '">📑 안: ' + escapeHtml(entry.안.이름 || '') + (entry.안.누가 ? ' (' + escapeHtml(entry.안.누가) + ')' : '') + '</span>' : (isLatest ? ' <span style="color:#0D1B3D; font-weight:700; font-size:11px;">최신</span>' : ' <span style="color:var(--sub); font-size:11px;">이전 계산</span>')) + '</div>' +
+      (entry.기준일스냅샷 ? ' <span style="color:var(--sub); font-size:12px;">(기준일: ' + escapeHtml(entry.기준일스냅샷) + ')</span>' : '') +
+      (isScen ? ' <span style="color:#7a5c14; font-weight:700; font-size:12px;" title="' + escapeHtml((entry.안.바꾼칸 || []).map(function(d){ return (d.이름 || d.칸) + ' ' + d.전 + ' → ' + d.후; }).join(' / ') || '바꾼 칸 기록 없음') + '">📑 안: ' + escapeHtml(entry.안.이름 || '') + (entry.안.누가 ? ' (' + escapeHtml(entry.안.누가) + ')' : '') + '</span>' : (isLatest ? ' <span style="color:#0D1B3D; font-weight:700; font-size:12px;">최신</span>' : ' <span style="color:var(--sub); font-size:12px;">이전 계산</span>')) + '</div>' +
       '<span class="log-del" title="삭제">✕</span>' +
       '</div>' +
-      '<div class="tc-saved-preview" style="display:none; color:var(--sub); font-size:12.5px; margin:6px 0 0 22px; white-space:pre-wrap;">' + escapeHtml(preview) + '</div>';
+      '<div class="tc-saved-preview" style="display:none; color:var(--sub); font-size:12px; margin:6px 0 0 22px; white-space:pre-wrap;">' + escapeHtml(preview) + '</div>';
     var toggle = row.querySelector('.tc-saved-toggle');
     var arrow = row.querySelector('.tc-saved-toggle-arrow');
     var previewEl = row.querySelector('.tc-saved-preview');
@@ -18007,7 +18026,7 @@ function tcCmpBarSync_(wrap){
   var list = (tcCurrentCase && tcCurrentCase.세액계산결과) || [];
   tcCmpPicked_ = tcCmpPicked_.filter(function(id){ return list.some(function(e){ return String(e.id) === id; }); });
   var bar = document.getElementById('tcCmpBar');
-  if (!bar){ bar = document.createElement('div'); bar.id = 'tcCmpBar'; bar.style.cssText = 'display:flex; align-items:center; gap:8px; flex-wrap:wrap; font-size:12.5px;'; wrap.parentNode.insertBefore(bar, wrap); }
+  if (!bar){ bar = document.createElement('div'); bar.id = 'tcCmpBar'; bar.style.cssText = 'display:flex; align-items:center; gap:8px; flex-wrap:wrap; font-size:12px;'; wrap.parentNode.insertBefore(bar, wrap); }
   if (list.length < 2){ bar.hidden = true; return; }
   bar.hidden = false;
   var n = tcCmpPicked_.length;
@@ -18034,8 +18053,8 @@ function tcCmpRender_(){
   var red = 'color:#b42318; font-weight:700;';
   var td = 'padding:4px 8px; border-bottom:1px solid var(--line, #e5e7eb); white-space:nowrap; max-width:220px; overflow-x:auto;';
   var name = function(e){ return e.안 ? '안: ' + (e.안.이름 || '') : (e.세목 || '') + ' 기본 저장본'; };
-  var h = '<div style="overflow-x:auto; margin-top:6px;"><table style="border-collapse:collapse; font-size:12.5px;"><thead><tr><th style="' + td + ' text-align:left;">칸</th>' +
-    picked.map(function(e){ return '<th style="' + td + ' text-align:left;" title="' + escapeHtml(String(e.id || '')) + '">' + escapeHtml(name(e)) + '<div style="font-weight:400; color:var(--sub); font-size:11px;">' + escapeHtml(String(e.계산일 || '').slice(0, 16).replace('T', ' ')) + '</div></th>'; }).join('') + '</tr></thead><tbody>';
+  var h = '<div style="overflow-x:auto; margin-top:6px;"><table style="border-collapse:collapse; font-size:12px;"><thead><tr><th style="' + td + ' text-align:left;">칸</th>' +
+    picked.map(function(e){ return '<th style="' + td + ' text-align:left;" title="' + escapeHtml(String(e.id || '')) + '">' + escapeHtml(name(e)) + '<div style="font-weight:400; color:var(--sub); font-size:12px;">' + escapeHtml(String(e.계산일 || '').slice(0, 16).replace('T', ' ')) + '</div></th>'; }).join('') + '</tr></thead><tbody>';
   var rowHtml = function(label, vals, num){ return '<tr><td style="' + td + '">' + escapeHtml(label) + '</td>' + vals.map(function(v, j){ var diff = j > 0 && String(v) !== String(vals[0]); return '<td style="' + td + (num ? ' text-align:right;' : '') + (diff ? red : '') + '" title="' + escapeHtml(String(v == null ? '' : v)) + '">' + escapeHtml(v == null || v === '' ? '—' : (num && Number.isFinite(v) ? won(v) : String(v))) + '</td>'; }).join('') + '</tr>'; };
   h += rowHtml('세목', picked.map(function(e){ return e.세목 || ''; }));
   h += rowHtml('최종 세액', picked.map(function(e){ return Number.isFinite(e.최종세액) ? e.최종세액 : ''; }), true);
@@ -18043,7 +18062,7 @@ function tcCmpRender_(){
   rows.forEach(function(r){ h += rowHtml(r[0], r.slice(1)); });
   h += '</tbody></table></div>';
   var noState = picked.filter(function(e){ return !e.저장값; }).length;
-  h += '<div style="color:var(--sub); font-size:11.5px; margin-top:4px;">저장본에 남은 숫자만 씁니다(다시 계산하지 않음) · 붉은 칸 = 첫 열과 다른 값' + (rows.length ? '' : ' · 입력이 다른 칸 없음') + (noState ? ' · 입력이 남지 않은 저장본 ' + noState + '개는 세액만 견줌' : '') + '</div>';
+  h += '<div style="color:var(--sub); font-size:12px; margin-top:4px;">저장본에 남은 숫자만 씁니다(다시 계산하지 않음) · 붉은 칸 = 첫 열과 다른 값' + (rows.length ? '' : ' · 입력이 다른 칸 없음') + (noState ? ' · 입력이 남지 않은 저장본 ' + noState + '개는 세액만 견줌' : '') + '</div>';
   out.innerHTML = h;
 }
 
@@ -18685,10 +18704,10 @@ function goToTaxCalc_(caseId){
 <style>
   .tcs-hide{ display:none !important; }
   .tcs-more{ margin-top:10px; padding-top:8px; border-top:1px dashed var(--taxcalc-border); }
-  .tcs-more-toggle{ border:1px solid var(--gold); background:#fff; color:var(--navy); border-radius:99px; padding:3px 12px; font-size:12.5px; cursor:pointer; }
+  .tcs-more-toggle{ border:1px solid var(--gold); background:#fff; color:var(--navy); border-radius:99px; padding:3px 12px; font-size:12px; cursor:pointer; }
   .tcs-more-toggle b{ color:var(--taxcalc-gold-deep, #93712a); }
   .tcs-chips{ display:flex; flex-wrap:wrap; gap:6px; margin-top:8px; }
-  .tcs-chip{ border:1px solid var(--taxcalc-border); background:#fff; color:var(--navy); border-radius:99px; padding:3px 10px; font-size:12.5px; cursor:pointer; max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .tcs-chip{ border:1px solid var(--taxcalc-border); background:#fff; color:var(--navy); border-radius:99px; padding:3px 10px; font-size:12px; cursor:pointer; max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
   .tcs-chip:hover{ border-color:var(--gold); background:#fbf6e7; }
   .tcs-chip.tcs-card-chip{ border-color:var(--navy); }
 </style>

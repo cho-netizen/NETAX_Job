@@ -1,14 +1,13 @@
 <div class="view" id="view-clientmanage">
   <div class="editor-toolbar">
     <h2 class="tb-title">고객</h2>
-    <button type="button" id="btnClientNew" class="save-btn">+ 새 고객</button>
+    <button type="button" id="btnClientNew" class="save-btn">새 고객</button>
     <input type="text" id="clientSearchInput" class="nx-find" placeholder="고객 찾기" title="이름으로 찾기">
-    <label class="nx-test-toggle" data-nx-testtoggle="client" hidden title="이름이 「가상」으로 시작하는 시험 자료를 보입니다"><input type="checkbox"> 시험 자료 <span class="nx-test-n"></span></label>
   </div>
   <div class="manage-split">
-    <div class="manage-split-list" id="clientSplitList"><div id="clientList" class="log-list"></div></div>
+    <div class="manage-split-list" id="clientSplitList"><div id="clientList" class="log-list"></div><div id="clientTestWrap"><label class="nx-test-toggle" data-nx-testtoggle="client" hidden title="이름이 「가상」으로 시작하는 시험 자료를 보입니다"><input type="checkbox"> 시험 자료 <span class="nx-test-n"></span></label></div></div>
     <div class="manage-split-detail" id="clientDetailCol">
-      <div id="clientDetail"><div class="explorer-status">목록에서 고객을 고르거나 "+ 새 고객"을 눌러주세요.</div></div>
+      <div id="clientDetail"><div class="explorer-status">목록에서 고객을 고르거나 「새 고객」을 눌러주세요.</div></div>
     </div>
   </div>
 </div>
@@ -127,7 +126,7 @@
           }
         }
         if (!clientShowingNewForm && clientDetail){
-          clientDetail.innerHTML = '<div class="explorer-status">목록에서 고객을 고르거나 "+ 새 고객"을 눌러주세요.</div>';
+          clientDetail.innerHTML = '<div class="explorer-status">목록에서 고객을 고르거나 「새 고객」을 눌러주세요.</div>';
         }
       } catch (renderErr) {
         clientList.innerHTML = '<div class="log-empty">화면을 그리는 중 오류: ' + escapeHtml(renderErr && renderErr.message ? renderErr.message : String(renderErr)) + '</div>';
@@ -172,12 +171,12 @@
     var testN = clients.filter(function(c){ return typeof nxIsTestName_ === 'function' && nxIsTestName_(c.성명); }).length;
     if (typeof nxTestToggleSync_ === 'function') nxTestToggleSync_('client', testN);
     var shownList = clients.filter(function(c){ return showTest || !nxIsTestName_(c.성명); });
-    if (!shownList.length){ clientList.innerHTML = '<div class="log-empty">시험 자료만 있습니다 — 위 「시험 자료」를 체크하면 보입니다.</div>'; return; }
+    if (!shownList.length){ clientList.innerHTML = '<div class="log-empty">시험 자료만 있습니다 — 목록 아래 「시험 자료」를 체크하면 보입니다.</div>'; return; }
     // [2026.11.27 사용자 관점 점검] 같은 이름 고객이 둘 이상이면 이름·전화만으로는 가를 수 없음 — 그 줄에만 주소 앞부분(시·구)을 옅게
     var nameN_ = {}; shownList.forEach(function(c){ var k = String(c.성명 || '').trim(); nameN_[k] = (nameN_[k] || 0) + 1; });
     var addrShort_ = function(a){ a = String(a || '').trim(); if (!a) return '주소 없음'; return a.split(/\s+/).slice(0, 2).join(' ').replace(/특별시|광역시|특별자치시/, ''); };
     shownList.sort(function(a, b){ return String(a.성명 || '').localeCompare(String(b.성명 || ''), 'ko', { numeric: true }); }).forEach(function(c){
-      var dupTag_ = nameN_[String(c.성명 || '').trim()] > 1 ? '<span style="color:var(--sub); font-size:11px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; min-width:0; flex:0 1 auto;">' + escapeHtml(addrShort_(c.주소)) + '</span>' : '';
+      var dupTag_ = nameN_[String(c.성명 || '').trim()] > 1 ? '<span style="color:var(--sub); font-size:12px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; min-width:0; flex:0 1 auto;">' + escapeHtml(addrShort_(c.주소)) + '</span>' : '';
       var row = document.createElement('div');
       row.className = 'log-entry';
       row.style.cursor = 'pointer';
@@ -189,7 +188,7 @@
       var tierCol = { 로얄: '#a07a1c', 우수: '#0D1B3D', 영세: '#7a8396' }[c.구분] || '';
       row.innerHTML =
         '<div class="log-text" style="display:flex; align-items:center; gap:6px; min-width:0;"><b style="white-space:nowrap; overflow:hidden; text-overflow:ellipsis;' + (dupTag_ ? ' flex-shrink:0;' : '') + '">' + escapeHtml(c.성명 || '') + '</b>' + // 같은 이름 줄은 이름이 먼저(주소 꼬리가 줄어듦)
-        (tierCol ? '<span style="font-size:11px; font-weight:700; color:' + tierCol + '; border:1px solid ' + tierCol + '; border-radius:8px; padding:0 6px; line-height:16px;">' + escapeHtml(c.구분) + '</span>' : '') +
+        (tierCol ? '<span style="font-size:12px; font-weight:700; color:' + tierCol + '; border:1px solid ' + tierCol + '; border-radius:8px; padding:0 6px; line-height:16px;">' + escapeHtml(c.구분) + '</span>' : '') +
         dupTag_ +
         (c.전화번호 ? '<span style="margin-left:auto; color:var(--sub); font-size:12px; white-space:nowrap; font-variant-numeric:tabular-nums;">' + escapeHtml(c.전화번호) + '</span>' : '') +
         '</div>';
@@ -225,7 +224,7 @@
   // 버튼으로 이름+전화번호를 한 쌍씩 등록하는 목록형 UI로 바꾼다. 새 고객 등록/고객 상세
   // 양쪽에서 재사용한다 — id 접두사만 다르게 받아 같은 화면에 두 벌이 동시에 있어도 안 겹친다.
   function ccExtraContactsBlockHtml_(idPrefix){
-    return '<div class="cc-extra-list" id="' + idPrefix + '-list" style="font-size:12.5px; margin-bottom:4px;"></div>' +
+    return '<div class="cc-extra-list" id="' + idPrefix + '-list" style="font-size:12px; margin-bottom:4px;"></div>' +
       '<div id="' + idPrefix + '-form" style="display:none; gap:6px; flex-wrap:wrap; margin-bottom:6px;"></div>' +
       '<button type="button" class="ghost-btn sm" id="' + idPrefix + '-addbtn">+ 의뢰인</button>';
   }
@@ -307,7 +306,7 @@
 
     document.getElementById('ccNewCancel').addEventListener('click', function(){
       clientShowingNewForm = false;
-      clientDetail.innerHTML = '<div class="explorer-status">목록에서 고객을 고르거나 "+ 새 고객"을 눌러주세요.</div>';
+      clientDetail.innerHTML = '<div class="explorer-status">목록에서 고객을 고르거나 「새 고객」을 눌러주세요.</div>';
     });
     document.getElementById('ccNewSave').addEventListener('click', function(){
       var 성명 = document.getElementById('ccNewName').value.trim();
@@ -329,7 +328,7 @@
           var box = document.getElementById('ccSameBox');
           if (!box){ box = document.createElement('div'); box.id = 'ccSameBox'; box.setAttribute('role', 'alertdialog'); box.style.cssText = 'border:1px solid var(--gold, #b8860b); border-radius:8px; padding:10px; margin-top:8px; display:flex; flex-direction:column; gap:6px;'; this.parentNode.parentNode.appendChild(box); }
           box.innerHTML = '<strong>이미 있는 ' + escapeHtml(성명) + '님인가요?</strong>' +
-            '<div style="font-size:12.5px; color:var(--sub);">' + (newTail ? '이름과 전화 끝 4자리가 같은 고객이 있습니다.' : '전화번호를 비워 같은 이름 고객을 보여 드립니다.') + '</div>' +
+            '<div style="font-size:12px; color:var(--sub);">' + (newTail ? '이름과 전화 끝 4자리가 같은 고객이 있습니다.' : '전화번호를 비워 같은 이름 고객을 보여 드립니다.') + '</div>' +
             same.map(function(c){ return '<div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;"><span>' + escapeHtml(c.성명 || '') + ' · ' + escapeHtml(c.전화번호 || '전화 없음') + (c.등록일 ? ' · 등록 ' + escapeHtml(c.등록일) : '') + '</span><button type="button" class="ghost-btn" data-open-same="' + escapeHtml(String(c.id)) + '">그 고객 열기</button></div>'; }).join('') +
             '<div><button type="button" class="ghost-btn" id="ccSameNew">그래도 새로 만들기</button></div>';
           var saveBtn = this;
@@ -396,7 +395,7 @@
       '<button type="button" id="ccSendCard" class="ghost-btn" title="전자명함 주소를 적은 문자 창을 엽니다 — 보내기는 직접 누르십니다">명함</button>' +
       '<button type="button" id="ccEumOpen" class="ghost-btn" title="이 고객의 이음챗 대화방을 엽니다 — 아직 방이 없으면 이 이름·번호로 먼저 엽니다(고객은 홈페이지 이음챗에서 같은 이름·번호로 본인 확인을 하면 이 방으로 들어옵니다)">이음챗</button>' + // [2026-12-01] 세무사님이 고객 방을 먼저 연다
 
-      '<button type="button" id="ccDeleteClient" class="btn danger" title="삭제">삭제</button>' +
+      '<button type="button" id="ccDeleteClient" class="btn danger" title="지우기">지우기</button>' +
       '</span></div>' +
       '<div class="nx-form-row">' +
       '<span class="nx-fl">전화 <input type="text" id="ccEditPhone" placeholder="010-0000-0000" value="' + escapeHtml(c.전화번호 || '') + '" style="width:118px;"></span>' +
@@ -410,11 +409,11 @@
       '<textarea id="ccEditMemo" placeholder="메모" style="width:100%; min-height:50px; font-family:inherit;">' + escapeHtml(c.메모 || '') + '</textarea>' +
       '</div><div class="cc-col">' +
       // [2026.10.18 탭연결 3번] 고객관리에서 바로 이 고객의 새 사건을 연다(작업관리 새 사건 폼에 고객을 고정해 넘김 — 동명이인 혼동 없음)
-      '<div class="ch-col-h cc-h">사건 <button type="button" class="ghost-btn sm" data-cc-new-case="1">＋ 이 고객으로 새 사건</button></div>' +
+      '<div class="ch-col-h cc-h">사건 <button type="button" class="ghost-btn sm" data-cc-new-case="1">이 고객으로 새 사건</button></div>' +
       '<div id="ccLogList" class="log-list"><div class="log-empty">불러오는 중…</div></div>' +
       '<div class="ch-col-h cc-h">흐름 <span>예약 → 사건 → 수금, 날짜순</span></div>' +
       '<div id="ccFlow" class="cc-flow"><div class="log-empty">불러오는 중…</div></div>' +
-      '<div class="ch-col-h cc-h">돈 <span id="ccMoneySum"></span><button type="button" id="ccPaymentToggle" class="ghost-btn sm">＋ 수금 추가</button></div>' + // [2026.11.01] 제목 글자를 누르는 숨은 단추 → 제목 + 단추
+      '<div class="ch-col-h cc-h">돈 <span id="ccMoneySum"></span><button type="button" id="ccPaymentToggle" class="ghost-btn sm">새 수금</button></div>' + // [2026.11.01] 제목 글자를 누르는 숨은 단추 → 제목 + 단추
       '<div id="ccPaymentList" class="log-list"><div class="log-empty">불러오는 중…</div></div>' +
       '<div id="ccNewPaymentFormWrap" style="display:none; margin-top:10px; gap:6px; flex-wrap:wrap; align-items:center;"></div>' +
       '</div></div>';
@@ -491,7 +490,7 @@
         showToast('삭제했습니다.', 'success');
         if (container === clientDetail){
           selectedClientId = null;
-          clientDetail.innerHTML = '<div class="explorer-status">목록에서 고객을 고르거나 "+ 새 고객"을 눌러주세요.</div>';
+          clientDetail.innerHTML = '<div class="explorer-status">목록에서 고객을 고르거나 「새 고객」을 눌러주세요.</div>';
         } else closeClientQuickView_(true);
       }
       callGas('work_get_cases', {}).then(function(wr){
@@ -567,9 +566,9 @@
       '<div class="modal-panel" style="width:min(420px, 92vw);">' +
         '<div class="modal-head"><span>문자 보내기 — ' + escapeHtml(c.성명 || '') + '</span><span class="modal-close" title="닫기" role="button" id="csClose">✕</span></div>' +
         '<div class="modal-body">' +
-          '<div style="font-size:12.5px; color:var(--sub); margin-bottom:8px;">받는 번호: ' + escapeHtml(c.전화번호) + '</div>' +
+          '<div style="font-size:12px; color:var(--sub); margin-bottom:8px;">받는 번호: ' + escapeHtml(c.전화번호) + '</div>' +
           '<div style="font-size:12px; color:var(--sub); margin-bottom:8px;">파일(현금영수증 등)을 같이 보내려면, 서류 탭에서 그 파일의 공유링크를 복사해 아래 메시지에 붙여넣으세요.</div>' +
-          '<textarea id="csMessage" placeholder="메시지 내용을 입력하세요" style="width:100%; min-height:110px; box-sizing:border-box; font-family:inherit; font-size:13px; padding:8px;"></textarea>' +
+          '<textarea id="csMessage" placeholder="메시지 내용을 입력하세요" style="width:100%; min-height:110px; box-sizing:border-box; font-family:inherit; font-size:13.5px; padding:8px;"></textarea>' +
           '<div style="display:flex; justify-content:flex-end; gap:8px; margin-top:12px;">' +
             '<button type="button" id="csSendBtn" class="save-btn">보내기</button>' +
             '<button type="button" id="csCancelBtn" class="ghost-btn">취소</button>' +
@@ -723,7 +722,7 @@
     var semokLabel = (typeof WORK_SEMOK_LABELS !== 'undefined' && WORK_SEMOK_LABELS[wc.세목]) || wc.세목 || '';
     var deadlineLabel = typeof workDeadlineFieldLabel_ === 'function' ? workDeadlineFieldLabel_(wc.업무유형) : '법정일';
     var rolesHtml = (roles && roles.length)
-      ? ' · ' + roles.map(function(r){ return '<span style="background:var(--gold-light); color:var(--navy-deep); border-radius:4px; padding:1px 6px; font-size:11px; font-weight:700;">' + escapeHtml(r) + '</span>'; }).join(' ')
+      ? ' · ' + roles.map(function(r){ return '<span style="background:var(--gold-light); color:var(--navy-deep); border-radius:4px; padding:1px 6px; font-size:12px; font-weight:700;">' + escapeHtml(r) + '</span>'; }).join(' ')
       : '';
     // [2026.11.01 화면 정비] 세무사님 "낭비되는 공간 없이" — 세 줄 카드(사건명 / 법정일 / 단추)를 한 줄로: 의뢰일 · 사건명 · 세목·업무 · 상태 · 법정일 … 단추는 오른쪽 끝
     row.style.cssText += 'display:flex; align-items:center; gap:10px; padding:6px 10px;';
@@ -985,7 +984,7 @@
       var rows = items.map(function(it){ return '<li>' + escapeHtml(it.성명) + '</li>'; }).join('');
       body.innerHTML =
         '<div class="taxcalc-result-note" style="margin-bottom:8px;">이름이 숫자로만 된 고객 ' + items.length + '명입니다(진행 중인 사건이 연결된 고객은 자동으로 건너뜁니다).</div>' +
-        '<ul style="margin:0 0 10px; padding-left:20px; font-size:13px;">' + rows + '</ul>' +
+        '<ul style="margin:0 0 10px; padding-left:20px; font-size:13.5px;">' + rows + '</ul>' +
         '<button type="button" id="cdnApplyBtn" class="btn danger">⚠ 위 ' + items.length + '명 삭제(되돌리기 어려움)</button>';
       body.querySelector('#cdnApplyBtn').addEventListener('click', function(){
         nxConfirm_(items.length + '명을 고객명단에서 삭제합니다. 계속할까요?').then(function(ok){

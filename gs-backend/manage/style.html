@@ -23,12 +23,12 @@
   #loginGate.hidden{ display:none; }
   .login-box{ background:var(--panel); border-radius:14px; padding:36px 32px; width:300px; text-align:center;
     box-shadow:0 12px 40px rgba(0,0,0,0.35); }
-  .login-box h1{ font-size:18px; margin:0 0 20px; color:var(--navy); }
+  .login-box h1{ font-size:19px; margin:0 0 20px; color:var(--navy); }
   .login-box input{ width:100%; padding:10px 12px; border:1px solid var(--line); border-radius:8px;
-    font-size:14px; margin-bottom:10px; text-align:center; }
+    font-size:13.5px; margin-bottom:10px; text-align:center; }
   .login-box input:focus{ outline:none; border-color:var(--gold); box-shadow:0 0 0 1px var(--gold); }
   .login-box button{ width:100%; padding:10px; border:none; border-radius:8px; background:var(--navy);
-    color:#fff; font-size:14px; font-weight:700; }
+    color:#fff; font-size:13.5px; font-weight:700; }
   .login-box button:hover{ background:var(--navy-deep); }
   .login-box .login-pub{ display:flex; align-items:center; justify-content:center; gap:6px; margin:0 0 12px; font-size:12px; color:var(--muted); cursor:pointer; }
   .login-box .login-pub input{ width:auto; margin:0; flex:none; }
@@ -61,10 +61,10 @@
      15px로 키웠다가 발견함). */
   #sideMenu:not(.expanded) .menu-item .mi-icon{ width:auto; }
   .menu-brand{ color:var(--gold-light); font-weight:800; font-size:15px; padding:0 16px 14px; letter-spacing:.5px; white-space:nowrap; }
-  .menu-group-label{ color:#8b93ad; font-size:11px; font-weight:700; padding:10px 16px 4px; letter-spacing:.5px; white-space:nowrap; }
+  .menu-group-label{ color:#8b93ad; font-size:12px; font-weight:700; padding:10px 16px 4px; letter-spacing:.5px; white-space:nowrap; }
   /* [2026.11.01] 세무사님 "메뉴 분류명 라인을 살짝 색상변경 … 분류명도 중앙정렬로 색상변경" */
   #sideMenu.expanded .menu-group-label{ background:rgba(255,255,255,0.07); color:var(--gold-light); text-align:center; padding:5px 8px; margin:10px 0 4px; }
-  .menu-item{ display:flex; align-items:center; gap:8px; padding:9px 16px; color:#dfe3ee; font-size:13px;
+  .menu-item{ display:flex; align-items:center; gap:8px; padding:9px 16px; color:#dfe3ee; font-size:13.5px;
     cursor:pointer; white-space:nowrap; border-left:3px solid transparent; }
   .menu-item:hover{ background:rgba(255,255,255,0.06); }
   /* [2026.11.01] 세무사님 "메뉴에 마우스포인터가 갔을때 메뉴가 반응하도록" — 6% 바탕은 안 보였다 → 또렷한 바탕·흰 글자·금빛 왼쪽 선 */
@@ -77,14 +77,14 @@
   .menu-brand{ display:flex; align-items:center; gap:2px; }
   #sideMenu .menu-brand{ cursor:pointer; }
   #sideMenu .menu-brand:hover #sideMenuToggle{ color:#fff; }
-  #sideMenuToggle{ background:none; border:none; padding:0; color:var(--gold-light); font-size:10px; line-height:1; cursor:pointer; }
+  #sideMenuToggle{ background:none; border:none; padding:0; color:var(--gold-light); font-size:12px; line-height:1; cursor:pointer; }
   #sideMenuToggle:hover{ color:#fff; }
   #sideMenu:not(.expanded) .menu-brand{ justify-content:center; padding-left:0; padding-right:0; }
   #sideMenu:not(.expanded) .menu-brand .mb-name{ display:none; }
   .menu-item.soon{ opacity:.55; }
   /* [2026.09 버그수정] 이모지 폭이 제각각이라(⚖️ vs 👤 vs 🧭) 그 뒤 글자 시작 위치가 항목마다
      들쭉날쭉했다 — 아이콘 칸 폭을 고정해서 라벨이 항상 같은 위치에서 시작하게 한다. */
-  .menu-item .mi-icon{ display:inline-flex; align-items:center; justify-content:center; width:18px; flex-shrink:0; font-size:14px; }
+  .menu-item .mi-icon{ display:inline-flex; align-items:center; justify-content:center; width:18px; flex-shrink:0; font-size:13.5px; }
   .menu-item .mi-label{ flex:1; }
   /* [2026.11.01] 세무사님 "펼쳤을때는 아이콘없이 메뉴명을 그대로" — 접힘은 아이콘(손 대면 이름), 펼침은 이름만 */
   #sideMenu.expanded .menu-item .mi-icon{ display:none; }
@@ -112,7 +112,7 @@
   @media (pointer:coarse){ :is(.manage-split-list, #clientSplitList, .ec-rooms){ scrollbar-width:none; } :is(.manage-split-list, #clientSplitList, .ec-rooms)::-webkit-scrollbar{ display:none; } }
   #sideMenuInner{ scrollbar-width:none; }
   #sideMenuInner::-webkit-scrollbar{ display:none; }
-  .sm-scroll{ display:none; position:absolute; left:0; width:min(var(--side-expanded-w, 190px), 80vw); height:24px; border:none; padding:0; z-index:2; cursor:pointer; color:var(--gold-light); font-size:10px; background:var(--navy); }
+  .sm-scroll{ display:none; position:absolute; left:0; width:min(var(--side-expanded-w, 190px), 80vw); height:24px; border:none; padding:0; z-index:2; cursor:pointer; color:var(--gold-light); font-size:12px; background:var(--navy); }
   .sm-scroll:hover{ color:#fff; background:#26335a; }
   #sideMenu.expanded .sm-scroll.show{ display:block; }
   #sideMenuUp{ top:0; box-shadow:0 3px 6px rgba(0,0,0,.25); }
@@ -143,7 +143,7 @@
      태블릿 = 상담 자리·현장(고객과 보기·서명·펜·찍기·현황판). 메뉴에 「현장」 묶음을 더한다(PC엔 없음). 계획: 총괄관리자\_기록\기기별_화면_계획_20261111.md */
   #nxPhoneBar{ display:none; }
   body.lay-phone:not(.lay-cover) #nxPhoneBar{ display:flex; position:absolute; left:0; right:0; bottom:0; height:56px; z-index:36; background:var(--navy); border-top:1px solid rgba(255,255,255,.14); padding-bottom:env(safe-area-inset-bottom, 0); }
-  #nxPhoneBar button{ flex:1 1 0; min-width:0; border:none; background:none; color:#dfe3ee; font-size:11px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:3px; min-height:56px; cursor:pointer; padding:0; }
+  #nxPhoneBar button{ flex:1 1 0; min-width:0; border:none; background:none; color:#dfe3ee; font-size:12px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:3px; min-height:56px; cursor:pointer; padding:0; }
   #nxPhoneBar button .ic{ font-size:21px; line-height:1; }
   #nxPhoneBar button.on{ color:var(--gold); font-weight:700; }
   body.lay-phone:not(.lay-cover) #centerWork > .view{ bottom:56px; }
@@ -180,7 +180,7 @@
   body.nx-split #view-eumchat:has(.ec-wrap:not(.narrow):not(.list-hidden):not(.list-only)) .ec-rooms{ flex:0 0 280px; box-sizing:border-box; border-right:1px solid var(--line); }
   body.nx-split #view-eumchat:has(.ec-wrap:not(.narrow):not(.list-hidden):not(.list-only)) .ec-head{ width:280px; box-sizing:border-box; border-right:1px solid var(--line); }
   body.nx-split #view-eumchat:has(.ec-wrap:not(.narrow):not(.list-hidden):not(.list-only)) #ecListFold{ right:8px; }
-  .nx-band{ position:absolute; left:0; right:0; height:28px; z-index:31; display:flex; align-items:center; gap:8px; padding:0 12px; box-sizing:border-box; font-size:13px; line-height:1;
+  .nx-band{ position:absolute; left:0; right:0; height:28px; z-index:31; display:flex; align-items:center; gap:8px; padding:0 12px; box-sizing:border-box; font-size:13.5px; line-height:1;
     cursor:pointer; white-space:nowrap; overflow:hidden; border:0; width:100%; text-align:left; font-family:inherit; }
   .nx-band .bt{ overflow:hidden; text-overflow:ellipsis; min-width:0; flex:0 1 auto; } /* [12-22] 채우는 단추가 글 바로 뒤에 — 오른쪽 끝은 떠 있는 단추 자리 */
   .nx-band .bk{ flex:0 0 auto; font-weight:700; }
@@ -205,17 +205,17 @@
   body.lay-tablet:not(.lay-cover):not(.nx-present) #nxMenuHandle{ display:flex; align-items:center; justify-content:center; position:absolute; left:0; top:0; width:32px; height:44px; z-index:51; border:none; padding:0; background:var(--navy); color:var(--gold); font-size:20px; cursor:pointer; }
   body.lay-tablet #sideMenu.peek ~ #nxMenuHandle, body.lay-tablet #sideMenu.pinned ~ #nxMenuHandle{ display:none; }
   /* [2026-11-13 4차 47] 칸 장부 표 조치 「⋯」(태블릿·폰) — ledger.html lgTouch */
-  .lg-act-td .lg-act-more{ min-width:44px !important; min-height:44px !important; font-size:18px; font-weight:700; padding:0 10px; }
+  .lg-act-td .lg-act-more{ min-width:44px !important; min-height:44px !important; font-size:19px; font-weight:700; padding:0 10px; }
   .lg-act-td .lg-act{ display:none; }
   /* [2026-11-13 느림 ①] 옛 값으로 먼저 그린 동안 — 단추·입력 막고 띠 (script.html nxStaleMark_) */
   .nx-stale button, .nx-stale input, .nx-stale select, .nx-stale textarea{ pointer-events:none; opacity:.55; }
-  .nx-stale-bar{ margin:0 0 8px; padding:6px 10px; border-radius:6px; background:rgba(200,162,68,.14); border:1px solid rgba(200,162,68,.55); font-size:12.5px; color:var(--ink, #333); }
+  .nx-stale-bar{ margin:0 0 8px; padding:6px 10px; border-radius:6px; background:rgba(200,162,68,.14); border:1px solid rgba(200,162,68,.55); font-size:12px; color:var(--ink, #333); }
   .lg-act-td.lg-open .lg-act{ display:flex; flex-direction:column; align-items:stretch; gap:6px; margin-top:6px; min-width:180px; white-space:normal; }
-  .lg-act-td.lg-open .lg-act .ghost-btn, .lg-act-td.lg-open .lg-act input{ min-height:44px; font-size:13px !important; width:auto !important; }
+  .lg-act-td.lg-open .lg-act .ghost-btn, .lg-act-td.lg-open .lg-act input{ min-height:44px; font-size:13.5px !important; width:auto !important; }
   /* [2026-12-24] QR 세 장(script.html nxQrOpen_) — 야간에는 다른 창처럼 어두워지고 QR 그림만 흰 바탕 그대로 */
   #nxQrVeil{ position:fixed; inset:0; z-index:5000; background:rgba(8,14,32,.62); display:flex; align-items:center; justify-content:center; padding:14px; }
   #nxQrVeil .box{ width:min(360px, 100%); max-height:100%; overflow-y:auto; background:#fff; color:#0D1B3D; border-radius:14px; padding:14px; box-sizing:border-box; text-align:center; }
-  #nxQrVeil button{ min-height:36px; border:1px solid #B08A2A; border-radius:8px; background:#fff; color:#0D1B3D; font:inherit; font-size:14px; cursor:pointer; padding:4px 6px; }
+  #nxQrVeil button{ min-height:36px; border:1px solid #B08A2A; border-radius:8px; background:#fff; color:#0D1B3D; font:inherit; font-size:13.5px; cursor:pointer; padding:4px 6px; }
   #nxQrVeil .tabs{ display:flex; gap:6px; }
   #nxQrVeil .tabs button{ flex:1; }
   #nxQrVeil .tabs button.on{ background:#0D1B3D; color:#F3D48A; border-color:#0D1B3D; font-weight:700; }
@@ -224,7 +224,7 @@
   #nxQrVeil .p{ flex:0 0 100%; min-width:0; scroll-snap-align:center; scroll-snap-stop:always; }
   #nxQrVeil canvas{ width:min(296px, 100%); height:auto; image-rendering:pixelated; }
   #nxQrVeil .u{ font-weight:700; font-size:19px; }
-  #nxQrVeil .t{ color:#4A5266; font-size:13px; line-height:1.5; min-height:40px; margin:2px 6px 8px; word-break:keep-all; }
+  #nxQrVeil .t{ color:#4A5266; font-size:13.5px; line-height:1.5; min-height:40px; margin:2px 6px 8px; word-break:keep-all; }
   #nxQrVeil .n{ display:none; }
   #nxQrVeil .foot{ display:flex; gap:8px; }
   #nxQrVeil .foot button{ flex:1; }
@@ -233,18 +233,44 @@
   #nxQrVeil .wide .slides{ gap:22px; justify-content:center; overflow:hidden; cursor:default; scroll-snap-type:none; }
   #nxQrVeil .wide .p{ flex:1 1 0; cursor:pointer; }
   #nxQrVeil .wide .n{ display:block; font-weight:700; font-size:20px; margin-bottom:2px; }
-  #nxQrVeil .wide .u{ font-size:16px; }
+  #nxQrVeil .wide .u{ font-size:15px; }
   #nxQrVeil .wide.one .p{ flex:0 1 480px; }
   #nxQrVeil .wide.one canvas{ width:min(420px, 58vh); }
   #nxFieldSheet{ position:absolute; left:0; right:0; bottom:56px; z-index:37; background:var(--panel, #fff); border-top:1px solid var(--line); box-shadow:0 -6px 18px rgba(0,0,0,.18); padding:10px 10px 12px; display:grid; grid-template-columns:repeat(3, 1fr); gap:8px; }
   #nxFieldSheet[hidden]{ display:none; }
-  #nxFieldSheet button{ border:1px solid var(--line); background:var(--panel, #fff); color:var(--ink, #1b2a41); border-radius:10px; min-height:62px; font-size:12.5px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:4px; cursor:pointer; padding:4px; text-align:center; word-break:keep-all; line-height:1.25; }
+  #nxFieldSheet button{ border:1px solid var(--line); background:var(--panel, #fff); color:var(--ink, #1b2a41); border-radius:10px; min-height:62px; font-size:12px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:4px; cursor:pointer; padding:4px; text-align:center; word-break:keep-all; line-height:1.25; }
   #nxFieldSheet button .ic{ font-size:22px; line-height:1; }
   #nxFieldSheet .fs-title{ grid-column:1 / -1; font-size:12px; color:var(--sub); padding:0 2px 2px; display:flex; justify-content:space-between; align-items:center; }
-  body.lay-phone .menu-item[data-phone-more], body.lay-phone .menu-group-label[data-phone-more]{ display:none; }
-  body.lay-phone #sideMenu.show-more .menu-item[data-phone-more]{ display:flex; }
-  body.lay-phone #sideMenu.show-more .menu-group-label[data-phone-more]{ display:block; }
-  #sideMenuMoreBtn{ display:none; } body.lay-phone #sideMenuMoreBtn{ display:flex; color:#b9c0d6; }
+  /* [2027-01-02] 메뉴 묶음 접고 펴기·새 글 수 */
+  #sideMenu .menu-item.nx-gfold, body.lay-phone .menu-item.menu-nophone{ display:none !important; }
+  #sideMenu.expanded .menu-group-label{ cursor:pointer; text-align:left; user-select:none; }
+  #sideMenu.expanded .menu-group-label::before{ content:'▾'; display:inline-block; width:14px; } #sideMenu.expanded .menu-group-label.fold::before{ content:'▸'; }
+  #sideMenu.expanded .menu-group-label.has-on{ color:#fff; background:rgba(255,255,255,.2); }
+  #sideMenu.expanded .menu-group-label:hover{ background:rgba(255,255,255,.16); }
+  #sideMenu.expanded :is(.menu-group-label, .menu-item)[data-n]::after{ content:attr(data-n); display:inline-block; min-width:16px; margin-left:6px; padding:0 5px; border-radius:9px; background:#c0392b; color:#fff; font-size:12px; font-weight:700; line-height:17px; text-align:center; }
+  body.lay-touch #sideMenu.expanded .menu-group-label{ min-height:40px; display:flex; align-items:center; margin:2px 0 0; } body.lay-touch #sideMenu.expanded .menu-item{ min-height:40px; padding-top:0; padding-bottom:0; }
+  body.lay-touch #sideMenu.expanded .menu-group-label.nx-docked{ display:none !important; }
+  /* [2027-01-02] 예약 표 — 칸이 좁으면 줄마다 카드(이름·기한 위, 단추 아래) */
+  #centerWork.cw1200 table.list-table:has(tr[data-bk-row]), #centerWork.cw1200 table.list-table:has(tr[data-bk-row]) > tbody{ display:block; width:100% !important; min-width:0 !important; }
+  #centerWork.cw1200 table.list-table:has(tr[data-bk-row]) :is(colgroup, tr:has(> th)){ display:none; }
+  #centerWork.cw1200 tr[data-bk-row]{ display:flex; flex-wrap:wrap; align-items:center; gap:4px 12px; padding:10px 6px; border-bottom:1px solid var(--line); }
+  #centerWork.cw1200 tr[data-bk-row] > td{ display:block; width:auto !important; min-width:0 !important; max-width:100% !important; padding:0; border:0; white-space:normal !important; }
+  #centerWork.cw1200 tr[data-bk-row] > td:nth-child(2){ order:-1; font-weight:700; font-size:15px; } #centerWork.cw1200 tr[data-bk-row] > td:nth-child(1){ order:-1; font-weight:700; } #centerWork.cw1200 tr[data-bk-row] > td:nth-child(7){ order:-1; margin-left:auto; }
+  #centerWork.cw1200 tr[data-bk-row] > td:nth-child(6){ flex:1 1 100%; color:var(--sub); } #centerWork.cw1200 tr[data-bk-row] > td:is(:nth-child(8), :nth-child(9)){ display:flex; flex-wrap:wrap; gap:6px; }
+  /* 보고서 모음 표 — 좁으면 이름을 위에, 단추를 아래에 */
+  #centerWork.cw760 #rhFileListWrap :is(table, tbody){ display:block; width:100% !important; min-width:0 !important; } #centerWork.cw760 #rhFileListWrap :is(colgroup, thead, tr:has(> th)){ display:none; }
+  #centerWork.cw760 #rhFileListWrap tr[data-file-id]{ display:flex; flex-wrap:wrap; gap:4px 12px; padding:10px 6px; border-bottom:1px solid var(--line); } #centerWork.cw760 #rhFileListWrap tr[data-file-id] > td{ display:block; border:0; padding:0; white-space:normal !important; }
+  #centerWork.cw760 #rhFileListWrap tr[data-file-id] > td:nth-child(3){ order:-1; flex:1 1 100%; font-weight:700; } #centerWork.cw760 #rhFileListWrap tr[data-file-id] > td:nth-child(5){ flex:1 1 100%; } #centerWork.cw760 #rhFileListWrap .nx-cut{ max-width:100% !important; white-space:normal; }
+  #nxCaseBar .cb-name:not([data-none])::before{ content:'사건'; margin-right:8px; font-size:var(--fs-sub); font-weight:400; color:var(--sub); } body.lay-phone #nxCaseBar .cb-name::before{ content:none !important; }
+  /* 휴대폰 — 양옆 남색 띠는 글 자리로, 메뉴는 아래 단추 줄 위까지만 */
+  body.lay-phone #sideMenu:is(:not(.expanded), .peek){ width:0; } body.lay-phone #sideAI:not(.expanded){ width:0; }
+  body.lay-phone #sideMenu.peek #sideMenuInner{ bottom:62px; height:auto; } body.lay-phone #sideMenu.peek #sideMenuDown{ bottom:62px; }
+  /* 누르는 자리 — 손가락 화면 40, 마우스 화면 24(노트북은 줄여 그리므로 27) */
+  :where(body:not(.lay-touch) #appRoot) :is(button, .ghost-btn, .btn):where(:not(.nx-help-btn, .sm-scroll, #sideMenuToggle, .lsi-link)){ min-height:27px; min-width:27px; }
+  body.lay-touch #appRoot :is(button, .ghost-btn, .btn, select):not(.nx-help-btn, .sm-scroll, .mb-btn, .lsi-link):where(:not(#sideMenuToggle)){ min-height:40px; min-width:40px; }
+  body:not(.lay-touch) #view-eumchat button{ min-height:24px; } body.lay-touch #appRoot #stScreenCard button{ min-height:44px; min-width:44px; }
+  #centerWork.cw640 #view-collections .tb-group > span{ flex-wrap:wrap; }
+  body.lay-touch .nx-help-btn{ min-width:0; min-height:0; } body.lay-touch .nx-help-btn::after{ inset:-12px; } body.lay-touch .nx-help-lone{ min-width:40px; min-height:40px; }
   body.lay-pc .menu-field{ display:none; }
   body.lay-phone #view-settings .nx-tab:is([data-sttab="check"], [data-sttab="tool"], [data-sttab="ops"]){ display:none; }
   body.lay-phone #view-settings .card[data-sttab="org"]:not(#stCmdCard):not(#stGemCard):not(.st-force){ display:none !important; } /* [2026-12-30] 휴대폰에는 기본, 연결·열쇠, 넥스 명령, 제미나이 자문(2027-01-01) */
@@ -254,9 +280,9 @@
   body.lay-phone .nx-phone-hide{ display:none !important; }
   body.lay-phone.nx-present #nxPhoneBar{ display:none !important; } /* 고객에게 보여주는 동안은 「끝내기」만 */
   /* 서식 목록·진행판·명령표·장부 표 — 옆으로 긴 표를 줄마다 카드로 */
-  body.lay-phone .lsi-cards, body.lay-phone .lsi-cards tbody, body.lay-phone .bk-bgrid, body.lay-phone .bk-bgrid tbody, body.lay-phone #stCmdCard .st-cmd-wrap table, body.lay-phone #stCmdRows,
+  body.lay-phone .lsi-cards, body.lay-phone .lsi-cards tbody, :is(body.lay-phone, #centerWork.cw1000) .bk-bgrid, :is(body.lay-phone, #centerWork.cw1000) .bk-bgrid tbody, body.lay-phone #stCmdCard .st-cmd-wrap table, body.lay-phone #stCmdRows,
   body.lay-phone #lgBody [data-lg-sec="rows"] .lg-rows, body.lay-phone #lgBody [data-lg-sec="rows"] .lg-rows tbody{ display:block; width:100% !important; min-width:0; }
-  body.lay-phone :is(.lsi-cards, .bk-bgrid, .st-cmd-wrap table) :is(thead, colgroup), body.lay-phone .lg-rows tr:has(> th){ display:none; }
+  :is(body.lay-phone, #centerWork.cw1000) :is(.lsi-cards, .bk-bgrid, .st-cmd-wrap table) :is(thead, colgroup), body.lay-phone .lg-rows tr:has(> th){ display:none; }
   body.lay-phone .lsi-cards tr{ display:flex; flex-wrap:wrap; align-items:center; gap:4px 12px; padding:9px 6px; border-bottom:1px solid var(--line); }
   body.lay-phone .lsi-cards td{ display:block; border:0; padding:0; position:static !important; box-shadow:none !important; background:none !important; overflow:visible; }
   body.lay-phone .lsi-cards td .lsi-cell{ height:auto; overflow:visible; white-space:normal; line-height:1.5; }
@@ -264,17 +290,17 @@
   body.lay-phone .lsi-cards td:nth-child(1), body.lay-phone .lsi-cards td:nth-child(4){ color:var(--sub); }
   body.lay-phone .lsi-cards td:nth-child(3), body.lay-phone .lsi-cards td:has(> .lsi-cell:empty){ display:none; }
   body.lay-phone .lsi-cards :is(a, .lsi-link){ display:inline-block; padding:7px 4px; }
-  body.lay-phone .bk-bgrid tr[data-key]:not(.bk-more){ display:grid; grid-template-columns:auto minmax(0, 1fr); gap:5px 10px; align-items:center; padding:9px 8px; border-bottom:1px solid var(--line); }
-  body.lay-phone .bk-bgrid tr[data-key]:not(.bk-more) > td{ display:block; border:0; padding:0; white-space:normal; overflow:visible; }
-  body.lay-phone .bk-bgrid tr[data-key]:not(.bk-more) > td:nth-child(2){ font-weight:700; font-size:14px; }
-  body.lay-phone .bk-bgrid tr[data-key]:not(.bk-more) > td:nth-child(3){ grid-column:1 / -1; }
-  body.lay-phone .bk-bgrid tr[data-key]:not(.bk-more) > td:nth-child(4){ grid-column:1 / -1; color:var(--sub); }
-  body.lay-phone .bk-bgrid tr[data-key]:not(.bk-more) > td:nth-child(8){ justify-self:end; }
-  body.lay-phone .bk-bgrid tr[data-key]:not(.bk-more) > :is(td:nth-child(6), td:nth-child(7)){ display:none; }
-  body.lay-phone .bk-bgrid tr[data-key]:not(.bk-more):has(+ .bk-more:not([hidden])) > :is(td:nth-child(6), td:nth-child(7)){ display:block; grid-column:1 / -1; }
-  body.lay-phone .bk-bgrid tr.bk-more:not([hidden]), body.lay-phone .bk-bgrid tr.bk-more td{ display:block; }
-  body.lay-phone .bk-bgrid .bk-acts button{ min-height:36px; }
-  body.lay-phone .bk-bgrid td select{ min-height:36px; }
+  :is(body.lay-phone, #centerWork.cw1000) .bk-bgrid tr[data-key]:not(.bk-more){ display:grid; grid-template-columns:auto minmax(0, 1fr); gap:5px 10px; align-items:center; padding:9px 8px; border-bottom:1px solid var(--line); }
+  :is(body.lay-phone, #centerWork.cw1000) .bk-bgrid tr[data-key]:not(.bk-more) > td{ display:block; border:0; padding:0; white-space:normal; overflow:visible; }
+  :is(body.lay-phone, #centerWork.cw1000) .bk-bgrid tr[data-key]:not(.bk-more) > td:nth-child(2){ font-weight:700; font-size:14px; }
+  :is(body.lay-phone, #centerWork.cw1000) .bk-bgrid tr[data-key]:not(.bk-more) > td:nth-child(3){ grid-column:1 / -1; }
+  :is(body.lay-phone, #centerWork.cw1000) .bk-bgrid tr[data-key]:not(.bk-more) > td:nth-child(4){ grid-column:1 / -1; color:var(--sub); }
+  :is(body.lay-phone, #centerWork.cw1000) .bk-bgrid tr[data-key]:not(.bk-more) > td:nth-child(8){ justify-self:end; }
+  :is(body.lay-phone, #centerWork.cw1000) .bk-bgrid tr[data-key]:not(.bk-more) > :is(td:nth-child(6), td:nth-child(7)){ display:none; }
+  :is(body.lay-phone, #centerWork.cw1000) .bk-bgrid tr[data-key]:not(.bk-more):has(+ .bk-more:not([hidden])) > :is(td:nth-child(6), td:nth-child(7)){ display:block; grid-column:1 / -1; }
+  :is(body.lay-phone, #centerWork.cw1000) .bk-bgrid tr.bk-more:not([hidden]), :is(body.lay-phone, #centerWork.cw1000) .bk-bgrid tr.bk-more td{ display:block; }
+  :is(body.lay-phone, #centerWork.cw1000) .bk-bgrid .bk-acts button{ min-height:36px; }
+  :is(body.lay-phone, #centerWork.cw1000) .bk-bgrid td select{ min-height:36px; }
   body.lay-phone #stCmdCard:not(.cmd-open) .st-cmd-wrap{ display:none; }
   body.lay-phone #stCmdRows tr{ display:flex; align-items:center; gap:10px; padding:6px 8px; border-bottom:1px solid var(--line); }
   body.lay-phone #stCmdRows td{ display:none; border:0; padding:0; }
@@ -327,7 +353,7 @@
   #nxCaseBar .cb-meta{ font-size:var(--fs-sub); color:var(--sub); white-space:nowrap; }
   #nxCaseBar .cb-due-near{ color:var(--danger); font-weight:700; }
   /* [2026.11.13 PC 여러 창 ③] 같은 사건을 다른 창이 열고 있을 때 위에 뜨는 띠 */
-  .nx-win-band{ position:fixed; bottom:14px; left:14px; z-index:9000; max-width:min(80vw,640px); display:flex; gap:10px; align-items:center; padding:7px 12px; border-radius:10px; /* 아래 왼쪽 — 머리줄(사건 이름·단추)을 가리지 않게(운영 확인에서 옮김) */ background:#7a4b00; color:#fff; font-size:13px; box-shadow:0 2px 8px rgba(0,0,0,.35); }
+  .nx-win-band{ position:fixed; bottom:14px; left:14px; z-index:9000; max-width:min(80vw,640px); display:flex; gap:10px; align-items:center; padding:7px 12px; border-radius:10px; /* 아래 왼쪽 — 머리줄(사건 이름·단추)을 가리지 않게(운영 확인에서 옮김) */ background:#7a4b00; color:#fff; font-size:13.5px; box-shadow:0 2px 8px rgba(0,0,0,.35); }
   .nx-win-band[hidden]{ display:none; }
   .nx-win-band button{ flex:none; border:1px solid rgba(255,255,255,.6); background:transparent; color:#fff; border-radius:6px; padding:3px 9px; cursor:pointer; font-size:12px; }
   #nxCaseBar .cb-pick{ margin-left:auto; display:flex; gap:6px; align-items:center; min-width:0; }
@@ -337,7 +363,7 @@
   #nxCaseBar .cb-strip-host .nx-ledger-strip{ margin:6px 0 0 !important; }
   /* [2026.11.01] 세무사님 "사건작업의 1차 하위탭은 개요, 사실... 아닌가? 왜 달리 구현하였지?" — 따로 만든 밑줄 탭을 걷고 공통 하위 탭(nx-tabbar·nx-tab) 모양을 그대로 쓴다. 머리줄 안이라 위 여백만 두고 아래 여백은 없앤다. */
   #nxCaseBar .cb-tabs.nx-tabbar{ margin:6px 0 0; border-bottom:none; }
-  @media (max-width:600px){ #nxCaseBar{ padding:6px 10px 0; } #nxCaseBar .cb-pick{ margin-left:0; width:100%; } #nxCaseBar #cbCaseSelect{ flex:1 1 0 !important; min-width:0 !important; max-width:none !important; } }
+  #centerWork.cw600 #nxCaseBar{ padding:6px 10px 0; } #centerWork.cw600 #nxCaseBar .cb-pick{ margin-left:0; width:100%; } #centerWork.cw600 #nxCaseBar #cbCaseSelect{ flex:1 1 0 !important; min-width:0 !important; max-width:none !important; }
   @media print{ #nxCaseBar{ display:none !important; } body.cb-on #centerWork > .view{ top:0; } }
   /* 작업공간 안에서는 화면마다 따로 있던 사건 고르기·장부 띠·화면 제목을 숨긴다(머리줄이 대신함, 기능은 그대로) */
   body.nx-lawfree #view-lawsearch :is(#lsCaseSelect, .nx-case-jump, .nx-ledger-strip){ display:none !important; }
@@ -376,7 +402,7 @@
   .view-head + .view-body{ padding-top:14px; }
   /* [2026-12-22] 세무사님 「사건목록과 이음챗의 타이틀라인의 두께가 너무 두껍다. 줄여달라」 — 왼쪽을 위아래로 나눈 화면에서는 위 칸 제목 줄·아래 칸 이음챗 제목 줄을 52→36px(제목 19→16px) */
   body.nx-split #centerWork > .view.active > :is(.view-head, .editor-toolbar:has(> h2.tb-title)), body.nx-split #view-eumchat > .ec-head{ min-height:36px; padding-top:2px !important; padding-bottom:2px !important; }
-  body.nx-split #centerWork > .view.active > :is(.view-head, .editor-toolbar) > h2, body.nx-split #view-eumchat > .ec-head h2{ font-size:16px; }
+  body.nx-split #centerWork > .view.active > :is(.view-head, .editor-toolbar) > h2, body.nx-split #view-eumchat > .ec-head h2{ font-size:15px; }
   body.nx-split #view-eumchat:has(.ec-wrap:not(.narrow):not(.list-hidden)) .ec-rooms{ margin-top:36px; }
   body.nx-split #view-eumchat:has(.ec-wrap:not(.narrow)) #ecTop{ min-height:36px; padding-top:2px; padding-bottom:2px; }
   body.nx-split #ecModes{ top:18px; }
@@ -426,29 +452,29 @@
 
   /* ===== 자체 AI 사이드바 (남색 배경 기준 — 왼쪽 메뉴와 같은 톤) ===== */
   .ai-sb-head{ display:flex; align-items:center; gap:8px; padding:10px 12px; border-bottom:1px solid rgba(255,255,255,0.14); flex-shrink:0; }
-  .ai-sb-head b{ flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:13px; color:var(--gold-light); }
-  .ai-sb-collapse{ border:none; background:none; cursor:pointer; font-size:14px; color:rgba(255,255,255,0.6); padding:2px 6px; }
+  .ai-sb-head b{ flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:13.5px; color:var(--gold-light); }
+  .ai-sb-collapse{ border:none; background:none; cursor:pointer; font-size:13.5px; color:rgba(255,255,255,0.6); padding:2px 6px; }
   .ai-sb-collapse:hover{ color:#fff; }
   .ai-sb-body{ flex:1; overflow-y:auto; padding:12px; display:flex; flex-direction:column; gap:8px; }
-  .ai-sb-msg{ width:100%; box-sizing:border-box; padding:9px 11px; border-radius:9px; font-size:13px; line-height:1.55; white-space:pre-wrap; word-break:break-word; }
+  .ai-sb-msg{ width:100%; box-sizing:border-box; padding:9px 11px; border-radius:9px; font-size:13.5px; line-height:1.55; white-space:pre-wrap; word-break:break-word; }
   .ai-sb-msg.ai{ background:#f0f2f6; color:var(--ink); border-top-left-radius:2px; }
   .ai-sb-msg.me{ background:rgba(200,162,68,0.22); color:#fff; border-top-left-radius:2px; }
-  .ai-sb-empty{ color:rgba(255,255,255,0.6); font-size:12.5px; text-align:center; margin-top:40px; line-height:1.7; }
+  .ai-sb-empty{ color:rgba(255,255,255,0.6); font-size:12px; text-align:center; margin-top:40px; line-height:1.7; }
   .ai-sb-foot{ border-top:1px solid rgba(255,255,255,0.14); padding:10px; flex-shrink:0; display:flex; gap:6px; align-items:flex-end; }
-  .ai-sb-foot textarea{ flex:1; resize:none; border:1px solid rgba(255,255,255,0.2); border-radius:8px; padding:7px 9px; font-family:inherit; font-size:13px; max-height:100px; }
-  .ai-sb-foot button{ flex-shrink:0; border:none; border-radius:8px; background:var(--gold); color:var(--navy); width:34px; height:34px; cursor:pointer; font-size:14px; }
+  .ai-sb-foot textarea{ flex:1; resize:none; border:1px solid rgba(255,255,255,0.2); border-radius:8px; padding:7px 9px; font-family:inherit; font-size:13.5px; max-height:100px; }
+  .ai-sb-foot button{ flex-shrink:0; border:none; border-radius:8px; background:var(--gold); color:var(--navy); width:34px; height:34px; cursor:pointer; font-size:13.5px; }
   .ai-sb-foot button:hover{ background:var(--gold-light); }
   .ai-sb-foot button.stop{ background:var(--danger); color:#fff; }
-  .ai-soon{ color:rgba(255,255,255,0.6); font-size:13px; text-align:center; margin-top:60px; line-height:1.7; }
+  .ai-soon{ color:rgba(255,255,255,0.6); font-size:13.5px; text-align:center; margin-top:60px; line-height:1.7; }
 
   /* ===== 공용 위젯 ===== */
   .card{ background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:16px; margin-bottom:14px; }
-  .card h3{ margin:0 0 10px; font-size:14px; color:var(--navy); }
+  .card h3{ margin:0 0 10px; font-size:13.5px; color:var(--navy); }
   /* [2026.10.31] 세무사님 "어느 항목이 상위항목인지 하위항목인지 어느 항목내 세부항목인지 분간이 되지 않는다" — 모든 화면 같은 단계 모양.
      0 메뉴 이름(.view-head h2) → 1 하위 탭(탭 이름은 아래 제목으로 되풀이하지 않음) → 2 카드 제목(.view .card > h3, 큰 글자+밑줄, 아이콘 없음 — 10-31 "굳이 아이콘을 달리할 이유가 있는가? 오히려 트리구조를 혼란스럽게")
      → 3 묶음(.nx-l3, 왼쪽 굵은 띠·아이콘 없음) → 4 작은 묶음(.nx-l4) → 그 아래 줄은 .nx-in 안에서 한 번 더 들여쓴다(가는 세로줄).
      접히는 단계는 ▸(접힘)/▾(펼침) 표시. 아이콘은 실행 단추(👁 보기 등)에만. */
-  .view .card > h3{ font-size:16px; padding-bottom:8px; border-bottom:2px solid var(--line); margin:0 0 12px; }
+  .view .card > h3{ font-size:15px; padding-bottom:8px; border-bottom:2px solid var(--line); margin:0 0 12px; }
   /* [2026-11-14] 카드 제목 줄 공용 틀 — 세무사님 "도무지 아무생각없이 일하는 것 같다. 코딩의 기본은 알고 있나?" → (원인: 제목 줄에 띄워 붙이기·가운데·글자 기준선이 섞이고
      단추 높이를 자리마다 따로 정함) → "맞다. 제발 코딩의 기본부터 지켜라".
      ① 한 줄 가로 정렬·세로 가운데 맞춤(줄 안 모든 것이 같은 가운데 선) ② 오른쪽에 붙일 것은 .h-act 묶음 하나로(float 쓰지 않음 — 상담신청 화면이 쓰던 방식)
@@ -456,7 +482,7 @@
   .view .card > h3{ display:flex; flex-wrap:wrap; align-items:center; gap:6px 8px; min-height:calc(var(--ctl-h) + 10px); } /* 단추가 없는 제목 줄도 같은 높이(카드마다 제목 띠 높이가 달라 보이지 않게) — 상자 크기에 아래 여백 8px·밑줄 2px이 들어가므로 +10px */
   .view .card > h3 > .h-act{ margin-left:auto; display:inline-flex; flex-wrap:wrap; align-items:center; gap:6px; font-weight:400; }
   /* 오른쪽 묶음이 글(요약 숫자 등)일 때 — 줄을 넘기지 않고 남는 폭만큼만, 넘치면 … (마우스를 올리면 전체 — 넣는 코드가 title을 함께 적는다) */
-  .view .card > h3 > .h-text{ display:block; flex:1 1 0; min-width:0; text-align:right; /* 0에서 시작해 남는 폭을 채움 — 줄바꿈 대신 … */ white-space:nowrap; overflow:hidden; text-overflow:ellipsis; font-size:12.5px; font-weight:600; color:var(--sub); }
+  .view .card > h3 > .h-text{ display:block; flex:1 1 0; min-width:0; text-align:right; /* 0에서 시작해 남는 폭을 채움 — 줄바꿈 대신 … */ white-space:nowrap; overflow:hidden; text-overflow:ellipsis; font-size:12px; font-weight:600; color:var(--sub); }
   .view .card > h3 .ghost-btn, .view .card > h3 .btn, .view .card > h3 .save-btn, .view .card > h3 select{ height:var(--ctl-h) !important; }
   /* ④ 세무사님 "줄넘김되지 않도록 폭을 줄여라" / "버튼폭을 줄이면 된다" — 제목 줄 안 단추 폭만 줄임(높이·간격은 그대로).
      ± 너비 30→24px, 작은 단추 양옆 안쪽 여백 9→6px(휴대폰 폭 착신메일 줄이 11px 넘쳐 오른쪽 묶음이 둘째 줄로 내려갔음) */
@@ -467,18 +493,18 @@
   .view .card > h3{ background:#e8f0fa; border-bottom:1px solid #cddbee; padding:8px 10px; border-radius:8px; min-height:calc(var(--ctl-h) + 17px); }
   .view .card > h3:first-child{ margin:-16px -16px 12px; padding:8px 16px; border-radius:11px 11px 0 0; }
   /* 카드 안 h4는 3단계 묶음과 같은 모양(10-31 "설정탭뿐이 아니라 모든 탭에서 마찬가지다") */
-  .view .card h4{ display:block; margin:18px 0 8px; padding:1px 0 1px 9px; border-left:4px solid var(--navy); font-size:14px; font-weight:700; color:var(--navy); line-height:1.45; }
+  .view .card h4{ display:block; margin:18px 0 8px; padding:1px 0 1px 9px; border-left:4px solid var(--navy); font-size:13.5px; font-weight:700; color:var(--navy); line-height:1.45; }
   .view .card h4:first-child{ margin-top:4px; }
   /* [2026.11.01] 늘 깔려 있던 설명문은 숨기고 제목·단추 옆 「?」로(세무사님 "설명은 충분해야 하지만 화면을 깔끔해야 한다") — script.html nxHelpScan_ */
-  .nx-help{ display:none; margin:4px 0 8px; padding:7px 10px; border-left:3px solid var(--gold); border-radius:0 6px 6px 0; background:rgba(200,162,68,0.09); font-size:12.5px; font-weight:400; color:var(--ink); line-height:1.55; }
+  .nx-help{ display:none; margin:4px 0 8px; padding:7px 10px; border-left:3px solid var(--gold); border-radius:0 6px 6px 0; background:rgba(200,162,68,0.09); font-size:12px; font-weight:400; color:var(--ink); line-height:1.55; }
   .nx-help.open{ display:block; }
-  .nx-help-btn{ display:inline-flex; align-items:center; justify-content:center; width:17px; height:17px; margin:0 0 0 6px; padding:0; vertical-align:middle; border:1px solid var(--gold); border-radius:50%; background:transparent; color:var(--gold-ink); font-size:11px; font-weight:700; line-height:1; cursor:pointer; position:relative; }
+  .nx-help-btn{ display:inline-flex; align-items:center; justify-content:center; width:17px; height:17px; margin:0 0 0 6px; padding:0; vertical-align:middle; border:1px solid var(--gold); border-radius:50%; background:transparent; color:var(--gold-ink); font-size:12px; font-weight:700; line-height:1; cursor:pointer; position:relative; }
   .nx-help-btn::after{ content:""; position:absolute; inset:-4px; } /* [2026.11.01] 기본서(W3C 2.5.8) — 보이는 동그라미는 17이지만 누를 자리는 25 */
-  .nx-help-btn.nx-help-lone{ width:auto; height:24px; margin:0 0 6px; padding:0 8px; border-radius:10px; font-size:11.5px; font-weight:600; }
+  .nx-help-btn.nx-help-lone{ width:auto; height:24px; margin:0 0 6px; padding:0 8px; border-radius:10px; font-size:12px; font-weight:600; }
   .nx-help-btn:hover, .nx-help-btn.on{ background:var(--gold); color:#fff; }
   html.nx-dark :is(#view-ai, #sideAI, #sideMenu, .nxai-overlay) .nx-help-btn{ color:var(--gold-light); } /* [2026-12-07] 뒤집는 화면 안에서는 밝은 금색이 뒤집혀 안 보였다 — 뒤집지 않는 자리에만 */
-  .nx-l3{ display:block; margin:18px 0 8px; padding:1px 0 1px 9px; border-left:4px solid var(--navy); font-size:14px; font-weight:700; color:var(--navy); line-height:1.45; }
-  .nx-l4{ display:block; margin:10px 0 5px; font-size:13px; font-weight:700; color:var(--ink); line-height:1.45; }
+  .nx-l3{ display:block; margin:18px 0 8px; padding:1px 0 1px 9px; border-left:4px solid var(--navy); font-size:13.5px; font-weight:700; color:var(--navy); line-height:1.45; }
+  .nx-l4{ display:block; margin:10px 0 5px; font-size:13.5px; font-weight:700; color:var(--ink); line-height:1.45; }
   div.nx-l4{ padding-left:14px; } /* 접히지 않는 4단계도 접히는 것(▸ 자리)과 글자 줄을 맞춘다 */
   .nx-l3, .nx-l4{ word-break:keep-all; } /* [2026.11.27] 좁은 화면에서 제목이 「사건 하위업 / 무」처럼 낱말 가운데서 끊기던 것 */
   .nx-l3 .nx-l-sub, .nx-l4 .nx-l-sub{ font-size:12px; font-weight:400; color:var(--sub); margin-left:6px; }
@@ -509,7 +535,7 @@
   .cc-flow-row{ display:flex; align-items:center; gap:8px; padding:4px 10px; font-size:var(--fs-body); border-bottom:1px solid var(--line); min-width:0; }
   .cc-flow-row:last-child{ border-bottom:none; }
   .cc-flow-d{ flex:0 0 64px; color:var(--sub); font-variant-numeric:tabular-nums; font-size:var(--fs-sub); }
-  .cc-flow-k{ flex:0 0 auto; font-size:11px; font-weight:700; color:var(--navy); border:1px solid #c9d2e6; border-radius:8px; padding:0 6px; line-height:16px; }
+  .cc-flow-k{ flex:0 0 auto; font-size:12px; font-weight:700; color:var(--navy); border:1px solid #c9d2e6; border-radius:8px; padding:0 6px; line-height:16px; }
   .cc-flow-t{ flex:1 1 auto; min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   .cc-flow-t a{ color:var(--navy); font-weight:600; }
   .cc-flow-s{ flex:0 0 auto; color:var(--sub); font-size:var(--fs-sub); white-space:nowrap; }
@@ -535,7 +561,7 @@
   .ch-bill b{ color:var(--navy); }
   .ch-bill .ch-bill-due{ color:var(--red, #a8322d); font-weight:700; }
   .ch-card-head-btn{ display:flex; align-items:center; gap:6px; width:100%; background:none; border:none; border-left:4px solid var(--navy);
-    padding:1px 0 1px 9px; margin:0; font:inherit; font-size:14px; font-weight:700; color:var(--navy); cursor:pointer; text-align:left; line-height:1.45; }
+    padding:1px 0 1px 9px; margin:0; font:inherit; font-size:13.5px; font-weight:700; color:var(--navy); cursor:pointer; text-align:left; line-height:1.45; }
   .ch-card-head-btn:hover{ text-decoration:underline; }
   /* [2026-11-14] 3단계 묶음 제목(왼쪽 굵은 세로줄) 행에 연한 색 — 세무사님 "사건 하위업무 처럼 앞에 세로줄로 표시된 세부항목명도 행에 연한 색상을 입히면 좋겠다".
      같은 모양을 쓰는 곳(묶음 제목 .nx-l3 · 카드 안 작은 제목 h4 · 사건 작업 카드 제목 · 절세플랜 묶음 제목) 모두 이 한 줄로. 색은 카드 제목 띠(#e8f0fa)보다 한 단계 옅게 — 단계가 눈에 보이게 */
@@ -543,7 +569,7 @@
     display:flex; align-items:center; flex-wrap:nowrap; } /* 줄 안 「?」 같은 작은 단추가 있어도 행 높이가 같게(세로 가운데 맞춤).
        조각(▸·글·?)은 한 줄에 두고 긴 글은 제자리에서 줄바꿈 — 조각째 줄을 넘기면 ▸·글·?가 따로 떨어짐(휴대폰 폭에서 봄) */
   .ch-card-head-arrow{ color:var(--sub); font-weight:400; }
-  .empty-row{ color:var(--sub); font-size:13px; padding:10px 0; }
+  .empty-row{ color:var(--sub); font-size:13.5px; padding:10px 0; }
   /* [2026.09.16 버그수정] 실사용 지적 — "저장"(.save-btn) 옆에 놓인 "🗑 삭제"(.btn.danger)의
      높이가 눈에 띄게 달랐다. 원인 두 가지: ① .btn의 패딩(6px 12px)이 .save-btn/.ghost-btn
      (7px 14px)과 애초에 달랐다. ② 그걸 맞춰도, 이모지(🗑) 글리프가 순한글 텍스트보다 폰트
@@ -551,7 +577,7 @@
      — 세 버튼 클래스 모두에 같은 line-height를 명시해야 내용이 이모지든 순텍스트든 버튼
      높이가 항상 같아진다. */
   .btn{ border:1px solid #c9d2e6; background:var(--panel); color:var(--navy); border-radius:7px;
-    padding:7px 14px; font-size:12.5px; font-weight:600; line-height:1.2; display:inline-block; box-sizing:border-box; vertical-align:middle; font-family:inherit; cursor:pointer; }
+    padding:7px 14px; font-size:12px; font-weight:600; line-height:1.2; display:inline-block; box-sizing:border-box; vertical-align:middle; font-family:inherit; cursor:pointer; }
   .btn:hover{ border-color:var(--navy); background:#f5f7fb; }
   .btn.primary{ background:var(--navy); color:#fff; border-color:var(--navy); }
   .btn.primary:hover{ background:var(--navy-deep); }
@@ -565,12 +591,12 @@
   .nx-chip.prov{ background:#f7efd9; color:var(--gold-ink); border:1px solid var(--gold-light); }
   .nx-chip.blank{ background:transparent; color:var(--danger); border:1px dashed var(--danger); }
   .toast{ position:fixed; bottom:24px; left:50%; transform:translateX(-50%); background:var(--navy);
-    color:#fff; padding:10px 18px; border-radius:8px; font-size:13px; z-index:999; opacity:0; transition:opacity .2s; pointer-events:none; }
+    color:#fff; padding:10px 18px; border-radius:8px; font-size:13.5px; z-index:999; opacity:0; transition:opacity .2s; pointer-events:none; }
   .toast.shown{ opacity:1; }
   /* [2026.11.03] 기다림 띠(script.html nxWait_) — 세무사님 "기다리는 동안 지루하지 않도록" → "권장안대로 하자". 알림(토스트) 바로 위 가운데, 끝남 알림은 오른쪽 아래 떠 있는 단추 위 */
   #nxWaitBar{ position:fixed; bottom:76px; left:50%; transform:translateX(-50%); z-index:998; width:min(440px, calc(100vw - 32px));
     background:var(--panel, #fff); color:var(--ink, #222); border:1px solid var(--line); border-left:4px solid var(--gold); border-radius:8px;
-    box-shadow:0 4px 14px rgba(0,0,0,.14); padding:8px 12px; font-size:13px; line-height:1.5; }
+    box-shadow:0 4px 14px rgba(0,0,0,.14); padding:8px 12px; font-size:13.5px; line-height:1.5; }
   #nxWaitBar[hidden], #nxWaitDone[hidden]{ display:none; }
   #nxWaitBar .nw-top{ display:flex; gap:8px; align-items:baseline; flex-wrap:wrap; }
   #nxWaitBar .nw-name{ font-weight:700; color:var(--navy); }
@@ -584,7 +610,7 @@
   #nxWaitBar.mini{ width:auto; max-width:calc(100vw - 32px); padding:4px 10px; cursor:pointer; }
   #nxWaitBar.mini .nw-bar, #nxWaitBar.mini .nw-slow, #nxWaitBar.mini .nw-see, #nxWaitBar.mini .nw-act{ display:none; }
   #nxWaitDone{ position:fixed; right:16px; bottom:72px; z-index:998; max-width:min(360px, calc(100vw - 32px)); display:flex; gap:10px; align-items:center;
-    background:var(--navy); color:#fff; border-radius:8px; padding:9px 12px; font-size:13px; box-shadow:0 4px 14px rgba(0,0,0,.18); }
+    background:var(--navy); color:#fff; border-radius:8px; padding:9px 12px; font-size:13.5px; box-shadow:0 4px 14px rgba(0,0,0,.18); }
   #nxWaitDone.fail{ background:#b3261e; }
   #nxWaitDone button{ background:#fff; color:var(--navy); border:none; border-radius:6px; padding:3px 10px; font:inherit; font-weight:700; cursor:pointer; }
   #nxWaitDone button.nw-x{ background:none; color:#fff; padding:0 2px; font-weight:400; }
@@ -605,14 +631,14 @@
     to{ transform:translateX(350%); }
   }
 
-  table.list-table{ width:100%; border-collapse:collapse; font-size:13px; }
+  table.list-table{ width:100%; border-collapse:collapse; font-size:13.5px; }
   table.list-table th{ text-align:left; padding:6px 10px; color:var(--sub); font-weight:600; border-bottom:1px solid var(--line); font-size:12px; }
   table.list-table td{ padding:5px 10px; /* [2026.11.01] 표 줄을 낮춰 한 화면에 더 많이(세무사님 "낭비되는 공간 없이") */ border-bottom:1px solid var(--line); }
   table.list-table tr:hover td{ background:#f7f8fa; }
   /* [2026.10.31] 세무사님 "보고서모음의 파일명 필드가 너무 넓다(다른 탭 다른 표에서도 모두 찾아서 맞게 줄여라)" — 표의 이름 칸은 정한 폭에서 말줄임, 전체 이름은 손 대면 보임 */
   .nx-cut{ display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 
-  .spinner{ color:var(--sub); font-size:13px; padding:20px; text-align:center; }
+  .spinner{ color:var(--sub); font-size:13.5px; padding:20px; text-align:center; }
 
   /* [2026.09 신규] 사용자메뉴얼 — ❓ 버튼으로 특정 항목으로 이동했을 때 어디로 왔는지
      한눈에 보이도록 잠깐 배경을 강조했다가 원래대로 돌아간다. */
@@ -631,7 +657,7 @@
      - 금색 테두리+옅은 금색 배경(.ghost-btn) = 이동·보조(열기·이동·취소 등 확정이 아닌 동작)
      - 빨강/초록(.btn.danger/.success)은 원래대로 위험·성공 의미 전용으로 유지
      한 클래스만 고치면 앱 전체 화면에 한번에 반영된다(모든 화면이 이 style.html 하나를 공유). */
-  .ghost-btn{ font-family:inherit; font-size:12.5px; font-weight:600; cursor:pointer; border-radius:6px; padding:7px 14px;
+  .ghost-btn{ font-family:inherit; font-size:12px; font-weight:600; cursor:pointer; border-radius:6px; padding:7px 14px;
     border:1px solid var(--gold); background:rgba(200,162,68,0.10); color:var(--navy); line-height:1.2; box-sizing:border-box; display:inline-block; vertical-align:middle; }
   .ghost-btn:hover{ background:rgba(200,162,68,0.22); }
   .ghost-btn:active{ background:rgba(200,162,68,0.32); }
@@ -641,10 +667,10 @@
      탭 이름 앞 번호·아이콘은 붙이지 않는다(순서에 뜻이 없고, 탭은 글자로 읽는 것). 둘째 줄(안쪽) 탭은 .sub로 한 단계 작게. */
   .nx-tabbar{ display:flex; flex-wrap:wrap; gap:0; align-items:flex-end; border-bottom:1px solid var(--line); margin:0 0 12px; }
   .nx-tab{ background:none; border:none; border-bottom:2px solid transparent; border-radius:6px 6px 0 0; padding:10px 14px;
-    font-family:inherit; font-size:13px; font-weight:700; color:var(--ink); opacity:0.7; cursor:pointer; line-height:1.3; }
+    font-family:inherit; font-size:13.5px; font-weight:700; color:var(--ink); opacity:0.7; cursor:pointer; line-height:1.3; }
   .nx-tab:hover{ opacity:1; }
   /* [2026.11.01] 세무사님 "탭명에 현황까지 붙여놓아서 너-무 길다" / "항상 같은 유형이 또 있는지 모두 찾아봐야" — 탭·묶음 단추 이름 뒤 숫자는 글 대신 작은 숫자 표 하나(.nx-n), 손볼 것은 금색(.warn). 자세한 현황은 말풍선·탭 밑 한 줄로 */
-  .nx-n{ display:inline-block; min-width:16px; padding:0 4px; margin-left:3px; border-radius:8px; background:rgba(127,127,127,.22); color:inherit; font-size:11px; font-weight:600; line-height:16px; text-align:center; }
+  .nx-n{ display:inline-block; min-width:16px; padding:0 4px; margin-left:3px; border-radius:8px; background:rgba(127,127,127,.22); color:inherit; font-size:12px; font-weight:600; line-height:16px; text-align:center; }
   .nx-n.warn{ background:var(--gold); color:#fff; }
   .nx-tab.active, .nx-tab.on{ color:#fff; opacity:1; background:var(--navy); border-bottom-color:var(--navy); }
   /* [2026.10.31] 하위 탭 크기는 어느 화면·어느 단계든 하나 — 세무사님 "하위탭의 탭크기를 탭별로 같게"(예전 .sub는 작은 탭이었음, 이름만 남김) */
@@ -659,30 +685,38 @@
   .nx-tab, .taxcalc-tab, .taxcalc-subtab{ flex:1 1 0; min-width:max-content; max-width:150px; box-sizing:border-box; text-align:center; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   body.lay-phone .nx-tab, body.lay-phone .taxcalc-tab, body.lay-phone .taxcalc-subtab{ min-width:max-content; max-width:120px; }
   .taxcalc-tabs > :not(.taxcalc-tab){ flex:0 0 auto; }
+  .taxcalc-tab[hidden], #tcTabsMore[hidden]{ display:none; } #tcTabsMore{ align-self:center; margin-left:6px; }
+  .tc-scen{ display:inline-flex; gap:6px; align-items:center; padding:4px 6px; margin:0 6px; border:1px dashed var(--line); border-radius:8px; }
+  /* 세액 계산은 화면 아래에 늘 떠 있게 */
+  #view-taxcalc :is([data-action="run-transfer"], [data-action="run-gift"], [data-action="run-inheritance"]){ position:sticky; bottom:10px; z-index:6; max-width:360px; box-shadow:0 2px 12px rgba(0,0,0,.28); }
+  :is(select, input:not([type=checkbox]):not([type=radio]))[id^="ohj"]{ min-height:36px; font-size:13.5px; padding:4px 8px; } body.lay-touch :is(select, input:not([type=checkbox]):not([type=radio]))[id^="ohj"]{ min-height:42px; }
+  /* 탭 줄 끝의 접는 묶음(점검 도구 ▾) */
+  .nx-fold{ position:relative; flex:0 0 auto; } .nx-fold > .nx-fp{ display:none; position:absolute; right:0; top:100%; z-index:40; min-width:170px; flex-direction:column; gap:4px; padding:6px; background:var(--panel); border:1px solid var(--line); border-radius:8px; box-shadow:0 6px 18px rgba(0,0,0,.18); } .nx-fold.open > .nx-fp{ display:flex; } .nx-fold > .nx-fp > button{ max-width:none; width:100%; text-align:left; border-radius:6px; flex:none; }
+  .nx-tabbar:has(.nx-fold.open){ overflow:visible; }
   .nx-tabbar.nx-more, .taxcalc-tabs.nx-more, .taxcalc-subtabs.nx-more{ -webkit-mask-image:linear-gradient(to right,#000 calc(100% - 36px),transparent); mask-image:linear-gradient(to right,#000 calc(100% - 36px),transparent); }
   .nx-more-l{ -webkit-mask-image:linear-gradient(to right,transparent,#000 36px) !important; mask-image:linear-gradient(to right,transparent,#000 36px) !important; }
   .nx-more.nx-more-l{ -webkit-mask-image:linear-gradient(to right,transparent,#000 36px,#000 calc(100% - 36px),transparent) !important; mask-image:linear-gradient(to right,transparent,#000 36px,#000 calc(100% - 36px),transparent) !important; }
-  .nx-tabmore-arrow{ position:absolute; z-index:35; /* [2026.11.01] 사건 작업 머리줄(30) 위에도 보이게 */  width:24px; height:24px; border:none; border-radius:50%; background:var(--navy); color:#fff; font-size:11px; line-height:22px; padding:0; text-align:center; cursor:pointer; box-shadow:0 1px 3px rgba(0,0,0,.25); }
+  .nx-tabmore-arrow{ position:absolute; z-index:35; /* [2026.11.01] 사건 작업 머리줄(30) 위에도 보이게 */  width:24px; height:24px; border:none; border-radius:50%; background:var(--navy); color:#fff; font-size:12px; line-height:22px; padding:0; text-align:center; cursor:pointer; box-shadow:0 1px 3px rgba(0,0,0,.25); }
   html.nx-dark :is(#view-ai, #sideAI) .nx-tab{ color:#e3e8f0; }
   html.nx-dark :is(#view-ai, #sideAI) .nx-tab.active, html.nx-dark :is(#view-ai, #sideAI) .nx-tab.on{ background:#25304a; }
   /* [2026.10.29] 세무사님 "날짜를 키우거나 줄이는 버튼이 너무 작아서 제어를 할 수가 없다" — 대시보드 범위 칸(일정 전/후 며칠·마감임박 후 며칠·
      수금 전 며칠·메일 건수)은 숫자칸 속 작은 화살표 대신 양옆에 큰 − / + 단추를 둔다(손가락으로도 누를 수 있는 크기). */
-  .dash-range{ display:flex; gap:6px 10px; margin-bottom:8px; flex-wrap:wrap; align-items:center; font-size:12.5px; color:var(--sub); }
+  .dash-range{ display:flex; gap:6px 10px; margin-bottom:8px; flex-wrap:wrap; align-items:center; font-size:12px; color:var(--sub); }
   /* [2026-11-13] 세무사님 "자 이렇게 간소화한 이유가 있다. 이 날짜지정을 항목명 옆으로 올려라" — 일정·마감임박·최근수금·착신메일의 범위 줄을 카드 제목(h3) 안 제목 글자 옆으로(카드마다 한 줄 줄임) */
-  .card > h3 > .dash-range-h{ display:inline-flex; margin:0; font-size:12.5px; font-weight:400; } /* 간격·세로 맞춤은 제목 줄 공용 틀(.view .card > h3)이 맡음 */
+  .card > h3 > .dash-range-h{ display:inline-flex; margin:0; font-size:12px; font-weight:400; } /* 간격·세로 맞춤은 제목 줄 공용 틀(.view .card > h3)이 맡음 */
   .dash-step{ display:inline-flex; align-items:center; gap:3px; white-space:nowrap; }
-  .dash-step button{ width:var(--ctl-h); height:var(--ctl-h); box-sizing:border-box; padding:0; font-size:18px; font-weight:700; line-height:1; cursor:pointer; border-radius:6px;
+  .dash-step button{ width:var(--ctl-h); height:var(--ctl-h); box-sizing:border-box; padding:0; font-size:19px; font-weight:700; line-height:1; cursor:pointer; border-radius:6px;
     border:1px solid var(--gold); background:rgba(200,162,68,0.10); color:var(--navy); font-family:inherit; touch-action:manipulation; user-select:none; }
   .dash-step button:hover{ background:rgba(200,162,68,0.22); }
   .dash-step button:active{ background:rgba(200,162,68,0.32); }
   /* [2026-11-13] 세무사님 "일정, 마감임박작업, 최근수금내역, 안읽은메일 에서 지정하는 날짜 입력칸이 쓸데없이 너무 넓은거 같은데?" → "숫자는 2자리 숫자면 충분하다"
      — 46px → 두 자리(99)가 들어가는 만큼 2em(≈28px). 날짜 범위 최댓값도 99로(dashboard.html, 저장된 값은 불러올 때 99로 맞춰짐 — dashStepVal_).
      em이라 글자 크기 설정(기기별)을 따라 같이 커진다. ± 단추는 손가락 크기(30px) 그대로(10-29 "작은 화살표로는 조절이 안 됨") */
-  .dash-step input{ width:2em; height:var(--ctl-h); box-sizing:border-box; text-align:center; font-size:14px; font-weight:600; padding:0 2px; -moz-appearance:textfield; }
+  .dash-step input{ width:2em; height:var(--ctl-h); box-sizing:border-box; text-align:center; font-size:13.5px; font-weight:600; padding:0 2px; -moz-appearance:textfield; }
   .dash-step input::-webkit-outer-spin-button, .dash-step input::-webkit-inner-spin-button{ -webkit-appearance:none; margin:0; }
   /* border:none이면 .ghost-btn/.btn(둘 다 1px 테두리)과 border-box 계산이 달라져 미세하게
      낮이가 어긋난다 — 안 보이는 투명 테두리를 같은 두께로 둬서 셋 다 같은 박스모델을 쓴다. */
-  .save-btn{ font-family:inherit; font-size:12.5px; font-weight:700; cursor:pointer; border-radius:6px; padding:7px 14px;
+  .save-btn{ font-family:inherit; font-size:12px; font-weight:700; cursor:pointer; border-radius:6px; padding:7px 14px;
     border:1px solid transparent; background:var(--navy); color:#fff; box-shadow:0 1px 2px rgba(16,24,40,0.12); line-height:1.2; box-sizing:border-box; display:inline-block; vertical-align:middle; }
   .save-btn:hover{ background:var(--navy-deep); }
   /* [2026.10.31] 단추 크기는 둘뿐 — 세무사님 "타이틀 줄이나 하단에 있는 별도의 버튼보다 데이타 행에 있는 버튼의 높이가 더 높을 수가 있나?"
@@ -692,7 +726,7 @@
   .ghost-btn.sm, .btn.sm, .save-btn.sm,
   td .ghost-btn, td .btn, td .save-btn,
   .log-entry .ghost-btn, .log-entry .save-btn,
-  li .ghost-btn, li .save-btn{ font-size:11.5px !important; padding:3px 9px !important; line-height:1.2 !important; }
+  li .ghost-btn, li .save-btn{ font-size:12px !important; padding:3px 9px !important; line-height:1.2 !important; }
 
   /* [2026.09] "아이콘+버튼명" 툴바가 화면 폭이 좁아지면(특히 오른쪽 AI사이드바가 열려서
      작업영역이 좁아질 때) 버튼들이 줄바꿈되며 아래 내용과 겹치는 문제 — 1단계로 아이콘부터
@@ -708,9 +742,9 @@
   /* [2026.12.29 S-0248] 아이콘이 있는 단추만 글을 숨긴다 — 아이콘 없는 단추(쇼츠·글감 만들기)가 빈 네모가 되던 것 */
   .tb-row.tb-tx-off .btn-ic + .btn-tx, .scan-row.tb-tx-off .btn-ic + .btn-tx{ display:none; }
   /* [2026.11.01] 휴대폰 폭: 사건 고르기 칸(고정 220)·탭 이동 칸이 줄 밖으로 넘치던 것 — 좁은 화면에선 사건 줄만 두 줄로 꺾고 사건 칸은 남은 폭만큼 */
-  @media (max-width:600px){ .tb-row:has(select[id$="CaseSelect"]){ flex-wrap:wrap; row-gap:6px; } .tb-row select[id$="CaseSelect"]{ width:auto !important; min-width:0; flex:1 1 140px; max-width:100%; } }
+  #centerWork.cw600 .tb-row:has(select[id$="CaseSelect"]){ flex-wrap:wrap; row-gap:6px; } #centerWork.cw600 .tb-row select[id$="CaseSelect"]{ width:auto !important; min-width:0; flex:1 1 140px; max-width:100%; }
 
-  .explorer-status{ padding:16px 14px; font-size:13px; color:var(--sub); }
+  .explorer-status{ padding:16px 14px; font-size:13.5px; color:var(--sub); }
   /* [2026.09.16 버그수정] 예약관리(booking.html)와 같은 종류의 문제 — 화면이 좁아져 버튼·
      라벨이 다 안 들어가면, 고정 height(44px)+flex-wrap 기본값(nowrap) 때문에 줄바꿈은 안
      되고 버튼 박스 자체가 눌려 찌그러지면서 그 안의 글자가 한 글자씩 세로로 쌓여 보였다
@@ -727,32 +761,33 @@
      기준으로 정해야 해서 대부분의 행(완료·짧은 날짜)에는 항상 빈 공간이 남는다 — 애초에
      고정폭 자체가 원인이었다. flex:0 0 auto로 바꿔 각 행이 자기 글자 수만큼만 차지하게 한다
      (실측: "26-09-16" 약 49px, "⏰ 26-09-16" 약 68px — 행마다 실제 필요한 만큼만 차지). */
-  .log-entry .log-date{ flex:0 0 auto; font-size:11.5px; font-weight:700; color:var(--gold-ink); white-space:nowrap; display:flex; flex-direction:column; gap:4px; }
-  .log-entry .log-text{ flex:1; font-size:13px; color:var(--ink); line-height:1.5; white-space:pre-wrap; }
-  .log-entry .log-del{ flex:0 0 auto; background:none; border:none; color:var(--sub); cursor:pointer; font-size:16px; font-weight:800; padding:0 4px; }
+  .log-entry .log-date{ flex:0 0 auto; font-size:12px; font-weight:700; color:var(--gold-ink); white-space:nowrap; display:flex; flex-direction:column; gap:4px; }
+  .log-entry .log-text{ flex:1; font-size:13.5px; color:var(--ink); line-height:1.5; white-space:pre-wrap; }
+  .log-entry .log-del{ flex:0 0 auto; background:none; border:none; color:var(--sub); cursor:pointer; font-size:15px; font-weight:800; padding:0 4px; }
   .log-entry .log-del:hover{ color:var(--danger); }
-  .log-entry .log-edit{ flex:0 0 auto; font-size:13px; opacity:.75; } .log-entry .log-edit:hover{ opacity:1; } /* [2026.11.01] 자료 줄의 고치기·지우기 표시가 글자보다 커 보이던 것 */
+  .log-entry .log-edit{ flex:0 0 auto; font-size:13.5px; opacity:.75; } .log-entry .log-edit:hover{ opacity:1; } /* [2026.11.01] 자료 줄의 고치기·지우기 표시가 글자보다 커 보이던 것 */
   /* [2026.10.31] 수금 내역 — 칸마다 같은 폭으로 세로 줄 맞춤(세무사님 "표처럼 필드별로 세로정렬 … 데이타길이에 맞도록 필드길이"), 넘치면 말줄임·좁은 화면은 옆으로 밀기 */
   #btnColStats.on{ background:var(--navy); border-color:var(--navy); color:#fff; } /* 통계를 펼친 동안은 눌린 모양 */
   #colList{ overflow-x:auto; }
   #colList .log-entry{ align-items:center; gap:10px; min-width:max-content; }
   /* [2026-12-03 체감속도 5차] 수금 목록(수백 줄) — 화면 밖 줄은 배치·그리기를 미룬다(이 화면에 들어올 때 0.5~0.9초 멈칫하던 것). 줄 높이는 한 번 그려진 뒤의 값을 기억 */
+  #centerWork.cw760 #colList .log-entry{ min-width:0; flex-wrap:wrap; gap:4px 10px; padding-top:8px; padding-bottom:8px; } #centerWork.cw760 #colList .col-c{ width:auto; max-width:100%; } #centerWork.cw760 #colList .col-c-memo:empty{ display:none; } #centerWork.cw760 #colList .col-c-memo{ flex:1 1 100%; min-width:0; white-space:normal; }
   #colList > .log-entry{ content-visibility:auto; contain-intrinsic-size:auto var(--col-row-h, 22px); }
   #colList .log-date{ width:58px; }
-  #colList .col-c{ flex:0 0 auto; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; font-size:13px; }
+  #colList .col-c{ flex:0 0 auto; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; font-size:13.5px; }
   #colList .col-c-name{ width:60px; } /* [2026.11.01] 실제 자료 최대 폭(이름 55·금액 74·증빙 60·사건 162)에 맞춤 — 세무사님 "수금내역의 이름필드와 수수료 필드의 간격이 너무 큰 것" */
   #colList .col-c-amt{ width:78px; text-align:right; font-variant-numeric:tabular-nums; }
   #colList .col-c-rcpt{ width:64px; }
   #colList .col-c-case{ width:170px; }
   #colList .col-c-memo{ flex:1 1 0; min-width:140px; max-width:420px; }
   /* [2026-12-25] 자문 장부 — 쟁점별 확인할 사실 */
-  .lgf-h{ font-size:12.5px; font-weight:700; color:var(--navy); margin:4px 0; }
+  .lgf-h{ font-size:12px; font-weight:700; color:var(--navy); margin:4px 0; }
   .lgf-r{ display:grid; grid-template-columns:minmax(180px,1.1fr) minmax(160px,1fr) minmax(140px,1.1fr); gap:4px 10px; align-items:center; padding:4px 0; border-top:1px dashed var(--line); }
   .lgf-q,.lgf-n{ min-width:0; overflow-wrap:anywhere; line-height:1.45; white-space:normal; } .lgf-n{ color:var(--sub); font-size:12px; }
   .lgf-v{ width:100%; min-width:0; box-sizing:border-box; height:30px; padding:4px 8px; border:1px solid var(--line); border-radius:6px; background:var(--panel); color:var(--ink); font:inherit; }
-  .lgf-s{ font-size:11.5px; color:var(--sub); } .lgf-s.no{ color:var(--danger); } .lgf-s.mid{ color:#a86a00; }
-  @media (max-width:700px){ .lgf-r{ grid-template-columns:1fr; } .lgf{ white-space:normal; width:calc(100vw - 130px); position:sticky; left:0; } }
-  .log-empty{ padding:6px 10px; font-size:12.5px; color:var(--sub); }
+  .lgf-s{ font-size:12px; color:var(--sub); } .lgf-s.no{ color:var(--danger); } .lgf-s.mid{ color:#a86a00; }
+  #centerWork.cw700 .lgf-r{ grid-template-columns:1fr; } #centerWork.cw700 .lgf{ white-space:normal; width:calc(100vw - 130px); position:sticky; left:0; }
+  .log-empty{ padding:6px 10px; font-size:12px; color:var(--sub); }
   /* [2026.09.16 신규] "고객관리 좌측 목록의 필드길이를 줄이자, 휴대폰번호가 끝나는 지점에
      맞춰라" — 위 .log-date와 같은 원인(고정폭 컨테이너가 가장 긴 이름 기준으로 정해져 있어
      "1"/"2"처럼 짧은 이름도 항상 넓은 빈 칸을 남김)이라, 컨테이너 폭이 아니라 각 행 자체를
@@ -780,7 +815,7 @@
   #clientSplitList .log-text{ white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   .manage-split-detail{ flex:1; overflow-y:auto; padding:16px; box-sizing:border-box; }
   /* [2026.11.01] 휴대폰 폭: 명단|상세 나란히면 상세가 100px 남짓으로 짓눌림 → 명단 위(높이 30%)·상세 아래로 쌓음(고객·작업관리 공통) */
-  @media (max-width:700px){ .manage-split{ flex-direction:column; } .manage-split-list, #clientSplitList{ width:auto; flex:0 0 auto; max-height:30vh; border-right:none; border-bottom:1px solid var(--line); } .manage-split-detail{ padding:12px; } }
+  #centerWork.cw700 .manage-split{ flex-direction:column; } #centerWork.cw700 .manage-split-list, #centerWork.cw700 #clientSplitList{ width:auto; flex:0 0 auto; max-height:30vh; border-right:none; border-bottom:1px solid var(--line); } #centerWork.cw700 .manage-split-detail{ padding:12px; }
   /* [2026-11-14] 세 가지 보기(사건 목록·고객 — workmanage.html nxSplitViews_) — 세무사님 "목록만 보이거나 카드만 보이는 3가지가 모두 필요" / "좁은화면에서만 구현하라는 것이 아니다"
      목록만: 목록이 화면 전체(넓으면 여러 칸으로 나란히, 좁으면 한 칸) · 카드만: 카드가 화면 전체 + 맨 위 ◀ 이전·n / 전체·다음 ▶·☰ 목록으로 · 같이: 예전 그대로 */
   .ms-modes{ display:inline-flex; gap:2px; margin-left:auto; }
@@ -791,7 +826,7 @@
   .manage-split.ms-mode-card > .manage-split-list{ display:none; }
   .ms-nav{ display:none; }
   .manage-split.ms-mode-card .ms-nav{ display:flex; align-items:center; gap:8px; flex-wrap:wrap; position:sticky; top:-16px; z-index:3; margin:-16px -16px 12px; padding:8px 16px; background:#f9fafb; border-bottom:1px solid var(--line); }
-  .ms-nav .ms-pos{ min-width:56px; text-align:center; font-variant-numeric:tabular-nums; color:var(--sub); font-size:13px; }
+  .ms-nav .ms-pos{ min-width:56px; text-align:center; font-variant-numeric:tabular-nums; color:var(--sub); font-size:13.5px; }
   .ms-nav .ms-tolist{ margin-left:auto; }
   /* [2026-11-14] 세무사님 "목록아래에 카드를 배치할때 구분선이 없어서 도무지 분간이 되지 않던데" → (가) "카드는 내용만큼, 남는 높이는 목록이"
      같이 보기: 목록과 카드 사이에 또렷한 띠(넓으면 세로, 좁으면 가로). 좁으면 카드는 내용 높이만큼(창보다 길면 목록 150px만 남기고 카드 안에서 굴림), 나머지 높이는 모두 목록 */
@@ -810,7 +845,7 @@
     .manage-split.ms-mode-card .ms-nav{ top:-12px; margin:-12px -12px 10px; padding:6px 12px; }
   }
   input[type=text], input[type=date], input[type=password], input[type=tel], select, textarea{
-    font-family:inherit; font-size:13px; padding:6px 8px; border:1px solid var(--line); border-radius:6px; color:var(--ink); background:#fff; }
+    font-family:inherit; font-size:13.5px; padding:6px 8px; border:1px solid var(--line); border-radius:6px; color:var(--ink); background:#fff; }
   input:focus, select:focus, textarea:focus{ outline:none; border-color:var(--gold); box-shadow:0 0 0 1px var(--gold); }
   input[type=number], input[inputmode=numeric], input[inputmode=decimal]{ text-align:right; }
   /* [2026.11.01] 세무사님 "대시보드 … 날짜값이 중앙정렬되도록" — 대시보드 범위 칸(일정 전·후·마감임박·최근 수금·메일 통수)은 위 오른쪽 맞춤보다 나중에 가운데 */
@@ -823,7 +858,7 @@
      (실제로 처음엔 .taxcalc-date를 빠뜨려서 작업관리 등 날짜칸이 하나도 안 먹혔었다). */
   input[type=date], input.taxcalc-date{ text-align:center; }
   input.taxcalc-date{ width:100px; } /* [2026.11.01] 직접 입력 날짜 칸 한 폭(YYYY-MM-DD 10자) */
-  label{ font-size:12.5px; color:var(--sub); }
+  label{ font-size:12px; color:var(--sub); }
 
   .modal-overlay{ position:fixed; inset:0; background:rgba(13,27,61,0.55); display:flex; align-items:center;
     justify-content:center; z-index:200; overflow:hidden; }
@@ -831,22 +866,22 @@
     box-shadow:0 12px 32px rgba(0,0,0,0.25); }
   .modal-head{ display:flex; align-items:center; justify-content:space-between; padding:14px 18px;
     background:var(--navy); color:#fff; font-weight:700; font-size:15px; border-radius:10px 10px 0 0; }
-  .modal-close{ cursor:pointer; color:#fff; font-size:18px; font-weight:700; line-height:1; width:26px; height:26px;
+  .modal-close{ cursor:pointer; color:#fff; font-size:19px; font-weight:700; line-height:1; width:26px; height:26px;
     border-radius:50%; display:flex; align-items:center; justify-content:center; }
   .modal-close:hover{ background:rgba(255,255,255,0.18); }
   .modal-body{ padding:16px 18px; display:flex; flex-direction:column; gap:4px; overflow-x:hidden; }
 
   /* ===== 증빙관리 — 폴더 탐색/스캔 ===== */
   .docs-toolbar{ display:flex; align-items:center; gap:8px; min-height:44px; padding:6px 12px; border-bottom:1px solid var(--line); flex-shrink:0; background:#f9fafb; flex-wrap:wrap; }
-  .docs-breadcrumb{ font-size:12.5px; color:var(--sub); flex:1; min-width:120px; }
+  .docs-breadcrumb{ font-size:12px; color:var(--sub); flex:1; min-width:120px; }
   .docs-breadcrumb span{ cursor:pointer; color:var(--navy); }
   .docs-breadcrumb span:hover{ text-decoration:underline; }
   .docs-list{ padding:10px 14px; }
-  .docs-row{ display:flex; align-items:center; gap:10px; padding:9px 8px; border-radius:6px; cursor:pointer; font-size:13px; }
+  .docs-row{ display:flex; align-items:center; gap:10px; padding:9px 8px; border-radius:6px; cursor:pointer; font-size:13.5px; }
   .docs-row:hover{ background:#f3f4f7; }
   .docs-row .docs-icon{ width:20px; text-align:center; flex-shrink:0; }
   .docs-row .docs-name{ flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-  .docs-row .docs-meta{ color:var(--sub); font-size:11.5px; flex-shrink:0; }
+  .docs-row .docs-meta{ color:var(--sub); font-size:12px; flex-shrink:0; }
   .docs-row .docs-actions{ flex-shrink:0; display:none; gap:4px; }
   .docs-row:hover .docs-actions{ display:flex; }
   .docs-row .docs-actions span{ cursor:pointer; padding:2px 5px; border-radius:4px; color:var(--sub); }
@@ -871,14 +906,14 @@
   .memo-search-wrap{ position:relative; flex:1; min-width:180px; }
   .memo-search-dropdown{ display:none; position:absolute; top:calc(100% + 4px); left:0; right:0; background:#fff;
     border:1px solid var(--line); border-radius:8px; box-shadow:0 8px 20px rgba(0,0,0,0.2); max-height:240px; overflow-y:auto; z-index:50; }
-  .memo-search-row{ display:flex; align-items:center; gap:6px; padding:8px 10px; font-size:12.5px; cursor:pointer; }
+  .memo-search-row{ display:flex; align-items:center; gap:6px; padding:8px 10px; font-size:12px; cursor:pointer; }
   .memo-search-row:hover{ background:#f3f4f7; }
   #memoText{ flex:1; width:100%; box-sizing:border-box; border:none; outline:none; resize:none; padding:16px;
-    font-family:inherit; font-size:14px; line-height:1.6; background:#fff; color:var(--ink); }
+    font-family:inherit; font-size:13.5px; line-height:1.6; background:#fff; color:var(--ink); }
 
   /* [2026.09 신규] 마크다운 미리보기 — #memoText와 같은 자리에서 토글(JS가 display 전환) */
   #memoPreview{ display:none; flex:1; width:100%; box-sizing:border-box; overflow-y:auto; padding:16px;
-    font-size:14px; line-height:1.65; background:#fff; color:var(--ink); }
+    font-size:13.5px; line-height:1.65; background:#fff; color:var(--ink); }
   #memoPreview h1,#memoPreview h2,#memoPreview h3{ margin:0.7em 0 0.3em; line-height:1.3; }
   #memoPreview p{ margin:0.5em 0; }
   #memoPreview code{ background:#f1f2f5; padding:1px 5px; border-radius:4px; font-size:0.92em; }
@@ -889,9 +924,9 @@
 
   .memo-search-row-label{ display:flex; flex-direction:column; gap:1px; min-width:0; flex:1; }
   .memo-search-row-title{ overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-  .memo-search-row-preview{ overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:11px; color:var(--sub); }
+  .memo-search-row-preview{ overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:12px; color:var(--sub); }
 
-  .memo-tag-chip{ font-size:11.5px; padding:3px 9px; border-radius:12px; border:1px solid var(--taxcalc-border-strong, #d8dce3);
+  .memo-tag-chip{ font-size:12px; padding:3px 9px; border-radius:12px; border:1px solid var(--taxcalc-border-strong, #d8dce3);
     background:var(--taxcalc-chip-bg, #f3f4f7); color:var(--sub); cursor:pointer; white-space:nowrap; }
   .memo-tag-chip.active{ background:var(--navy); color:#fff; border-color:var(--navy); }
 
@@ -901,7 +936,7 @@
      — 글 편집 줄(#memoMdHelpBar)·손 편집 줄(.note-tb) 같은 모양: 연한 바탕 줄, 단추 30×30 한 크기, 사이 5px, 왼쪽 고치는 도구 …… 오른쪽 보기 도구 */
   #memoMdHelpBar, .note-tb{ display:flex; flex-wrap:wrap; align-items:center; gap:5px; padding:5px 8px; background:#f7f8fa; border-bottom:1px solid var(--line); flex-shrink:0; box-sizing:border-box; }
   #memoMdHelpBar button, .note-tb-btn{ background:#dde3ee; border:1px solid #8b93a3; color:#1c2333; box-shadow:0 1px 2px rgba(20,25,40,0.10);
-    font-size:12.5px; font-weight:700; width:30px; height:30px; padding:0; border-radius:4px; font-family:inherit; cursor:pointer;
+    font-size:12px; font-weight:700; width:30px; height:30px; padding:0; border-radius:4px; font-family:inherit; cursor:pointer;
     flex:0 0 auto; display:inline-flex; align-items:center; justify-content:center; box-sizing:border-box; line-height:1; }
   #memoMdHelpBar button:hover, .note-tb-btn:hover{ background:#c7d0e0; border-color:#5b6b8c; }
   @media (max-width:480px){ /* 폰: 같은 크기·같은 간격은 그대로, 조금만 작게 — 30px·5px면 글 편집 줄이 세 줄로 늘어남(예전 두 줄) */
@@ -911,11 +946,11 @@
   #memoMdHelpBar #memoBtnMdHelp{ font-weight:400; }
 
   #memoFindReplaceBar{ display:flex; align-items:center; gap:5px; padding:6px 8px; background:#eef0f4; border-bottom:1px solid var(--line); flex-shrink:0; }
-  #memoFindReplaceBar input{ border:1px solid #c5ccd6; border-radius:4px; padding:4px 8px; font-size:12.5px; font-family:inherit; width:95px; }
+  #memoFindReplaceBar input{ border:1px solid #c5ccd6; border-radius:4px; padding:4px 8px; font-size:12px; font-family:inherit; width:95px; }
   #memoFindReplaceBar input:focus{ outline:none; border-color:#7686ab; }
   #memoFindReplaceBar button{ background:#fff; border:1px solid #c5ccd6; color:#444; cursor:pointer; font-size:12px; padding:4px 8px; border-radius:4px; font-family:inherit; }
   #memoFindReplaceBar button:hover{ background:#e8eaee; }
-  #memoFindStatus{ font-size:11px; color:#777; min-width:38px; text-align:center; }
+  #memoFindStatus{ font-size:12px; color:#777; min-width:38px; text-align:center; }
 
   #view-memo-text:fullscreen{ background:#fff; }
 
@@ -924,18 +959,18 @@
     box-shadow:0 12px 40px rgba(0,0,0,0.3); z-index:600; }
   .memo-floating-panel.show{ display:block; }
   .memo-floating-panel-handle{ cursor:move; user-select:none; padding:14px 16px; font-family:'Noto Serif KR', serif;
-    font-weight:700; font-size:14.5px; color:var(--navy); border-bottom:1px solid #eee; }
+    font-weight:700; font-size:15px; color:var(--navy); border-bottom:1px solid #eee; }
   .memo-floating-panel-handle span{ float:right; cursor:pointer; color:#999; font-weight:400; font-size:15px; }
   .memo-floating-panel-handle span:hover{ color:#333; }
   .memo-floating-panel-body{ padding:16px 20px 20px; max-height:60vh; overflow-y:auto; text-align:left; }
-  .memo-floating-panel-body table{ width:100%; border-collapse:collapse; font-size:12.5px; }
+  .memo-floating-panel-body table{ width:100%; border-collapse:collapse; font-size:12px; }
   .memo-floating-panel-body td{ padding:4px 8px; border-bottom:1px solid #eee; }
   .memo-floating-panel-body td:first-child{ font-family:monospace; white-space:nowrap; }
   .memo-floating-panel-body p.memo-help-section{ font-weight:700; color:var(--navy); margin:16px 0 6px; }
   .memo-floating-panel-body p.memo-help-section:first-child{ margin-top:0; }
 
   /* 손 편집 줄은 위 글 편집 줄과 같은 규칙(짙은 남색 바탕·흰 단추였던 것을 걷음) — 여기는 손 줄에만 있는 것 */
-  .note-tb-page{ color:#666; font-size:11.5px; min-width:32px; text-align:center; flex:0 0 auto; }
+  .note-tb-page{ color:#666; font-size:12px; min-width:32px; text-align:center; flex:0 0 auto; }
   .note-tb-right{ display:flex; align-items:center; gap:inherit; margin-left:auto; flex:0 0 auto; }
   /* [2026.11.15 손 메모 도구] 묶음 단추 — 오른쪽 아래 작은 ▾(누르면 목록), 쥔 도구의 묶음은 눌린 모양 */
   .note-grp{ position:relative; }
@@ -948,8 +983,8 @@
     box-shadow:0 8px 24px rgba(0,0,0,0.18); max-width:calc(100vw - 16px); box-sizing:border-box; }
   .note-pop-row{ display:flex; flex-wrap:wrap; gap:5px; align-items:center; }
   .note-pop-row:empty{ display:none; }
-  .note-pop-title{ font-size:11.5px; color:var(--sub); min-width:52px; }
-  .note-pop-btn{ font-family:inherit; font-size:12.5px; font-weight:600; padding:5px 9px; border:1px solid #8b93a3; border-radius:5px; background:#dde3ee; color:#1c2333; cursor:pointer; white-space:nowrap; line-height:1.2; }
+  .note-pop-title{ font-size:12px; color:var(--sub); min-width:52px; }
+  .note-pop-btn{ font-family:inherit; font-size:12px; font-weight:600; padding:5px 9px; border:1px solid #8b93a3; border-radius:5px; background:#dde3ee; color:#1c2333; cursor:pointer; white-space:nowrap; line-height:1.2; }
   .note-pop-btn:hover{ background:#c7d0e0; }
   .note-pop-btn.on{ background:#0D1B3D; color:#fff; border-color:#0D1B3D; }
   .note-swatch{ width:24px; height:24px; border-radius:50%; border:1px solid #8b93a3; cursor:pointer; padding:0; flex:0 0 auto; }
@@ -963,7 +998,7 @@
     font-family:"Malgun Gothic","Apple SD Gothic Neo",sans-serif; outline:none; }
   .note-float-bar{ position:absolute; left:0; top:-31px; display:flex; gap:3px; }
   .note-float-bar.below{ top:auto; bottom:-31px; }
-  .note-float-bar button{ width:26px; height:26px; border:1px solid #8b93a3; border-radius:4px; background:#fff; cursor:pointer; font-size:13px; padding:0; touch-action:none; }
+  .note-float-bar button{ width:26px; height:26px; border:1px solid #8b93a3; border-radius:4px; background:#fff; cursor:pointer; font-size:13.5px; padding:0; touch-action:none; }
   .note-float-bar button:hover{ background:#eef2fa; }
   .note-float-resize{ position:absolute; right:-7px; bottom:-7px; width:14px; height:14px; background:#1e5bd8; border:2px solid #fff; border-radius:50%; cursor:nwse-resize; touch-action:none; box-sizing:border-box; }
   #noteCanvasWrap.note-bg-dot{ background-image:radial-gradient(#b8c3d6 1.2px, transparent 1.4px); background-size:20px 20px; }
@@ -994,7 +1029,7 @@
     #memoTopBar .memo-search-dropdown{ min-width:240px; max-width:calc(100vw - 90px); } /* 찾기 칸이 왼쪽에서 약 66px — 목록 오른쪽 끝이 화면에 붙지 않게 */
   }
   #memoTopBar .memo-search-dropdown{ right:auto; width:max-content; min-width:280px; max-width:min(420px, calc(100vw - 24px)); }
-  .memo-mode-btn{ font-family:inherit; font-size:13px; font-weight:700; color:var(--navy); background:#fff; border:1.5px solid var(--navy); border-radius:6px;
+  .memo-mode-btn{ font-family:inherit; font-size:13.5px; font-weight:700; color:var(--navy); background:#fff; border:1.5px solid var(--navy); border-radius:6px;
     height:var(--ctl-h); min-width:36px; padding:0 8px; cursor:pointer; flex:none; }
   .memo-mode-btn:hover{ background:#eef2fa; }
   #memoTopBar .ghost-btn, #memoTopBar .save-btn, #memoTplSelect{ flex:none; }
@@ -1002,9 +1037,9 @@
   .memo-view-btn{ font-size:15px !important; padding-left:10px !important; padding-right:10px !important; }
   .memo-tag-chips{ display:flex; gap:6px; flex-wrap:wrap; padding:8px 10px; border-bottom:1px solid var(--line); background:#fafbfc; }
   .memo-gen-folders{ display:flex; flex-direction:column; gap:2px; max-height:40vh; overflow-y:auto; border:1px solid var(--line); border-radius:8px; padding:4px; }
-  .memo-gen-folder{ display:flex; align-items:center; gap:6px; padding:6px 8px; border-radius:6px; cursor:pointer; font-size:13px; color:var(--ink); }
+  .memo-gen-folder{ display:flex; align-items:center; gap:6px; padding:6px 8px; border-radius:6px; cursor:pointer; font-size:13.5px; color:var(--ink); }
   .memo-gen-folder:hover{ background:#f1f4f9; } .memo-gen-folder.on{ background:#e7ecf6; font-weight:600; }
-  .memo-gen-meta{ color:var(--sub); font-size:11.5px; font-weight:400; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .memo-gen-meta{ color:var(--sub); font-size:12px; font-weight:400; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 
   #memoReqApplyStep{ display:none; position:fixed; inset:0; background:rgba(13,27,61,0.55); z-index:300; align-items:center; justify-content:center; }
   #memoReqApplyStep .box{ background:#fff; border-radius:10px; padding:18px; width:min(92vw,380px); display:flex; flex-direction:column; gap:10px; box-shadow:0 12px 32px rgba(0,0,0,0.3); }
@@ -1023,7 +1058,7 @@
   .taxcalc-tabs{ display:flex; gap:0; border-bottom:1px solid var(--taxcalc-border); padding:0 14px; flex-shrink:0; }
   .taxcalc-tab{
     background:none; border:none; border-bottom:2px solid transparent; border-radius:6px 6px 0 0; padding:10px 14px;
-    font-family:inherit; font-size:13px; font-weight:700; color:var(--ink); opacity:0.7; cursor:pointer; line-height:1.3;
+    font-family:inherit; font-size:13.5px; font-weight:700; color:var(--ink); opacity:0.7; cursor:pointer; line-height:1.3;
   } /* [2026.10.31] 공통 하위 탭(.nx-tab)과 같은 크기 */
   .taxcalc-tab.active{ color:#fff; opacity:1; background:var(--navy); border-bottom-color:var(--navy); border-radius:6px 6px 0 0; } /* [2026.10.31] 지금 탭은 남색 칠(세무사님 "현재탭 … 활성탭에 대한 표시방법을 달리해야") */
   /* [2026.09.24] 양도소득세 탭 안의 부동산/주식등/국외자산 — 서로 계산을 절대 합칠 수 없는
@@ -1033,20 +1068,20 @@
   .taxcalc-subtabs{ display:flex; flex-wrap:wrap; gap:0; border-bottom:1px solid var(--taxcalc-border); margin-bottom:14px; }
   .taxcalc-subtab{
     background:none; border:none; border-bottom:2px solid transparent; border-radius:6px 6px 0 0; padding:10px 14px;
-    font-family:inherit; font-size:13px; font-weight:700; color:var(--ink); opacity:0.7; cursor:pointer; line-height:1.3;
+    font-family:inherit; font-size:13.5px; font-weight:700; color:var(--ink); opacity:0.7; cursor:pointer; line-height:1.3;
   } /* [2026.10.31] 공통 하위 탭(.nx-tab)과 같은 높이·글자 */
   .taxcalc-subtab.active{ color:#fff; opacity:1; background:var(--navy); border-bottom-color:var(--navy); border-radius:6px 6px 0 0; }
   .taxcalc-body{ flex:1; overflow-y:auto; padding:14px; }
   .taxcalc-hint{ font-size:12px; color:var(--taxcalc-hint); margin-bottom:12px; line-height:1.55; }
   .taxcalc-asset{ border:1px solid var(--taxcalc-border); border-radius:10px; padding:12px; margin-bottom:12px; background:var(--panel); }
   .taxcalc-asset-head{ display:flex; justify-content:space-between; align-items:center; margin-bottom:8px; }
-  .taxcalc-asset-head b{ font-size:13px; font-weight:800; color:var(--ink); }
+  .taxcalc-asset-head b{ font-size:13.5px; font-weight:800; color:var(--ink); }
   /* [2026.10.31] 세액계산도 같은 단계 모양(세무사님 "모든 탭에서 마찬가지다") — 같은 제목줄(.taxcalc-asset-head)이 깊이와 상관없이 13px 굵게 똑같아 위아래를 가릴 수 없었다.
      탭 바로 아래 제목 = 2단계(큰 글자·밑줄), 그 안 상자 제목 = 3단계(왼쪽 남색 띠), 상자 속 상자 제목·같은 상자 안 둘째 제목부터 = 4단계(▪ 글머리) */
   .taxcalc-subpane > .taxcalc-asset-head{ border-bottom:2px solid var(--line); padding-bottom:6px; margin-bottom:12px; }
-  .taxcalc-subpane > .taxcalc-asset-head b{ font-size:16px; color:var(--navy); }
-  .taxcalc-asset > .taxcalc-asset-head > b, .taxcalc-asset > .taxcalc-asset-head > span > b{ border-left:4px solid var(--navy); padding-left:9px; font-size:14px; color:var(--navy); }
-  .taxcalc-asset .taxcalc-asset > .taxcalc-asset-head > b, .taxcalc-asset .taxcalc-asset > .taxcalc-asset-head > span > b, .taxcalc-asset > .taxcalc-asset-head ~ .taxcalc-asset-head > b, .taxcalc-asset > .taxcalc-asset-head ~ .taxcalc-asset-head > span > b{ border-left:0; padding-left:0; font-size:13px; color:var(--ink); }
+  .taxcalc-subpane > .taxcalc-asset-head b{ font-size:15px; color:var(--navy); }
+  .taxcalc-asset > .taxcalc-asset-head > b, .taxcalc-asset > .taxcalc-asset-head > span > b{ border-left:4px solid var(--navy); padding-left:9px; font-size:13.5px; color:var(--navy); }
+  .taxcalc-asset .taxcalc-asset > .taxcalc-asset-head > b, .taxcalc-asset .taxcalc-asset > .taxcalc-asset-head > span > b, .taxcalc-asset > .taxcalc-asset-head ~ .taxcalc-asset-head > b, .taxcalc-asset > .taxcalc-asset-head ~ .taxcalc-asset-head > span > b{ border-left:0; padding-left:0; font-size:13.5px; color:var(--ink); }
   .taxcalc-asset .taxcalc-asset > .taxcalc-asset-head > b::before, .taxcalc-asset .taxcalc-asset > .taxcalc-asset-head > span > b::before, .taxcalc-asset > .taxcalc-asset-head ~ .taxcalc-asset-head > b::before, .taxcalc-asset > .taxcalc-asset-head ~ .taxcalc-asset-head > span > b::before{ content:'▪'; display:inline-block; width:12px; color:var(--navy); }
   /* [2026.09.20 필드 간격 정비, 최최종] auto-fill/1fr(그리드) 방식은 "공유 트랙" 구조상
      한 트랙의 최소폭(160px) 밑으로는 절대 못 내려가서, 성명처럼 95px면 충분한 필드도 항상
@@ -1072,7 +1107,7 @@
   .taxcalc-field label{ font-size:12px; font-weight:600; color:var(--ink); overflow-wrap:break-word; }
   .taxcalc-field input, .taxcalc-field select{
     border:1px solid var(--taxcalc-border); border-radius:6px; padding:6px 8px; font-family:inherit;
-    font-size:13px; box-sizing:border-box; background:var(--panel); color:var(--ink);
+    font-size:13.5px; box-sizing:border-box; background:var(--panel); color:var(--ink);
   }
   /* [2026.09.20 flex 전환 후 자체 점검] select는 브라우저가 "가장 긴 option 글자수"로
      자기 폭을 잡는다 — 지금 고른 값이 "그 외 부동산"(6자)이어도 같은 select 안에
@@ -1144,7 +1179,7 @@
     display:none; position:absolute; top:100%; left:0; margin-top:2px; z-index:20;
     width:max-content; max-width:260px; padding:3px 6px; border-radius:5px;
     background:var(--panel); border:1px solid var(--taxcalc-border); box-shadow:0 2px 6px rgba(0,0,0,0.12);
-    font-size:11.5px; color:var(--taxcalc-hint); line-height:1.5;
+    font-size:12px; color:var(--taxcalc-hint); line-height:1.5;
   }
   .taxcalc-field:focus-within .taxcalc-field-help{ display:block; }
   /* [2026.09 버그수정] 실사용 감사 지적 — 체크박스 라벨(특히 상속공제 요건 등 조문을 그대로
@@ -1152,7 +1187,7 @@
      grid 칸 하나에 갇혀 여러 줄로 심하게 줄바꿈됐다 — 체크박스는 항상 grid 전체 폭을 쓰게 한다
      (짧은 라벨도 폭이 넓어질 뿐 가독성엔 문제 없음). */
   .taxcalc-field.checkbox{ flex-direction:row; align-items:center; gap:6px; flex-basis:100%; max-width:none; }
-  .taxcalc-field.checkbox label{ font-size:12.5px; font-weight:600; color:var(--ink); }
+  .taxcalc-field.checkbox label{ font-size:12px; font-weight:600; color:var(--ink); }
   .taxcalc-field.checkbox input{ width:15px; height:15px; accent-color:var(--gold); }
   .taxcalc-del-asset{
     background:var(--taxcalc-chip-bg); border:1px solid var(--taxcalc-border); border-radius:6px;
@@ -1167,13 +1202,13 @@
   .taxcalc-calcbasis-btn:hover{ background:var(--taxcalc-chip-bg-hover); border-color:var(--gold); color:var(--navy); }
   .taxcalc-calcbasis{
     margin:-2px 0 10px; padding:10px 12px; border-radius:8px; background:var(--taxcalc-basis-bg);
-    border:1px solid var(--taxcalc-border); font-size:12.5px; line-height:1.7; font-variant-numeric:tabular-nums;
+    border:1px solid var(--taxcalc-border); font-size:12px; line-height:1.7; font-variant-numeric:tabular-nums;
   }
   .taxcalc-calcbasis-title{ font-weight:800; color:var(--ink); margin-bottom:4px; }
   .taxcalc-calcbasis-line{ color:var(--ink); word-break:break-all; }
   .taxcalc-add-asset{
     width:100%; padding:10px; border:1px dashed var(--taxcalc-border-strong); border-radius:8px; background:var(--taxcalc-chip-bg);
-    color:var(--ink); font-family:inherit; font-size:13px; font-weight:600; cursor:pointer; margin-bottom:14px;
+    color:var(--ink); font-family:inherit; font-size:13.5px; font-weight:600; cursor:pointer; margin-bottom:14px;
   }
   .taxcalc-add-asset:hover{ border-color:var(--gold); background:var(--taxcalc-chip-bg-hover); color:var(--navy); }
   /* [2026.09 버그수정] 세무사님 지적 — "+ 계약"/"+ 항목 추가"처럼 제목행(.taxcalc-asset-head)
@@ -1193,14 +1228,14 @@
   .taxcalc-run-btn:hover{ background:var(--navy-deep); }
   .taxcalc-result{ border:1px solid var(--taxcalc-border); border-radius:10px; padding:14px; background:var(--taxcalc-result-bg); }
   .taxcalc-result-row{
-    display:flex; justify-content:space-between; gap:10px; padding:6px 0; font-size:13px; color:var(--ink);
+    display:flex; justify-content:space-between; gap:10px; padding:6px 0; font-size:13.5px; color:var(--ink);
     border-bottom:1px solid var(--taxcalc-border);
   }
   .taxcalc-result-row span:first-child{ color:var(--ink); }
   .taxcalc-result-row.total{ font-weight:800; font-size:15px; color:var(--navy); border-bottom:none; padding-top:10px; }
   .taxcalc-result-row .v{ font-variant-numeric:tabular-nums; font-weight:700; }
   .taxcalc-result-note{ font-size:12px; color:var(--taxcalc-hint); margin-top:10px; line-height:1.55; }
-  .taxcalc-error{ color:#b3261e; font-size:13px; font-weight:700; padding:10px; }
+  .taxcalc-error{ color:#b3261e; font-size:13.5px; font-weight:700; padding:10px; }
 
   /* [2026.10.06 신규, 재검토107] 세액인쇄 표 — 세무사님 지적("UI는 전혀 신경쓰지 않았구나,
      양도코리아처럼 깔끔하게") 반영. 기존 .pf-table/.pf-page는 실제 인쇄 팝업 창(openPrintFormWindow_
@@ -1210,14 +1245,14 @@
      구분선, 서식번호는 작고 흐린 글씨로 보조정보임을 표시. */
   .print-hub-table{ width:100%; border-collapse:collapse; margin:8px 0 16px; table-layout:fixed; }
   .print-hub-table th{ text-align:left; font-size:12px; font-weight:700; color:var(--taxcalc-hint); padding:6px 8px; border-bottom:2px solid var(--taxcalc-border-strong); }
-  .print-hub-table td{ padding:9px 8px; border-bottom:1px solid var(--taxcalc-border); font-size:13px; color:var(--ink); vertical-align:middle; }
+  .print-hub-table td{ padding:9px 8px; border-bottom:1px solid var(--taxcalc-border); font-size:13.5px; color:var(--ink); vertical-align:middle; }
   .print-hub-table tr:last-child td{ border-bottom:none; }
   .print-hub-table col.ph-col-label{ width:68%; }
   .print-hub-table col.ph-col-formno{ width:14%; }
   .print-hub-table col.ph-col-print{ width:10%; }
   .print-hub-table col.ph-col-efile{ width:8%; }
-  .print-hub-formno{ font-size:11.5px; color:var(--taxcalc-hint); white-space:nowrap; }
-  .print-hub-efile{ font-size:12.5px; font-weight:600; text-align:center; }
+  .print-hub-formno{ font-size:12px; color:var(--taxcalc-hint); white-space:nowrap; }
+  .print-hub-efile{ font-size:12px; font-weight:600; text-align:center; }
   .print-hub-efile.ok{ color:var(--navy); }
   .print-hub-efile.none{ color:var(--taxcalc-hint); font-weight:400; }
   .print-hub-print-cell{ text-align:center; }
@@ -1231,7 +1266,7 @@
   .print-hub-section-head{ font-size:13.5px; font-weight:700; color:var(--navy); margin:18px 0 4px; }
   .print-hub-toolbar{ display:flex; flex-wrap:wrap; justify-content:flex-end; gap:8px; margin-bottom:10px; }
 
-  .taxcalc-badge{ display:inline-flex; align-items:center; gap:5px; font-size:11px; font-weight:700; padding:3px 8px; border-radius:99px; }
+  .taxcalc-badge{ display:inline-flex; align-items:center; gap:5px; font-size:12px; font-weight:700; padding:3px 8px; border-radius:99px; }
   .taxcalc-badge::before{ content:""; width:6px; height:6px; border-radius:50%; background:currentColor; flex:none; }
   .taxcalc-badge.success{ background:var(--taxcalc-success-bg); color:var(--taxcalc-success); }
   .taxcalc-badge.warning{ background:var(--taxcalc-warning-bg); color:var(--taxcalc-warning); }
@@ -1255,19 +1290,19 @@
   .taxcalc-field-inline .taxcalc-ai-btn{ flex:none; margin-top:0 !important; padding:0 9px; }
   .taxcalc-ai-status{ margin-bottom:8px; }
   .taxcalc-ai-status .taxcalc-badge{ margin-right:6px; }
-  .taxcalc-ai-fields{ font-size:11.5px; color:var(--taxcalc-hint); margin-top:4px; }
+  .taxcalc-ai-fields{ font-size:12px; color:var(--taxcalc-hint); margin-top:4px; }
 
   .taxcalc-evidence-list{ display:flex; flex-direction:column; gap:6px; margin:10px 0; max-height:280px; overflow-y:auto; }
   .taxcalc-evidence-item{
     display:flex; align-items:center; justify-content:space-between; gap:10px; padding:9px 10px;
     border:1px solid var(--taxcalc-border); border-radius:var(--taxcalc-radius-s); background:var(--panel);
   }
-  .taxcalc-evidence-item .name{ font-size:12.5px; color:var(--ink); word-break:break-all; }
+  .taxcalc-evidence-item .name{ font-size:12px; color:var(--ink); word-break:break-all; }
   .taxcalc-evidence-item button{
     flex:none; background:var(--navy); color:#fff; border:none; border-radius:6px; font-family:inherit;
-    font-size:11.5px; font-weight:700; padding:5px 10px; cursor:pointer;
+    font-size:12px; font-weight:700; padding:5px 10px; cursor:pointer;
   }
-  .taxcalc-evidence-empty{ font-size:12.5px; color:var(--taxcalc-hint); padding:14px 4px; text-align:center; }
+  .taxcalc-evidence-empty{ font-size:12px; color:var(--taxcalc-hint); padding:14px 4px; text-align:center; }
 
   .taxcalc-tier-tabs{ display:inline-flex; border:1px solid var(--taxcalc-border-strong); border-radius:99px; padding:3px; gap:2px; background:var(--panel); }
   .taxcalc-tier-tabs button{
@@ -1293,13 +1328,13 @@
      세무사님 결정: 커버화면은 요약·AI·상담 녹음·고객 카드를 탭 버튼 없이 밀기로만 오간다(script.html 커버화면 밀기). 왼쪽 메뉴·오른쪽 AI 패널·
      도움말 버튼은 숨기고, 대시보드는 할일·일정·마감임박·상담신청 카드(.dash-cover)만 촘촘하게 보인다. */
   /* 탭 버튼 없음 — 밀기로만 바꾼다. 녹음 중 다른 화면에 있으면 오른쪽 위에 작은 빨간 표시(누르면 녹음 화면) */
-  #nxCmRecBadge{ position:fixed; top:6px; right:8px; z-index:70; border:none; border-radius:14px; background:#b3261e; color:#fff; font-size:13px; font-weight:700; padding:4px 10px; cursor:pointer; }
+  #nxCmRecBadge{ position:fixed; top:6px; right:8px; z-index:70; border:none; border-radius:14px; background:#b3261e; color:#fff; font-size:13.5px; font-weight:700; padding:4px 10px; cursor:pointer; }
   #nxCmRecBadge[hidden]{ display:none; }
   /* [2026.11.14] 말하기 모드에서 원래 화면으로 — 이 창에서 말하기를 켰을 때만(body.nx-talk-exit, script.html nxApplyLayout_) */
   #nxTalkExitBtn{ display:none; }
   /* 오른쪽 위 — 왼쪽 위는 요약 제목·넥스 화면의 🔊/📝 표시 자리. 녹음 중 표시(#nxCmRecBadge)는 그 아래로 내린다 */
   body.nx-talk-exit #nxCmRecBadge{ top:46px; }
-  body.nx-talk-exit #nxTalkExitBtn{ display:block; position:fixed; top:6px; right:8px; z-index:70; border:none; border-radius:14px; background:var(--navy); color:var(--gold); font-size:13px; font-weight:700; padding:6px 12px; min-height:32px; cursor:pointer; box-shadow:0 1px 6px rgba(0,0,0,.25); }
+  body.nx-talk-exit #nxTalkExitBtn{ display:block; position:fixed; top:6px; right:8px; z-index:70; border:none; border-radius:14px; background:var(--navy); color:var(--gold); font-size:13.5px; font-weight:700; padding:6px 12px; min-height:32px; cursor:pointer; box-shadow:0 1px 6px rgba(0,0,0,.25); }
   body.lay-cover #sideMenu, body.lay-cover #sideAI, body.lay-cover #globalHelpBtn, body.lay-cover #nxSuggestBtn{ display:none !important; }
   body.lay-cover #view-dashboard .card:not(.dash-cover){ display:none; }
   /* [2026-12-24] 접는 폰 커버화면 첫 화면 — 전자명함 QR. 야간에도 흰 바탕·검정(뒤집히면 못 읽는 카메라가 있다). 방향 글자는 QR을 가리지 않게 위·아래 끝으로 */
@@ -1396,7 +1431,7 @@
      ③ 글자: 입력·자료 13 / 단추 12.5 / 작은 단추·보조 글 11.5~12. */
   :root{ --field-bg:#f2f4f8; --field-line:#a3abba; --ctl-h:30px; --ctl-h-sm:24px; }
   input[type=text], input[type=date], input[type=password], input[type=tel], input[type=number], input[type=search], input[type=email], input[type=url], input:not([type]), select, textarea,
-  .taxcalc-field input, .taxcalc-field select{ background-color:var(--field-bg); border:1px solid var(--field-line); border-radius:6px; color:var(--ink); font-size:13px; }
+  .taxcalc-field input, .taxcalc-field select{ background-color:var(--field-bg); border:1px solid var(--field-line); border-radius:6px; color:var(--ink); font-size:13.5px; }
   .taxcalc-field input[readonly], input[readonly]{ background-color:#e4e7ed; }
   input[type=text], input[type=date], input[type=password], input[type=tel], input[type=number], input[type=search], input[type=email], input[type=url], input:not([type]), select{
     height:var(--ctl-h); box-sizing:border-box; padding-top:0; padding-bottom:0; vertical-align:middle; }
@@ -1421,7 +1456,7 @@
   #view-dashboard .view-body{ columns:440px 2; column-gap:14px; }
   #view-dashboard .view-body > .card{ break-inside:avoid; display:inline-block; width:100%; box-sizing:border-box; margin:0 0 14px; }
   #view-dashboard #dashTodayCard{ column-span:all; display:block; } /* 카드 높이가 제각각이라 칸 나눔(위에서 아래로 채움)으로 빈 틈 없이 */
-  @media (max-width:560px){ #view-dashboard .view-body{ column-count:1; } }
+  #centerWork.cw560 #view-dashboard .view-body{ column-count:1; }
 
   /* [2026.11.01] 입력 줄 공통 — 칸마다 앞에 작은 이름표(이름표 없이 칸만 늘어서 무슨 칸인지 모르던 것), 관련 칸끼리 한 줄 */
   .nx-form-row{ display:flex; flex-wrap:wrap; align-items:center; gap:8px 14px; margin-top:8px; }
@@ -1437,8 +1472,8 @@
 
   /* [2026.11.01] 세액계산 항목명 괄호 설명 → 끝의 작은 「?」(마우스 올리면 전체 글) — 글은 그대로 두고 보이기만 */
   .tc-x{ font-size:0; display:inline-block; vertical-align:1px; margin-left:4px; cursor:help; }
-  .tc-x::before{ content:"?"; display:inline-flex; align-items:center; justify-content:center; width:15px; height:15px; border-radius:50%; border:1px solid var(--gold, #c8a244); color:var(--gold, #a8862e); font-size:10px; font-weight:700; line-height:1; }
-  .tc-x.open{ font-size:11.5px; color:var(--sub); font-weight:400; }
+  .tc-x::before{ content:"?"; display:inline-flex; align-items:center; justify-content:center; width:15px; height:15px; border-radius:50%; border:1px solid var(--gold, #c8a244); color:var(--gold, #a8862e); font-size:12px; font-weight:700; line-height:1; }
+  .tc-x.open{ font-size:12px; color:var(--sub); font-weight:400; }
   .tc-x.open::before{ margin-right:4px; }
 
   .tc-clamp:not(.open){ display:-webkit-box; -webkit-line-clamp:1; -webkit-box-orient:vertical; overflow:hidden; cursor:pointer; }

@@ -9,34 +9,39 @@
   .bk-list{ flex:0 0 380px; max-width:100%; }
   .bk-one{ flex:1 1 460px; min-width:0; }
   .bk-grid-wrap{ overflow-x:auto; max-width:100%; border:1px solid var(--line); border-radius:8px; }
-  .bk-grid{ table-layout:fixed; border-collapse:collapse; font-size:12.5px; width:100%; min-width:360px; }
+  .bk-grid{ table-layout:fixed; border-collapse:collapse; font-size:12px; width:100%; min-width:360px; }
   .bk-grid th, .bk-grid td{ border-bottom:1px solid var(--line); padding:5px 6px; text-align:left; vertical-align:middle; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   .bk-grid th{ color:var(--sub); font-weight:600; background:var(--panel); }
   .bk-grid tr[data-bk-id]{ cursor:pointer; }
   .bk-grid tr.on td{ background:rgba(31,111,235,0.07); }
   .bk-grid tr.off td{ color:var(--sub); }
   .bk-sec{ border:1px solid var(--line); border-radius:8px; padding:8px 10px 2px; margin-bottom:10px; }
-  .bk-sec > .bk-sec-t{ font-size:12.5px; font-weight:700; color:var(--sub); margin-bottom:6px; }
+  .bk-sec > .bk-sec-t{ font-size:12px; font-weight:700; color:var(--sub); margin-bottom:6px; }
   .bk-fields{ display:flex; flex-wrap:wrap; gap:0 10px; }
   .bk-field{ display:flex; flex-direction:column; gap:3px; margin-bottom:8px; flex:1 1 170px; min-width:150px; }
   .bk-field.wide{ flex:1 1 100%; }
   .bk-field label{ font-size:12px; color:var(--sub); }
-  .bk-field input, .bk-field select, .bk-field textarea{ width:100%; box-sizing:border-box; font:inherit; font-size:13px; padding:6px 8px; border:1px solid var(--line); border-radius:6px; background:var(--panel); color:inherit; }
+  .bk-field input, .bk-field select, .bk-field textarea{ width:100%; box-sizing:border-box; font:inherit; font-size:13.5px; padding:6px 8px; border:1px solid var(--line); border-radius:6px; background:var(--panel); color:inherit; }
   .bk-field textarea{ min-height:60px; resize:vertical; }
   .bk-meta{ font-size:12px; color:var(--sub); margin-bottom:8px; display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
-  .bk-pill{ display:inline-block; font-size:11.5px; border-radius:10px; padding:0 7px; background:var(--panel); border:1px solid var(--line); white-space:nowrap; }
-  .bk-ppl{ width:100%; border-collapse:collapse; font-size:12.5px; table-layout:fixed; min-width:640px; }
+  .bk-pill{ display:inline-block; font-size:12px; border-radius:10px; padding:0 7px; background:var(--panel); border:1px solid var(--line); white-space:nowrap; }
+  .bk-ppl{ width:100%; border-collapse:collapse; font-size:12px; table-layout:fixed; min-width:640px; }
   .bk-ppl td, .bk-ppl th{ border-bottom:1px solid var(--line); padding:3px 4px; }
   .bk-ppl th{ color:var(--sub); font-weight:600; text-align:left; white-space:nowrap; }
-  .bk-ppl input, .bk-ppl select{ width:100%; box-sizing:border-box; font:inherit; font-size:12.5px; padding:4px 5px; border:1px solid var(--line); border-radius:5px; background:var(--panel); color:inherit; }
-  .bk-hist{ font-size:12.5px; margin:4px 0 8px; padding-left:0; list-style:none; }
+  .bk-ppl input, .bk-ppl select{ width:100%; box-sizing:border-box; font:inherit; font-size:12px; padding:4px 5px; border:1px solid var(--line); border-radius:5px; background:var(--panel); color:inherit; }
+  .bk-hist{ font-size:12px; margin:4px 0 8px; padding-left:0; list-style:none; }
   .bk-hist li{ padding:3px 0; border-bottom:1px dashed var(--line); }
   .bk-tabs{ display:inline-flex; gap:4px; margin-left:10px; vertical-align:middle; }
-  .bk-tabs button{ font:inherit; font-size:13px; padding:3px 12px; border:1px solid var(--line); border-radius:14px; background:var(--panel); color:inherit; cursor:pointer; }
-  .bk-tabs button.on{ background:var(--accent, #1f6feb); border-color:var(--accent, #1f6feb); color:#fff; }
+  .bk-tabs button{ font:inherit; font-size:13.5px; padding:3px 12px; border:1px solid var(--line); border-radius:14px; background:var(--panel); color:inherit; cursor:pointer; }
+  .bk-tabs button.on{ background:var(--navy); border-color:var(--navy); color:#fff; font-weight:700; }
+  #bkOneHead{ display:none; }
+  .bk-one:not(.edit) :is(#bkSecs, #bkSaveBtn, #bkEditNo), .bk-one.edit :is(#bkRead, #bkEditBtn){ display:none; }
+  .bk-one.edit #bkSaveRow{ position:sticky; bottom:-24px; z-index:5; background:var(--panel); padding:8px 0 32px; border-top:1px solid var(--line); }
+  #bkRead h4{ margin:14px 0 4px; font-size:13.5px; } #bkRead dl{ display:grid; grid-template-columns:repeat(auto-fill, minmax(260px, 1fr)); gap:4px 18px; margin:0; font-size:13.5px; }
+  #bkRead dl > div{ display:grid; grid-template-columns:120px minmax(0, 1fr); gap:8px; padding:3px 0; } #bkRead dt{ color:var(--sub); } #bkRead dd{ margin:0; white-space:pre-wrap; overflow-wrap:anywhere; }
   .bk-board{ padding:10px 14px; }
   .bk-board-bar{ display:flex; gap:6px; align-items:center; flex-wrap:wrap; margin-bottom:8px; }
-  .bk-board-bar label{ display:inline-flex; align-items:center; gap:4px; font-size:13px; white-space:nowrap; }
+  .bk-board-bar label{ display:inline-flex; align-items:center; gap:4px; font-size:13.5px; white-space:nowrap; }
   .bk-bgrid{ min-width:1090px; }
   .bk-bgrid tr[data-key]{ cursor:pointer; }
   .bk-bgrid tr.bk-more td{ white-space:normal; overflow:visible; background:rgba(31,111,235,0.05); cursor:default; }
@@ -45,23 +50,24 @@
   .bk-out a{ color:var(--accent,#1a73e8); }
   .bk-out li{ margin:2px 0; }
   .bk-bgrid td.late{ color:#c62828; font-weight:700; }
-  .bk-bgrid select, .bk-bgrid input{ width:100%; box-sizing:border-box; font:inherit; font-size:12.5px; padding:3px 4px; border:1px solid var(--line); border-radius:5px; background:var(--panel); color:inherit; }
+  .bk-bgrid select, .bk-bgrid input{ width:100%; box-sizing:border-box; font:inherit; font-size:12px; padding:3px 4px; border:1px solid var(--line); border-radius:5px; background:var(--panel); color:inherit; }
   .bk-more{ position:relative; }
   .bk-more summary{ list-style:none; cursor:pointer; }
   .bk-more > div{ position:absolute; z-index:30; top:calc(100% + 4px); left:0; display:flex; flex-direction:column; gap:4px; padding:8px; border:1px solid var(--line); border-radius:8px; background:var(--panel); box-shadow:0 6px 18px rgba(0,0,0,.16); white-space:nowrap; }
   .bk-bgrid tr.done td{ color:var(--sub); }
   .bk-bgrid .bk-acts{ display:flex; gap:4px; }
-  .bk-draft textarea{ width:100%; box-sizing:border-box; min-height:150px; font:inherit; font-size:13px; padding:6px 8px; border:1px solid var(--line); border-radius:6px; background:var(--panel); color:inherit; }
-  @media (max-width:760px){ .bk-list{ flex:1 1 100%; } #view-bookkeep .view-head h2{ display:flex; flex-wrap:wrap; align-items:center; gap:4px 8px; } }
+  .bk-draft textarea{ width:100%; box-sizing:border-box; min-height:150px; font:inherit; font-size:13.5px; padding:6px 8px; border:1px solid var(--line); border-radius:6px; background:var(--panel); color:inherit; }
+  #centerWork.cw760 .bk-list{ flex:1 1 100%; } #centerWork.cw760 #view-bookkeep .view-head h2{ display:flex; flex-wrap:wrap; align-items:center; gap:4px 8px; }
 </style>
 <div class="view" id="view-bookkeep">
   <div class="view-head"><h2>📒 기장대행 <span class="bk-tabs" role="tablist"><button type="button" data-bk-tab="board" class="on" title="거래처마다 신고 기한과 일하는 단계(자료 요청 → 자료 받음 → 위하고 입력 → 검토 → 신고 → 납부서 전달)">진행판</button><button type="button" data-bk-tab="list" title="거래처 대장·법인 장부 — 저장하면 그 해 일정이 저절로 생깁니다">거래처</button><button type="button" data-bk-tab="pay" title="원천세·연말정산(지급명세서)·4대보험 줄만 — 줄의 「계산」에서 급여·4대보험을 셈하고 그 줄에 저장합니다">급여·보험</button></span></h2></div>
   <!-- [2026-12-03] 진행판 — 계획서 6절 A 나(신고 달력·진행판)·다(자료 받기). 한 줄 = 거래처 × 신고 × 기간. 서버 BookkeepCal.js -->
+  <div id="bkOneHead"></div><!-- [2027-01-02] 거래처를 골랐을 때의 머리줄(framedesk.html bkHead_) -->
   <div class="bk-board" id="bkPaneBoard" hidden>
     <div class="bk-board-bar">
       <label>해 <input type="number" id="bkbYear" min="2020" max="2100" style="width:76px;"></label>
       <button type="button" class="save-btn sm" id="bkbMake" title="진행 중인 거래처 칸(사업자 종류·과세유형·원천세 주기·직원 수·종소세 신고유형·결산월)으로 그 해에 기한이 오는 신고를 만듭니다 — 이미 있는 줄은 그대로">이 해 일정 만들기</button>
-      <button type="button" class="ghost-btn sm" id="bkbAddBtn" title="정기 기한 말고 그때그때 생기는 일을 한 줄로 — 민원증명(대출·보증·입찰 제출용)·세무서 자료요구·창업·휴업·폐업·등록사항 변경·기장 인수(선임)·인계(해임)">일 더하기</button>
+      <button type="button" class="save-btn sm" id="bkbAddBtn" title="정기 기한 말고 그때그때 생기는 일을 한 줄로 — 민원증명(대출·보증·입찰 제출용)·세무서 자료요구·창업·휴업·폐업·등록사항 변경·기장 인수(선임)·인계(해임)">새 일</button>
       <button type="button" class="ghost-btn sm" id="bkbFeeBtn" title="그 해 거래처마다 받을 기장료·조정료를 고객관리 수금 기록(현금영수증·홈택스 매출·손으로 적은 수금)과 맞대어 미수를 봅니다 — CMS·통장으로 받은 것은 여기서 적습니다">기장료</button>
       <details class="bk-more"><summary class="ghost-btn sm">위하고 더 보기</summary><div>
       <button type="button" class="ghost-btn sm" id="bkbWkbBtn" title="위하고 쓰다 막힐 때 — 오류 문구나 메뉴 이름을 넣으면 위하고 T 고객센터의 공식 답(FAQ·가이드 1,700여 개)을 넥스 화면 안에서 찾아 줍니다(0원)">위하고 도우미</button>
@@ -71,7 +77,7 @@
       <select id="bkbRange" title="어느 기한까지 볼지"><option value="30">앞으로 30일</option><option value="90">앞으로 90일</option><option value="year">그 해 전체</option><option value="late">기한 지났는데 안 끝난 것</option></select>
       <select id="bkbClient" title="거래처로 거르기"><option value="">모든 거래처</option></select>
       <label title="단계가 「끝」·「해당 없음」인 줄을 숨깁니다"><input type="checkbox" id="bkbOpen" checked> 끝난 것 숨기기</label>
-      <button type="button" class="ghost-btn sm" id="bkbReload" title="진행판 다시 불러오기">↻</button>
+      <button type="button" class="ghost-btn sm" id="bkbReload" title="진행판 다시 불러오기">새로고침</button>
     </div>
     <div class="bk-meta" id="bkbPayNote" hidden>급여에서 나오는 일만 모았습니다 — 원천세 줄의 「계산」에서 직원 급여와 4대보험을 함께 셈하고, 지급명세서 줄의 「계산」은 연말정산입니다. 저장은 그 줄에 남습니다. 직원이 들어오고 나가면 「일 더하기」의 입사·퇴사로 취득·상실 신고 줄을 만듭니다.</div>
     <div class="bk-meta" id="bkbNote"></div>
@@ -85,7 +91,7 @@
         <div class="bk-field" style="flex:0 1 320px;" data-x="bundle"><label for="bkxBundle">묶음 <a id="bkxBundleLink" target="_blank" rel="noopener" title="장부 시트 「증명 묶음표」 탭 — 기관 안내문을 받으면 여기서 고치세요">묶음표 고치기</a></label><select id="bkxBundle"></select></div>
         <div class="bk-field" style="flex:0 1 320px;" data-x="what"><label for="bkxWhat" id="bkxWhatL">무엇</label><input type="text" id="bkxWhat" maxlength="80"></div>
         <div class="bk-field wide" data-x="need"><label for="bkxNeed">낼 자료(세무서 안내문 그대로)</label><textarea id="bkxNeed" maxlength="600" placeholder="예: 매입처별 거래명세서·대금 지급 통장 내역·운송 기록"></textarea></div>
-        <div class="bk-field" style="flex:0 1 260px;" data-x="transfer"><label>&nbsp;</label><label style="display:inline-flex; gap:6px; align-items:center; font-size:13px; color:inherit;"><input type="checkbox" id="bkxTransfer" style="width:auto;"> 사업 양도(포괄양수도)로 넘김</label></div>
+        <div class="bk-field" style="flex:0 1 260px;" data-x="transfer"><label>&nbsp;</label><label style="display:inline-flex; gap:6px; align-items:center; font-size:13.5px; color:inherit;"><input type="checkbox" id="bkxTransfer" style="width:auto;"> 사업 양도(포괄양수도)로 넘김</label></div>
         <div class="bk-field wide" data-x="memo"><label for="bkxMemo">메모</label><input type="text" id="bkxMemo" maxlength="300"></div>
       </div>
       <div class="bk-meta" id="bkxHint"></div>
@@ -106,7 +112,7 @@
         <button type="button" class="save-btn sm" id="bkNewBtn">새 거래처</button>
         <select id="bkKindFilter" title="갈래로 거르기"><option value="">모든 갈래</option></select>
         <input type="search" id="bkSearch" placeholder="상호·대표자·번호" style="flex:1 1 110px; min-width:90px;">
-        <button type="button" class="ghost-btn sm" id="bkReloadBtn" title="목록 다시 불러오기">↻</button>
+        <button type="button" class="ghost-btn sm" id="bkReloadBtn" title="목록 다시 불러오기">새로고침</button>
         <a id="bkSheetLink" class="ghost-btn sm" target="_blank" rel="noopener" hidden>장부 시트</a>
       </div>
       <div class="bk-meta" id="bkCounts"></div>
@@ -118,9 +124,12 @@
       <div class="explorer-status" id="bkEmpty">목록에서 거래처를 고르거나 「새 거래처」를 누르세요.</div>
       <form id="bkForm" hidden autocomplete="off">
         <div class="bk-meta" id="bkMeta"></div>
+        <div id="bkRead"></div>
         <div id="bkSecs"></div>
-        <div style="display:flex; gap:8px; flex-wrap:wrap; margin:2px 0 12px;">
+        <div id="bkSaveRow" style="display:flex; gap:8px; flex-wrap:wrap; margin:2px 0 12px;">
+          <button type="button" class="save-btn" id="bkEditBtn">고치기</button>
           <button type="submit" class="save-btn" id="bkSaveBtn">저장</button>
+          <button type="button" class="ghost-btn" id="bkEditNo">그만두기</button>
           <button type="button" class="ghost-btn" id="bkStatusBtn" title="국세청 공공데이터로 계속·휴업·폐업을 확인해 칸에 적습니다(0원)">사업자 상태 확인</button>
         </div>
         <div class="bk-sec" id="bkeSec" hidden><div class="bk-sec-t">관계자 · 이음챗 안내</div>
@@ -132,13 +141,13 @@
             <button type="button" class="ghost-btn sm" id="bkeAdd">줄 더하기</button>
             <button type="button" class="ghost-btn sm" id="bkeImport" title="「주주·임원」에 적은 임원을 관계자 줄로 가져옵니다(휴대폰은 따로 적습니다)">임원 가져오기</button>
             <button type="button" class="save-btn sm" id="bkeSave">관계자 저장</button>
-            <label style="display:inline-flex; align-items:center; gap:5px; font-size:12.5px;" title="끄면 안내마다 텔레그램에 초안과 [보내기]가 옵니다. 켜면 이 거래처 안내는 묻지 않고 나갑니다"><input type="checkbox" id="bkeAuto"> 안내 저절로 보내기</label>
+            <label style="display:inline-flex; align-items:center; gap:5px; font-size:12px;" title="끄면 안내마다 텔레그램에 초안과 [보내기]가 옵니다. 켜면 이 거래처 안내는 묻지 않고 나갑니다"><input type="checkbox" id="bkeAuto"> 안내 저절로 보내기</label>
             <button type="button" class="ghost-btn sm" id="bkeTplBtn" aria-expanded="false">안내 글 틀</button>
           </div>
           <div id="bkeTplBox" hidden style="margin-bottom:8px;">
-            <div class="bk-field" style="flex:1 1 100%;"><label>준비사항 안내 — {이름} {상호} {목록}</label><textarea id="bkeTplPrep" rows="4" style="width:100%; box-sizing:border-box; font:inherit; font-size:12.5px;"></textarea></div>
-            <div class="bk-field" style="flex:1 1 100%;"><label>받을 서류 다시 알림 — {이름} {기간} {신고} {기한}</label><textarea id="bkeTplDocs2" rows="3" style="width:100%; box-sizing:border-box; font:inherit; font-size:12.5px;"></textarea></div>
-            <div class="bk-field" style="flex:1 1 100%;"><label>세금 납부 다시 알림 — {이름} {기간} {신고} {기한}</label><textarea id="bkeTplPay2" rows="3" style="width:100%; box-sizing:border-box; font:inherit; font-size:12.5px;"></textarea></div>
+            <div class="bk-field" style="flex:1 1 100%;"><label>준비사항 안내 — {이름} {상호} {목록}</label><textarea id="bkeTplPrep" rows="4" style="width:100%; box-sizing:border-box; font:inherit; font-size:12px;"></textarea></div>
+            <div class="bk-field" style="flex:1 1 100%;"><label>받을 서류 다시 알림 — {이름} {기간} {신고} {기한}</label><textarea id="bkeTplDocs2" rows="3" style="width:100%; box-sizing:border-box; font:inherit; font-size:12px;"></textarea></div>
+            <div class="bk-field" style="flex:1 1 100%;"><label>세금 납부 다시 알림 — {이름} {기간} {신고} {기한}</label><textarea id="bkeTplPay2" rows="3" style="width:100%; box-sizing:border-box; font:inherit; font-size:12px;"></textarea></div>
             <button type="button" class="save-btn sm" id="bkeTplSave">글 틀 저장</button> <span style="font-size:12px; color:var(--sub);">모든 거래처에 같이 쓰입니다 · 비우고 저장하면 기본 글로</span>
           </div>
           <ul class="bk-hist" id="bkeLog"></ul>
@@ -183,6 +192,8 @@
   function initBookkeep(){
     if (!BK_.loaded){
       BK_.loaded = true;
+      document.getElementById('bkEditBtn').addEventListener('click', function(){ bkEdit_(true); });
+      document.getElementById('bkEditNo').addEventListener('click', function(){ if (!bkLeave_()) return; BK_.dirty = false; if (BK_.cur && BK_.cur.id) bkRenderForm_(BK_.cur); else { document.getElementById('bkForm').hidden = true; var e = document.getElementById('bkEmpty'); e.hidden = false; e.textContent = '목록에서 거래처를 고르거나 「새 거래처」를 누르세요.'; } });
       document.getElementById('bkNewBtn').addEventListener('click', function(){ if (bkLeave_()) bkOpenNew_(); });
       document.getElementById('bkReloadBtn').addEventListener('click', function(){ bkLoad_(); });
       document.getElementById('bkKindFilter').addEventListener('change', bkRenderList_);
@@ -328,13 +339,20 @@
     if (o.clientId) pick.placeholder = '이어진 고객 ' + o.clientId + ' — 바꾸려면 이름을 치세요';
     document.querySelector('#bkSecs [data-k="entity"]').addEventListener('change', function(){ document.getElementById('bkCorp').hidden = !BK_.cur || !BK_.cur.id || !bkIsCorp_(bkReadForm_()); });
     BK_.dirty = false;
+    // [2027-01-02] 채운 것만 글로 보이고 「고치기」를 누르면 입력칸이 나온다
+    document.getElementById('bkRead').innerHTML = BK_SECS_.map(function(sec){
+      var f = sec[1].filter(function(x){ return String(o[x[0]] == null ? '' : o[x[0]]).trim() !== ''; }); if (!f.length) return '';
+      return '<h4>' + bkEsc_(sec[0]) + '</h4><dl>' + f.map(function(x){ return '<div><dt>' + bkEsc_(x[1]) + '</dt><dd>' + bkEsc_(o[x[0]]) + '</dd></div>'; }).join('') + '</dl>';
+    }).join('');
+    bkEdit_(!o.id);
   }
+  function bkEdit_(on){ document.querySelector('#bkPaneList .bk-one').classList.toggle('edit', !!on); }
   function bkReadForm_(){
     var o = {}; document.querySelectorAll('#bkSecs [data-k]').forEach(function(el){ o[el.getAttribute('data-k')] = el.value; });
     o.id = BK_.cur && BK_.cur.id || ''; o.clientId = (BK_.cur && BK_.cur.clientId) || ''; return o;
   }
   function bkMeta_(o){
-    document.getElementById('bkMeta').innerHTML = (o.id ? '<span class="bk-pill">' + bkEsc_(o.id) + '</span>' : '<span class="bk-pill">새 거래처</span>')
+    document.getElementById('bkMeta').innerHTML = (o.id ? '' : '<span class="bk-pill">새 거래처</span>')
       + (o.ntsStatus ? '<span>사업자 상태: ' + bkEsc_(o.ntsStatus) + '</span>' : '')
       + (o.updated ? '<span>고친 날 ' + bkEsc_(o.updated) + (o.updatedBy ? ' · ' + bkEsc_(o.updatedBy) : '') + '</span>' : '')
       + (o.id && (BK_.ready || []).length ? '<span style="color:#c62828;" title="' + bkEsc_(BK_.ready.join('\n')) + '">위하고 준비 ' + BK_.ready.length + '가지 빠짐: ' + bkEsc_(BK_.ready[0]) + (BK_.ready.length > 1 ? ' …' : '') + '</span>' : '');
@@ -546,7 +564,7 @@
     var pick = null;
     (BKB_PREF_[x.stage || ''] || []).concat(['vat', 'cert', 'judge', 'flow', 'scan', 'folder']).some(function(a){ pick = btns.filter(function(b){ return b.indexOf('data-act="' + a + '"') !== -1; })[0]; return !!pick; });
     var open = !!(BKB_.open && BKB_.open[x.key]);
-    return row.slice(0, i) + M + (pick || btns[0]) + '<button type="button" class="ghost-btn sm" data-act="more" aria-expanded="' + open + '" title="이 줄에서 할 수 있는 일 모두 — 줄을 눌러도 펼쳐집니다">' + (open ? '접기' : '모두 ' + btns.length) + '</button>' + E
+    return row.slice(0, i) + M + (pick || btns[0]) + '<button type="button" class="ghost-btn sm" data-act="more" aria-expanded="' + open + '" title="이 줄에서 할 수 있는 일 모두 — 줄을 눌러도 펼쳐집니다">' + (open ? '접기' : '더 보기') + '</button>' + E
       + '<tr class="bk-more" data-key="' + bkEsc_(x.key) + '"' + (open ? '' : ' hidden') + '><td colspan="8"><span class="bk-acts bk-acts-all">' + acts + '</span></td></tr>';
   }
   function bkbMore_(key){
@@ -554,7 +572,7 @@
     Array.prototype.forEach.call(document.querySelectorAll('#bkbRows tr[data-key]'), function(tr){
       if (tr.getAttribute('data-key') !== key) return;
       if (tr.classList.contains('bk-more')) { tr.hidden = !open; return; }
-      var b = tr.querySelector('[data-act="more"]'); if (b) { b.setAttribute('aria-expanded', String(open)); b.textContent = open ? '접기' : '모두 ' + ((tr.nextElementSibling && tr.nextElementSibling.querySelectorAll('button').length) || ''); }
+      var b = tr.querySelector('[data-act="more"]'); if (b) { b.setAttribute('aria-expanded', String(open)); b.textContent = open ? '접기' : '더 보기'; }
     });
   }
   // [2026-12-03] 셋째 묶음 — 위하고 엑셀(금융거래 서버를 바로 부름: job 서버를 거치면 바깥 호출 60초에 걸림)·서류 읽기·납부서
@@ -748,7 +766,7 @@
     var o = null, i; for (i = 0; i < BK_.rows.length; i++) if (BK_.rows[i].id === id) { o = BK_.rows[i]; break; }
     var t = o && o.wehagoPending; if (!t) return '';
     var n = 0; (String(t).split('(')[0].match(/[0-9]+/g) || []).forEach(function(d){ n += +d; });
-    return n ? '<span class="bk-whbadge" style="display:inline-block; font-size:11px; line-height:15px; padding:0 5px; margin-right:4px; border:1px solid #c62828; border-radius:8px; color:#c62828;" title="' + bkEsc_('위하고 자동전표 미처리 ' + n + '건 — ' + t) + '">위 ' + n + '</span>' : '';
+    return n ? '<span class="bk-whbadge" style="display:inline-block; font-size:12px; line-height:15px; padding:0 5px; margin-right:4px; border:1px solid #c62828; border-radius:8px; color:#c62828;" title="' + bkEsc_('위하고 자동전표 미처리 ' + n + '건 — ' + t) + '">위 ' + n + '</span>' : '';
   }
   // 신고 이름 → 위하고 갈래·화면(화면 코드는 2026-12-08·09 실제 위하고 차림표에서 읽은 것). 코드가 없으면 그 갈래 첫 화면까지만 연다.
   var BKWH_MAP_ = [['부가가치세', '회계', 'SAVF0101', '부가가치세신고서'], ['원천세', '급여', 'SWTA0101', '원천징수이행상황신고서'], ['간이지급명세서', '급여', 'SWHM0101', '근로소득간이지급명세서'], ['지급명세서 제출', '급여', 'SWYM0101', '연말정산 근로소득원천징수영수증'],
@@ -780,7 +798,7 @@
         + '<div style="overflow-x:auto;"><table class="bk-grid"><thead><tr>' + g.cols.map(function(c){ return '<th>' + bkEsc_(c) + '</th>'; }).join('') + '</tr></thead><tbody>'
         + g.rows.slice(0, 8).map(function(row){ return '<tr>' + row.map(function(v){ return '<td title="' + bkEsc_(v) + '">' + bkEsc_(v) + '</td>'; }).join('') + '</tr>'; }).join('') + '</tbody></table></div>';
     });
-    h += '<div style="margin-top:8px; display:flex; gap:6px; flex-wrap:wrap;"><button type="button" class="ghost-btn sm" data-wh-reread="1" title="위하고 창에 지금 떠 있는 화면을 다시 읽습니다">다시 읽기</button>'
+    h += '<div style="margin-top:8px; display:flex; gap:6px; flex-wrap:wrap;"><button type="button" class="ghost-btn sm" data-wh-reread="1" title="위하고 창에 지금 떠 있는 화면을 다시 읽습니다">새로고침</button>'
       + (gs.some(function(g){ return g.cols.indexOf('상대계정') >= 0; }) ? '<button type="button" class="ghost-btn sm" data-wh-plan="1" title="미추천 줄마다 넣을 계정의 안을 만듭니다 — 같은 적요로 이미 들어간 계정(지난 답)이 하나뿐이면 그 계정, 아니면 비워 두고 여쭙니다. 고치거나 그대로 「모두 넣기」를 누르면 위하고에 넣습니다(전표전송은 안 함)">계정 넣을 안</button>' : '')
       + (gs.length ? '<button type="button" class="ghost-btn sm" data-wh-save="1" title="읽은 표를 이 거래처 폴더 「위하고 꺼낸 것」에 엑셀로 열리는 파일(CSV)로 저장합니다 — 위하고는 그대로입니다">폴더에 저장</button>' : '') + '</div><div id="bkbWhNote" class="bk-meta" style="margin-top:6px;"></div>';
     bkbOut_('위하고 화면', h);
@@ -1082,7 +1100,7 @@
   function wkbUrlC_(kb, a){ return ((kb && kb.주소 && kb.주소[a.h]) || 'https://wehagothelp.zendesk.com/hc/ko/articles/') + a.i; }
   function wkbItem_(kb, a, open){
     return '<details class="wkb-it" style="margin:4px 0; border-left:3px solid #c9d7f0; padding-left:8px;"' + (open ? ' open' : '') + '><summary style="cursor:pointer;"><b>' + bkEsc_(a.t) + '</b> <small style="color:var(--sub);">' + bkEsc_(a.g) + ' · ' + bkEsc_(a.d) + '</small></summary>'
-      + '<div style="font-size:13px; line-height:1.55; margin:4px 0; white-space:pre-wrap;">' + bkEsc_(a.a) + '</div>'
+      + '<div style="font-size:13.5px; line-height:1.55; margin:4px 0; white-space:pre-wrap;">' + bkEsc_(a.a) + '</div>'
       + '<a href="' + bkEsc_(wkbUrlC_(kb, a)) + '" target="_blank" rel="noopener" style="font-size:12px;">위하고 고객센터 원문(그림 포함) ↗</a></details>';
   }
   function wkbOpen_(q){
@@ -1277,6 +1295,7 @@
     bkGas_('bkcal_list', bkbQuery_()).then(function(r){
       if (my !== BKB_.seq) return; // 늦게 온 앞 답은 버림
       if (!r || !r.ok) { document.getElementById('bkbRows').innerHTML = '<tr><td colspan="8">' + bkEsc_((r && r.error) || '불러오지 못했습니다') + '</td></tr>'; return; }
+      if (!document.getElementById('bkbClient').value && document.getElementById('bkbRange').value !== 'late') document.getElementById('bkbMake').className = ((r.rows || []).length ? 'ghost-btn sm' : 'save-btn sm'); // 일정이 없는 해에만 진하게
       BKB_.rows = (r.rows || []).filter(function(x){ return BKB_.tab !== 'pay' || BK_PAY_RE_.test(x.tax); }); BKB_.stages = r.stages || []; bkbRender_(r.today || bkbToday_());
     }).catch(function(e){ if (my === BKB_.seq) document.getElementById('bkbRows').innerHTML = '<tr><td colspan="8">' + bkEsc_(bkErr_(e)) + '</td></tr>'; });
   }
@@ -1561,7 +1580,7 @@
       if (btn) btn.disabled = false;
       if (!r || !r.ok) throw new Error((r && r.error) || '만들지 못했습니다');
       var sp = r.사업소득 || null; // [2026-12-10] 사업소득(3%) 줄이 있으면 위하고 [사업소득자료입력] 서식 모양 엑셀도
-      document.getElementById('bkbOutBody').innerHTML = '<div style="font-size:13px;">'
+      document.getElementById('bkbOutBody').innerHTML = '<div style="font-size:13.5px;">'
         + (r.url ? '<div>직원 ' + r.사람수 + '명 — <a href="' + bkEsc_(r.url) + '" target="_blank" rel="noopener">' + bkEsc_(r.파일) + ' ↗</a> (기간 폴더)</div>' : '')
         + ((r.알림 || []).length ? '<ul style="margin:6px 0; color:#8a5a00;">' + r.알림.map(function(t){ return '<li>' + bkEsc_(t) + '</li>'; }).join('') + '</ul>' : '')
         + '<div class="bk-meta" style="margin-top:6px;">' + bkEsc_(r.안내) + '</div><div data-wkb-step="payxl" style="margin-top:4px;"></div>'
@@ -1604,10 +1623,10 @@
       else h += '<div style="overflow-x:auto;"><table class="bk-grid" style="min-width:900px; width:100%;"><thead><tr><th>상호</th><th>갈래</th><th>기장료(월)</th><th>맡은 달</th><th title="세무조정료 — 「신고만」 거래처는 신고 수수료">조정료</th><th>받을 돈</th><th>받은 돈</th><th>미수</th><th>CMS</th><th></th></tr></thead><tbody>'
         + BKF_.rows.map(function(f, i){
           var got = (f.logs || []).map(function(g){ return g.date + ' ' + bkfeeWon_(g.amt) + '원 ' + g.what; }).join('\n');
-          return '<tr data-fi="' + i + '"><td>' + bkEsc_(f.name) + (f.linked ? '' : ' <span style="font-size:11px; color:#888;" title="대장에 고객관리 번호가 없어 상호 이름이 같은 수금 기록만 셉니다">이름으로</span>') + '</td><td>' + bkEsc_(f.kind || '') + '</td>'
+          return '<tr data-fi="' + i + '"><td>' + bkEsc_(f.name) + (f.linked ? '' : ' <span style="font-size:12px; color:#888;" title="대장에 고객관리 번호가 없어 상호 이름이 같은 수금 기록만 셉니다">이름으로</span>') + '</td><td>' + bkEsc_(f.kind || '') + '</td>'
             + '<td style="text-align:right;">' + bkfeeWon_(f.feeMonthly) + '</td><td>' + (f.months ? f.from + '~' + f.to + '월 · ' + f.months + '달' : '0달') + '</td>'
             + '<td style="text-align:right;" title="' + bkEsc_(f.adjDue ? '기한 ' + f.adjDue + (f.owedAdjust ? ' — 지남, 받을 돈에 넣음' : ' — ' + (f.adjNote || '')) : '') + '">' + (f.feeAdjust ? bkfeeWon_(f.feeAdjust) + (f.adjNote ? ' (' + f.adjNote + ')' : '') : '') + '</td>'
-            + '<td style="text-align:right;">' + bkfeeWon_(f.owed) + '</td><td style="text-align:right; white-space:nowrap;" title="' + bkEsc_(got || '수금 기록 없음') + '">' + bkfeeWon_(f.received) + ' <span style="font-size:11px; color:#888;">' + (f.logs || []).length + '건</span></td>'
+            + '<td style="text-align:right;">' + bkfeeWon_(f.owed) + '</td><td style="text-align:right; white-space:nowrap;" title="' + bkEsc_(got || '수금 기록 없음') + '">' + bkfeeWon_(f.received) + ' <span style="font-size:12px; color:#888;">' + (f.logs || []).length + '건</span></td>'
             + '<td style="text-align:right; font-weight:700; color:' + (f.unpaid ? '#c62828' : '#2e7d32') + ';">' + (f.unpaid ? bkfeeWon_(f.unpaid) : (f.over ? '더 받음 ' + bkfeeWon_(f.over) : '없음')) + '</td>'
             + '<td>' + bkEsc_(f.cms || '') + '</td><td><button type="button" class="ghost-btn sm" data-fact="form" data-fi="' + i + '" title="CMS·통장으로 받은 기장료를 고객관리 수금 기록에 한 줄 남깁니다">받음 적기</button></td></tr>';
         }).join('') + '<tr style="font-weight:700;"><td colspan="5">합계(미수 ' + (t.clients || 0) + '곳)</td><td style="text-align:right;">' + bkfeeWon_(t.owed) + '</td><td style="text-align:right;">' + bkfeeWon_(t.received) + '</td><td style="text-align:right; color:#c62828;">' + bkfeeWon_(t.unpaid) + '</td><td colspan="2"></td></tr></tbody></table></div>';

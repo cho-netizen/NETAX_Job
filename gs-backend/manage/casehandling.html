@@ -277,7 +277,7 @@
       }).join('') + '</select>';
     }
     if (field.type === 'textarea'){
-      return '<textarea ' + common + ' style="width:100%; min-height:44px; font-family:inherit; font-size:13px; box-sizing:border-box;">' + v + '</textarea>';
+      return '<textarea ' + common + ' style="width:100%; min-height:44px; font-family:inherit; font-size:13.5px; box-sizing:border-box;">' + v + '</textarea>';
     }
     if (field.type === 'money'){
       return '<input type="text" inputmode="numeric" placeholder="원" ' + common + ' value="' + escapeHtml(chFormatMoney_(value)) + '" oninput="chOnMoneyInput_(this)">';
@@ -443,7 +443,7 @@
       // 그 값이 그룹에 속한 모든 물건에 그대로 복제된다(정확한 물건별 몫은 세액계산 화면에서
       // 기준시가로 안분— 「계약 안분」 단추). 실사용 감사에서 이 사실을 모르고 그대로 합산하면
       // 양도소득이 물건 수만큼 부풀려질 수 있다는 지적이 있어 안내를 명확히 한다.
-      var groupHint = group.members.length > 1 ? '<div style="font-size:11px; color:var(--sub); margin-top:2px;">계약 전체 금액입니다 — 세액계산 화면에서 물건별로 안분해야 합니다</div>' : '';
+      var groupHint = group.members.length > 1 ? '<div style="font-size:12px; color:var(--sub); margin-top:2px;">계약 전체 금액입니다 — 세액계산 화면에서 물건별로 안분해야 합니다</div>' : '';
       return '<div class="chTransferGroupRow" data-members="' + group.members.join(',') + '">' +
         '<label style="font-size:12px; color:var(--sub); display:block; margin-bottom:3px;">양도가액' + labelSuffix + '(선택)</label>' +
         '<input type="text" inputmode="numeric" class="chTransferGroupAmountInput" style="width:100%; box-sizing:border-box;" placeholder="원" value="' + escapeHtml(chFormatMoney_(first.양도가액)) + '" oninput="chOnMoneyInput_(this)">' + groupHint + '</div>';
@@ -702,6 +702,7 @@
   }
 
   function loadChCases_(preselectId){
+    if (window.cdExtraOn_ && window.cdExtraOn_()){ window.cdExtraReload_(); return; } // 상황판 아래 칸을 쓰는 중 — 사건 목록만 새로 받아 그 칸을 다시 그린다
     // [2026.10.23 특단 반응 잣대 — 세무사님 "요즘 사용자들이 클릭하고 반응기다려주는 시간이 몇초인 줄 아는가?"] 이미 받아 둔 사건 목록에 그 사건이 있으면 1초 안에 먼저 그리고,
     //  목록은 뒤에서 다시 받아 그 사건 내용이 바뀌었을 때만 다시 그린다(예전엔 사건 목록(2~5초)을 받은 뒤에야 처리개요가 보였다)
     var wantId0 = preselectId || chSelectedId;
@@ -756,7 +757,7 @@
     var box = document.createElement('div'); box.id = 'chCaseFilterBox'; box.style.cssText = 'display:flex; gap:6px; align-items:center;';
     var inp = document.createElement('input'); inp.type = 'search'; inp.id = 'chCaseFilterText'; inp.className = 'nx-find'; inp.placeholder = '사건 찾기'; inp.title = '고객명·납세자·사건명으로 찾기';
     inp.addEventListener('input', function(){ chCaseFilterText_ = inp.value.trim(); renderChCaseSelect_(); });
-    var lab = document.createElement('label'); lab.style.cssText = 'font-size:12.5px; display:flex; gap:4px; align-items:center; white-space:nowrap;';
+    var lab = document.createElement('label'); lab.style.cssText = 'font-size:12px; display:flex; gap:4px; align-items:center; white-space:nowrap;';
     var cb = document.createElement('input'); cb.type = 'checkbox'; cb.checked = chCaseOnlyOpen_; cb.addEventListener('change', function(){ chCaseOnlyOpen_ = cb.checked; renderChCaseSelect_(); });
     lab.appendChild(cb); lab.appendChild(document.createTextNode('진행')); lab.title = '진행 중인 사건만(완료 빼기)';
     box.appendChild(lab); box.appendChild(inp);
@@ -859,27 +860,27 @@
       '<div class="card" id="chGasCard">' +
       '<div id="chGasStripSlot"></div>' +
       '<div style="display:flex; align-items:baseline; gap:8px; flex-wrap:wrap;"><b>사건 현황</b><span style="font-size:12px; color:var(--sub);">GAS가 본 서류 쪽 사실</span></div>' +
-      '<div id="chGasNow" style="margin-top:6px; font-size:12.5px;"><span style="color:var(--sub);">GAS가 이 사건 현황을 보는 중…</span></div>' +
-      '<div id="chNexLine" style="display:none; margin-top:8px; padding:6px 8px; border-radius:6px; border-left:3px solid #7a5c14; background:rgba(200,162,68,0.10); font-size:12.5px;"></div>' +
+      '<div id="chGasNow" style="margin-top:6px; font-size:12px;"><span style="color:var(--sub);">GAS가 이 사건 현황을 보는 중…</span></div>' +
+      '<div id="chNexLine" style="display:none; margin-top:8px; padding:6px 8px; border-radius:6px; border-left:3px solid #7a5c14; background:rgba(200,162,68,0.10); font-size:12px;"></div>' +
       '</div>' +
       '<div class="card" id="chProgressCard"></div>' +
       '<div class="card" data-ch-empty="ev">' +
       '<button type="button" id="chEvOpenDocsBtn" class="ch-card-head-btn">서류 <span class="ch-card-head-arrow">›</span></button>' +
-      '<div id="chEvSummary" style="font-size:13px; color:var(--sub); margin-top:6px;"></div>' +
+      '<div id="chEvSummary" style="font-size:13.5px; color:var(--sub); margin-top:6px;"></div>' +
       '</div>' +
       '<div class="card">' +
       '<div id="chMyPortalBody"></div>' +
       '</div>' +
       '<div class="card" data-ch-empty="memo">' +
       '<button type="button" id="chMemoOpenBtn" class="ch-card-head-btn">메모 <span class="ch-card-head-arrow">›</span></button>' +
-      '<div id="chMemoSummary" style="font-size:13px; color:var(--sub); margin-top:6px;">확인 중…</div>' +
-      '<button type="button" id="chConsultInboxBtn" class="ghost-btn" style="margin-top:6px; font-size:12.5px;">보관함 녹음 가져오기</button>' +
+      '<div id="chMemoSummary" style="font-size:13.5px; color:var(--sub); margin-top:6px;">확인 중…</div>' +
+      '<button type="button" id="chConsultInboxBtn" class="ghost-btn" style="margin-top:6px; font-size:12px;">보관함 녹음 가져오기</button>' +
       '</div>' +
       '</div><div class="ch-col ch-col-facts"><div class="ch-col-h">사실 <span>사건개요서</span></div>' +
       '<div class="card">' +
       chBuildOverviewCardHtml_(c) +
       '<label style="font-size:12px; color:var(--sub); display:block; margin:10px 0 3px;">처리방향<span class="tc-x" title="법령·예규·판례를 검토해 어떻게 처리할지">(법령·예규·판례를 검토해 어떻게 처리할지)</span></label>' +
-      '<textarea title="예: 1세대1주택 비과세 요건 충족 여부 검토 후 신고" id="chEditDirection" style="width:100%; max-width:600px; min-height:50px; font-family:inherit; font-size:13px; box-sizing:border-box;">' + escapeHtml(c.처리방향 || '') + '</textarea>' +
+      '<textarea title="예: 1세대1주택 비과세 요건 충족 여부 검토 후 신고" id="chEditDirection" style="width:100%; max-width:600px; min-height:50px; font-family:inherit; font-size:13.5px; box-sizing:border-box;">' + escapeHtml(c.처리방향 || '') + '</textarea>' +
       '<div style="margin-top:8px; text-align:right;"><button type="button" id="chSaveTarget" class="save-btn">저장</button></div>' +
       '</div>' +
       // [2026.10.18 탭연결 7번] 처리 중에도 기한(법정일·처리시한)과 작업관리 하위업무가 보이고, 끝낸 하위업무는 여기서 바로 체크한다
@@ -898,21 +899,21 @@
       '</div>' +
       '<div class="card" data-ch-empty="pay">' +
       '<button type="button" id="chPaymentToggle" class="ch-card-head-btn" title="눌러서 이 사건의 수금 내역 추가">수금 <span class="ch-card-head-arrow">›</span></button>' +
-      '<div id="chPaymentCount" style="font-size:13px; color:var(--sub); margin-top:6px;">불러오는 중…</div>' +
+      '<div id="chPaymentCount" style="font-size:13.5px; color:var(--sub); margin-top:6px;">불러오는 중…</div>' +
       '<div id="chBillFormWrap" class="ch-bill"></div>' + // [2026.11.01 사실 입력 한 곳 5] 청구·받음·미수 — 청구액은 사건개요 칸(장부 사건개요 층에도 같이 적힘)
       '<div id="chNewPaymentFormWrap" style="display:none; gap:6px; margin-bottom:10px; margin-top:8px; flex-wrap:wrap;"></div>' +
       '<div id="chPaymentList"></div>' +
       '</div>' +
       '<div class="card" data-ch-empty="log">' +
       '<button type="button" id="chLogToggle" class="ch-card-head-btn" title="눌러서 작업일지 추가">작업일지 <span class="ch-card-head-arrow">›</span></button>' +
-      '<div id="chLogCount" style="font-size:13px; color:var(--sub); margin-top:6px;">' + (c.작업일지 || []).length + '건</div>' +
+      '<div id="chLogCount" style="font-size:13.5px; color:var(--sub); margin-top:6px;">' + (c.작업일지 || []).length + '건</div>' +
       '<div id="chNewLogFormWrap" style="display:none; gap:6px; margin-bottom:10px; margin-top:8px; flex-wrap:wrap;"></div>' +
       '<div id="chLogList"></div>' +
       '<div id="chLogAuto" style="margin-top:6px;"></div>' + // [2026.10.31] 저절로 남은 기록(누가·언제·무엇) — 예전 GAS 칸의 "최근 작업 기록"을 여기 한 칸으로
       '</div>' +
       '<div class="card" data-ch-empty="law"' + ((c.법령예규판례 || []).length ? '' : ' data-ch-is-empty="1"') + '>' +
       '<button type="button" id="chLawOpenBtn" class="ch-card-head-btn">근거 <span class="ch-card-head-arrow">›</span></button>' +
-      '<div style="font-size:13px; color:var(--sub); margin-top:6px;">' + ((c.법령예규판례 || []).length ? ('첨부된 자료 ' + (c.법령예규판례 || []).length + '건') : '아직 첨부된 자료가 없습니다.') + '</div>' +
+      '<div style="font-size:13.5px; color:var(--sub); margin-top:6px;">' + ((c.법령예규판례 || []).length ? ('첨부된 자료 ' + (c.법령예규판례 || []).length + '건') : '아직 첨부된 자료가 없습니다.') + '</div>' +
       '</div>' +
       '</div></div>' +
       '<div class="ch-empty-line" id="chEmptyLine" hidden></div>';
@@ -1097,12 +1098,12 @@
       if (formM) amountHtml += ' <span style="color:#b3261e; font-weight:600; font-size:12px;">' + escapeHtml(formM[0]) + '</span>';
       return '<div class="log-entry" style="flex-direction:column; align-items:stretch;">' +
         '<div class="ch-taxcalc-toggle" style="display:flex; align-items:center; gap:8px; cursor:pointer;">' +
-        '<span class="ch-taxcalc-toggle-arrow" style="color:var(--sub); font-size:11px; flex-shrink:0; width:14px;">▾</span>' +
+        '<span class="ch-taxcalc-toggle-arrow" style="color:var(--sub); font-size:12px; flex-shrink:0; width:14px;">▾</span>' +
         '<div class="log-date" style="flex-shrink:0;">' + escapeHtml(fmtDateShort_(entry.계산일) || entry.계산일 || '') + '</div>' +
         '<div class="log-text" style="flex:1;"><b>' + escapeHtml(entry.세목 || '') + ' · ' + escapeHtml(entry.구분 || '') + '</b>' + amountHtml +
-        (isLatest ? ' <span style="color:#0D1B3D; font-weight:700; font-size:11px;">최신</span>' : ' <span style="color:var(--sub); font-size:11px;">이전 계산</span>') + '</div>' +
+        (isLatest ? ' <span style="color:#0D1B3D; font-weight:700; font-size:12px;">최신</span>' : ' <span style="color:var(--sub); font-size:12px;">이전 계산</span>') + '</div>' +
         '</div>' +
-        '<div class="ch-taxcalc-preview" style="display:none; color:var(--sub); font-size:12.5px; margin:6px 0 0 22px; white-space:pre-wrap;">' + escapeHtml(String(entry.요약 || '')) + '</div>' +
+        '<div class="ch-taxcalc-preview" style="display:none; color:var(--sub); font-size:12px; margin:6px 0 0 22px; white-space:pre-wrap;">' + escapeHtml(String(entry.요약 || '')) + '</div>' +
         '</div>';
     }).join('');
     el.querySelectorAll('.ch-taxcalc-toggle').forEach(function(toggle){
@@ -1424,7 +1425,7 @@
           nexEl.innerHTML = nh; nexEl.style.display = '';
         }
         // 저절로 남은 기록 → 작업일지 칸 안(접힘)
-        if (autoEl) autoEl.innerHTML = (r.기록 || []).length ? '<details><summary style="cursor:pointer; color:var(--sub); font-size:12.5px;">누가·언제·무엇(저절로 남은 기록) ' + r.기록.length + '줄</summary><div style="margin:4px 0 0 8px; font-size:12px;">' + r.기록.slice().reverse().map(function(l){ return esc(l); }).join('<br>') + '</div></details>' : '';
+        if (autoEl) autoEl.innerHTML = (r.기록 || []).length ? '<details><summary style="cursor:pointer; color:var(--sub); font-size:12px;">누가·언제·무엇(저절로 남은 기록) ' + r.기록.length + '줄</summary><div style="margin:4px 0 0 8px; font-size:12px;">' + r.기록.slice().reverse().map(function(l){ return esc(l); }).join('<br>') + '</div></details>' : '';
         Array.prototype.forEach.call(document.querySelectorAll('#chGasNow button[data-gas], #chNexLine button[data-gas]'), function(b){ b.addEventListener('click', function(){ var k = b.getAttribute('data-gas');
           // [2026-12-03 연 뒤 속도 B2] 「확인했어요」 — 예전엔 누른 뒤 아무 변화 없이 서버 두 번(보냄 + 현황 다시 읽기, 14초쯤)을 기다렸다. 누르는 즉시 그 알림을 치우고 서버엔 뒤에서 보낸다.
           if (k === 'seen'){ var box_ = b.parentElement; if (box_){ box_.style.opacity = '.45'; b.disabled = true; b.textContent = '확인함'; } callGas('case_proc', { caseId: c.id, step: 'alertSeen', _bg: 1 }).then(loadNow).catch(function(){ if (box_){ box_.style.opacity = ''; b.disabled = false; b.textContent = '확인했어요'; } showToast('확인 표시를 서버에 남기지 못했습니다 — 다시 눌러 주세요.', 'error'); }); }
@@ -1544,19 +1545,19 @@
           '<button type="button" class="ghost-btn sm" data-ch-prog="work">고치기</button>' +
         '</span>' +
       '</div>' +
-      '<div style="font-size:13px; margin-top:6px;">' + escapeHtml(label) + ': ' + (c.법정일 ? escapeHtml(String(c.법정일).slice(0, 10)) + dday : '<span style="color:var(--sub);">아직 없음</span>') +
+      '<div style="font-size:13.5px; margin-top:6px;">' + escapeHtml(label) + ': ' + (c.법정일 ? escapeHtml(String(c.법정일).slice(0, 10)) + dday : '<span style="color:var(--sub);">아직 없음</span>') +
         ' · 상태: ' + escapeHtml(c.상태 || '') + (rows.length ? ' · 하위업무 ' + done + '/' + rows.length + ' 완료' : '') + '</div>' +
-      (c.법정일안내 && !nxCaseClosed_(c) ? '<div style="font-size:12.5px; color:var(--sub); margin-top:4px;">' + escapeHtml(c.법정일안내) + '</div>' : '') +
+      (c.법정일안내 && !nxCaseClosed_(c) ? '<div style="font-size:12px; color:var(--sub); margin-top:4px;">' + escapeHtml(c.법정일안내) + '</div>' : '') +
       (rows.length
         ? '<div style="margin-top:6px;">' + rows.map(function(r){
-            return '<label style="display:flex; gap:6px; align-items:center; font-size:13px; padding:2px 0 2px ' + (r.depth * 18) + 'px;">' +
+            return '<label style="display:flex; gap:6px; align-items:center; font-size:13.5px; padding:2px 0 2px ' + (r.depth * 18) + 'px;">' +
               '<input type="checkbox" data-ch-sub="' + escapeHtml(r.n.id) + '"' + (r.n.status === '완료' ? ' checked' : '') + '>' +
               '<span' + (r.n.status === '완료' ? ' style="text-decoration:line-through; color:var(--sub);"' : '') + '>' + escapeHtml(r.n.title || '') + '</span>' +
               (r.n.dueDate ? '<span style="color:var(--sub); font-size:12px;">~' + escapeHtml(r.n.dueDate) + '</span>' : '') +
               (r.n.status && r.n.status !== '완료' && r.n.status !== '대기' ? '<span style="color:var(--sub); font-size:12px;">(' + escapeHtml(r.n.status) + ')</span>' : '') +
               '</label>';
           }).join('') + '</div>'
-        : '<div style="font-size:12.5px; color:var(--sub); margin-top:4px;">하위업무가 없습니다(사건 목록에서 추가).</div>');
+        : '<div style="font-size:12px; color:var(--sub); margin-top:4px;">하위업무가 없습니다(사건 목록에서 추가).</div>');
     box.querySelector('[data-ch-prog="work"]').addEventListener('click', function(){ if (typeof goToWorkManage_ === 'function') goToWorkManage_(c.id); });
     var doneBtn = box.querySelector('[data-ch-prog="done"]');
     if (doneBtn) doneBtn.addEventListener('click', function(){
@@ -1609,7 +1610,7 @@
       if (!res || res.error){ body.innerHTML = '<div class="log-empty">' + escapeHtml((res && res.error) || '보관함을 읽지 못했습니다.') + '</div>'; return; }
       var items = res.items || [];
       if (!items.length){ body.innerHTML = '<div class="log-empty">보관함이 비어 있습니다.</div>'; return; }
-      body.innerHTML = '<div style="font-size:12.5px; color:var(--sub); margin-bottom:8px;">옮길 녹음을 고르세요. 상담내용(.md)은 이 사건 폴더 바로 안(의뢰 메모에서 보임), 원본 음성은 사건 폴더/상담녹음/으로 옮깁니다.</div>' +
+      body.innerHTML = '<div style="font-size:12px; color:var(--sub); margin-bottom:8px;">옮길 녹음을 고르세요. 상담내용(.md)은 이 사건 폴더 바로 안(의뢰 메모에서 보임), 원본 음성은 사건 폴더/상담녹음/으로 옮깁니다.</div>' +
         items.map(function(it, i){
           var mine = it.caseName && it.caseName === c.사건명;
           return '<label style="display:flex; gap:8px; align-items:flex-start; padding:6px 0; border-bottom:1px solid var(--line);">' +
@@ -1645,7 +1646,7 @@
   //  이 칸에는 이 줄만 있다(들어온 분이 없으면 그 사실만).
   function chEumLine_(c, box){
     var line = document.getElementById('chEumLine');
-    if (!line){ line = document.createElement('div'); line.id = 'chEumLine'; line.style.cssText = 'display:flex; flex-wrap:wrap; gap:6px 8px; align-items:center; font-size:12.5px; color:var(--sub); margin-bottom:8px;'; box.parentNode.insertBefore(line, box); }
+    if (!line){ line = document.createElement('div'); line.id = 'chEumLine'; line.style.cssText = 'display:flex; flex-wrap:wrap; gap:6px 8px; align-items:center; font-size:12px; color:var(--sub); margin-bottom:8px;'; box.parentNode.insertBefore(line, box); }
     line.setAttribute('data-case', c.id); line.textContent = '고객 대화(이음챗) 확인 중…';
     nxCacheFirstOnce_('eum_admin', { op: 'forCase', caseId: c.id }).then(function(er){ /* [2026-12-02 여는 속도] 지난 값 먼저 */
       if (line.getAttribute('data-case') !== String(c.id)) return; // 그사이 다른 사건으로 바뀜

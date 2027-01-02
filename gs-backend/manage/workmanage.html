@@ -1,7 +1,7 @@
 <div class="view" id="view-workmanage">
   <div class="editor-toolbar">
     <h2 class="tb-title">사건 목록</h2>
-    <button type="button" id="btnWorkCaseNew" class="save-btn">+ 새 사건</button>
+    <button type="button" id="btnWorkCaseNew" class="save-btn">새 사건</button>
     <label for="workCaseFilterStatus" class="nx-vlabel">상태</label><select id="workCaseFilterStatus" title="상태로 필터">
       <option value="">전체</option>
       <option value="진행" selected>진행</option>
@@ -14,7 +14,7 @@
   <div class="manage-split">
     <div class="manage-split-list"><div id="workCaseList" class="log-list"></div></div>
     <div class="manage-split-detail">
-      <div id="workCaseDetail"><div class="explorer-status">목록에서 사건을 고르거나 "+ 새 사건"을 눌러주세요.</div></div>
+      <div id="workCaseDetail"><div class="explorer-status">목록에서 사건을 고르거나 「새 사건」을 눌러주세요.</div></div>
     </div>
   </div>
 </div>
@@ -326,7 +326,7 @@
           '<td style="padding:4px 8px; color:#b23;">' + escapeHtml(it.현재완료일) + '</td>' +
           '<td style="padding:4px 8px; color:#0D1B3D;">' + escapeHtml(it.영수증발행일) + '</td></tr>';
       }).join('');
-      return '<table style="width:100%; border-collapse:collapse; font-size:12.5px;"><thead><tr style="text-align:left; border-bottom:1px solid var(--line);"><th style="padding:4px 8px;">고객명</th><th style="padding:4px 8px;">사건명</th><th style="padding:4px 8px;">현재 완료일</th><th style="padding:4px 8px;">영수증 발행일</th></tr></thead><tbody>' + rows + '</tbody></table>';
+      return '<table style="width:100%; border-collapse:collapse; font-size:12px;"><thead><tr style="text-align:left; border-bottom:1px solid var(--line);"><th style="padding:4px 8px;">고객명</th><th style="padding:4px 8px;">사건명</th><th style="padding:4px 8px;">현재 완료일</th><th style="padding:4px 8px;">영수증 발행일</th></tr></thead><tbody>' + rows + '</tbody></table>';
     }
 
     function renderResult(res){
@@ -401,7 +401,7 @@
         if (still) { if (!wcIsTyping_() && !wcHasUnsaved_()) renderWorkCaseDetail(still); return; } // [2026-11-14 전수조사] 고친 값이 있으면 덮지 않는다
       }
       if (!workShowingNewForm){
-        workCaseDetail.innerHTML = '<div class="explorer-status">목록에서 사건을 고르거나 "+ 새 사건"을 눌러주세요.</div>';
+        workCaseDetail.innerHTML = '<div class="explorer-status">목록에서 사건을 고르거나 「새 사건」을 눌러주세요.</div>';
       }
     }).catch(function(){
       workCaseList.innerHTML = '<div class="log-empty">불러오지 못했습니다.</div>';
@@ -618,7 +618,7 @@
 
     document.getElementById('wcNewCancel').addEventListener('click', function(){
       workShowingNewForm = false;
-      workCaseDetail.innerHTML = '<div class="explorer-status">목록에서 사건을 고르거나 "+ 새 사건"을 눌러주세요.</div>';
+      workCaseDetail.innerHTML = '<div class="explorer-status">목록에서 사건을 고르거나 「새 사건」을 눌러주세요.</div>';
     });
     document.getElementById('wcNewSave').addEventListener('click', function(){
       // [2026.09 버그수정] 더블클릭(또는 네트워크가 느릴 때 급한 마음에 두 번 누름) 방지 —
@@ -738,7 +738,7 @@
       '<label class="nx-fl">업무 <select id="wcEditUptype"></select></label>' +
       '<label class="nx-fl">상태 <select id="wcEditStatus">' + WORK_STATUS_OPTIONS.map(function(s){ return '<option value="' + s + '"' + (s === c.상태 ? ' selected' : '') + '>' + s + '</option>'; }).join('') + '</select></label>' +
       '<span style="margin-left:auto; display:inline-flex; gap:6px;"><button type="button" id="wcSaveCase" class="save-btn">저장</button>' +
-      '<button type="button" id="wcDeleteCase" class="btn danger" title="삭제">삭제</button></span>' +
+      '<button type="button" id="wcDeleteCase" class="btn danger" title="지우기">지우기</button></span>' +
       '</div>' +
       '<div class="nx-form-row" style="margin-bottom:12px;">' +
       '<label class="nx-fl">의뢰일 <input type="date" id="wcEditRequestDate" value="' + escapeHtml(c.의뢰일 || '') + '"> <button type="button" id="wcEditRequestDateToday" class="ghost-btn">오늘</button></label>' +
@@ -746,14 +746,14 @@
       // 완료 상태에서는 이름표가 "완료일"(아래 onEditUptypeChange 참고). 자동계산 유형도 직접 고칠 수 있게 늘 보인다(2026.09.18).
       '<label id="wcEditManualDeadlineLabel" class="nx-fl" style="font-weight:600; color:var(--ink);"><span id="wcEditManualDeadlineText">' + escapeHtml(isCompleted ? '완료일' : workDeadlineFieldLabel_(c.업무유형)) + '</span> <input type="date" id="wcEditManualDeadline" value="' + escapeHtml(c.법정일 || '') + '"></label>' +
       '</div>' +
-      (c.법정일안내 && !isCompleted ? '<div style="font-size:12.5px; color:var(--sub); margin:-6px 0 12px;">' + escapeHtml(c.법정일안내) + '</div>' : '') +
+      (c.법정일안내 && !isCompleted ? '<div style="font-size:12px; color:var(--sub); margin:-6px 0 12px;">' + escapeHtml(c.법정일안내) + '</div>' : '') +
       '<div style="margin-bottom:14px;">' +
       // [2026.11.14 ㉤] 「진행메모/처리내용」 → 「의뢰 요약」(서버·넥스가 의뢰 내용으로 읽는 칸). 처리 계획·결과는 아래 「작업일지에 적기」로(이미 적힌 글은 그대로)
-      '<label id="wcEditOverviewLabel" style="font-size:12.5px; color:var(--sub); display:block; margin-bottom:4px;">의뢰 요약</label>' +
-      '<textarea id="wcEditOverview" placeholder="고객이 의뢰한 내용(한두 줄) — 처리 계획·처리 결과는 작업일지에" style="width:100%; max-width:600px; min-height:60px; font-family:inherit; font-size:13px; box-sizing:border-box;">' + escapeHtml(c.개요 || '') + '</textarea>' +
+      '<label id="wcEditOverviewLabel" style="font-size:12px; color:var(--sub); display:block; margin-bottom:4px;">의뢰 요약</label>' +
+      '<textarea id="wcEditOverview" placeholder="고객이 의뢰한 내용(한두 줄) — 처리 계획·처리 결과는 작업일지에" style="width:100%; max-width:600px; min-height:60px; font-family:inherit; font-size:13.5px; box-sizing:border-box;">' + escapeHtml(c.개요 || '') + '</textarea>' +
       '<div><button type="button" id="wcEditToLog" class="ghost-btn" title="처리 계획·처리 결과를 이 사건 작업일지에 한 줄로 적습니다(처리개요 작업일지 카드와 같은 곳)">📓 작업일지에 적기 <span style="color:var(--sub);">(' + (c.작업일지 || []).length + '건)</span></button></div>' +
       '</div>' +
-      '<div id="wcAddRootToggle" style="font-size:12.5px; color:var(--sub); margin-bottom:8px; cursor:pointer; width:fit-content;" title="눌러서 새 하위업무 추가">➕ 하위업무 ' + prog.done + ' / ' + prog.total + '</div>' +
+      '<div id="wcAddRootToggle" style="font-size:12px; color:var(--sub); margin-bottom:8px; cursor:pointer; width:fit-content;" title="눌러서 새 하위업무 추가">➕ 하위업무 ' + prog.done + ' / ' + prog.total + '</div>' +
       '<div id="wcNewRootFormWrap" style="display:none; gap:6px; margin-bottom:10px; flex-wrap:wrap;"></div>' +
       '<div id="wcTree"></div>';
 
@@ -960,7 +960,7 @@
           onFail: function(why){ showToast('삭제하지 못했습니다 — ' + why, 'error'); } });
         workSelectedCaseId = null;
         showToast('삭제했습니다.', 'success');
-        renderWorkCaseList(); workCaseDetail.innerHTML = '<div class="explorer-status">목록에서 사건을 고르거나 "+ 새 사건"을 눌러주세요.</div>';
+        renderWorkCaseList(); workCaseDetail.innerHTML = '<div class="explorer-status">목록에서 사건을 고르거나 「새 사건」을 눌러주세요.</div>';
       });
     });
     wcDirty_.clean(); // [2026-11-14] 그린 값이 기준 — 고치면 넘길 때 여쭌다
@@ -1111,7 +1111,7 @@
       row.innerHTML =
         '<div style="display:flex; flex-wrap:wrap; align-items:center; gap:6px;">' +
         '<select class="wcNodeStatus" style="font-size:12px;">' + WORK_SUBTASK_STATUS_OPTIONS.map(function(s){ return '<option value="' + s + '"' + (s === node.status ? ' selected' : '') + '>' + s + '</option>'; }).join('') + '</select>' +
-        '<input title="항목 이름" type="text" class="wcNodeTitle" value="' + escapeHtml(node.title || '') + '" style="flex:1; min-width:120px; font-size:13px;">' +
+        '<input title="항목 이름" type="text" class="wcNodeTitle" value="' + escapeHtml(node.title || '') + '" style="flex:1; min-width:120px; font-size:13.5px;">' +
         '<input title="기한" type="date" class="wcNodeDue" value="' + escapeHtml(node.dueDate || '') + '" style="font-size:12px;' + (overdue ? ' color:#b3261e;' : '') + '">' +
         '<button type="button" class="ghost-btn wcNodeAddChild sm">+ 하위</button>' +
         '<span class="log-del wcNodeDelete" title="삭제">✕</span>' +
@@ -1141,7 +1141,7 @@
         if (childFormWrap.style.display === 'none'){
           childFormWrap.style.display = 'flex';
           childFormWrap.innerHTML =
-            '<input title="세부항목 이름" type="text" class="wcChildTitle" placeholder="세부항목 이름" style="flex:1; min-width:120px; font-size:12.5px;">' +
+            '<input title="세부항목 이름" type="text" class="wcChildTitle" placeholder="세부항목 이름" style="flex:1; min-width:120px; font-size:12px;">' +
             '<input title="기한" type="date" class="wcChildDue" style="font-size:12px;">' +
             '<button type="button" class="save-btn wcChildSave sm">추가</button>' +
             '<button type="button" class="ghost-btn wcChildCancel sm">취소</button>';

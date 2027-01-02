@@ -2,7 +2,7 @@
      조직도(12-25)는 업무관리자 폴더의 「넥스_업무분장표.md」를 읽어 그대로 그린다(여기에 팀 이름·업무를 적어 두지 않는다). 표를 고치면 조직도도 따라 바뀐다.
      주간 업무보고는 서버 NexOrders.js or_week_(0원) — 세무사님 「모든 팀장 및 부장이 주간 업무보고를 해야한다」 -->
 <div class="view" id="view-week">
-  <div class="view-head"><h2>주간</h2><div class="nx-dw" role="group" aria-label="오늘·주간 고르기"><button type="button" data-dw="dashboard" aria-pressed="false">오늘</button><button type="button" data-dw="week" class="on" aria-pressed="true">주간</button></div></div>
+  <div class="view-head"><h2>대시보드</h2><div class="nx-dw" role="group" aria-label="오늘·주간 고르기"><button type="button" data-dw="dashboard" aria-pressed="false">오늘</button><button type="button" data-dw="week" class="on" aria-pressed="true">주간</button></div></div>
   <div class="view-body">
     <div class="card" id="ogWeekCard">
       <h3>주간 업무보고</h3>
@@ -22,17 +22,17 @@
   .nx-dw button{ font:inherit; font-size:15px; font-weight:700; line-height:1.3; padding:5px 18px; border:0; background:var(--panel); color:var(--navy); cursor:pointer; }
   .nx-dw button.on{ background:var(--navy); color:#fff; cursor:default; }
   .nx-dw button:focus-visible{ outline:2px solid var(--gold); outline-offset:-3px; }
-  body:not(.lay-cover) .view-head:has(> .nx-dw) > h2{ position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); margin:0; }
+  body.lay-phone:not(.lay-cover) .view-head:has(> .nx-dw) > h2{ position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); margin:0; }
   body.lay-cover .nx-dw{ display:none; }
   body.lay-phone #view-week .og-head{ flex-wrap:wrap; } body.lay-phone #view-week .og-guide{ flex:1 1 100%; margin-bottom:0; }
   #view-week .og-head{ display:flex; align-items:center; justify-content:space-between; gap:8px; }
-  #view-week .og-guide{ font-size:12.5px; color:var(--sub); margin:4px 0 12px; }
+  #view-week .og-guide{ font-size:12px; color:var(--sub); margin:4px 0 12px; }
   #ogBody{ position:relative; }
   .og-top{ display:flex; flex-direction:column; align-items:center; }
   .og-row{ display:flex; flex-wrap:wrap; justify-content:center; gap:8px; }
   .og-line{ width:2px; height:14px; background:var(--gold); }
-  .og-seat{ font:inherit; font-size:13px; line-height:1.3; padding:6px 10px; border:1px solid var(--line); border-radius:8px; background:var(--panel); color:var(--ink); cursor:pointer; text-align:left; }
-  .og-seat small{ font-size:11px; opacity:.75; margin-left:5px; white-space:nowrap; }
+  .og-seat{ font:inherit; font-size:13.5px; line-height:1.3; padding:6px 10px; border:1px solid var(--line); border-radius:8px; background:var(--panel); color:var(--ink); cursor:pointer; text-align:left; }
+  .og-seat small{ font-size:12px; opacity:.75; margin-left:5px; white-space:nowrap; }
   .og-seat:hover, .og-seat:focus-visible, .og-seat.on{ border-color:var(--gold); background:rgba(200,162,68,0.16); outline:none; }
   .og-seat.boss{ background:var(--navy); border-color:var(--navy); color:#fff; font-weight:700; padding:8px 22px; }
   .og-seat.boss:hover, .og-seat.boss:focus-visible, .og-seat.boss.on{ background:var(--navy); box-shadow:0 0 0 2px var(--gold); }
@@ -41,12 +41,12 @@
   .og-dept{ border:1px solid var(--line); border-radius:10px; padding:8px; display:flex; flex-direction:column; gap:6px; background:var(--gray-bg); }
   .og-dept > .og-seat.dept{ border-color:transparent; background:transparent; font-weight:700; text-align:center; font-size:13.5px; }
   .og-dept > .og-seat.dept:hover, .og-dept > .og-seat.dept:focus-visible, .og-dept > .og-seat.dept.on{ border-color:var(--gold); }
-  .og-ai{ margin-top:14px; border-top:1px solid var(--line); padding-top:10px; font-size:12.5px; line-height:1.6; color:var(--sub); }
+  .og-ai{ margin-top:14px; border-top:1px solid var(--line); padding-top:10px; font-size:12px; line-height:1.6; color:var(--sub); }
   .og-ai b{ color:var(--ink); } .og-ai dl{ display:grid; grid-template-columns:max-content 1fr; gap:2px 12px; margin:6px 0; } .og-ai dt{ font-weight:700; color:var(--ink); } .og-ai dd{ margin:0; } .og-ai p{ margin:6px 0 0; }
-  .og-pop{ position:absolute; z-index:30; box-sizing:border-box; width:380px; max-width:100%; max-height:420px; overflow:auto; background:var(--panel); color:var(--ink); border:1px solid var(--gold); border-radius:10px; box-shadow:0 8px 24px rgba(0,0,0,.22); padding:12px 14px; font-size:13px; line-height:1.55; }
-  .og-pop h4{ margin:0 0 2px; font-size:14.5px; }
+  .og-pop{ position:absolute; z-index:30; box-sizing:border-box; width:380px; max-width:100%; max-height:420px; overflow:auto; background:var(--panel); color:var(--ink); border:1px solid var(--gold); border-radius:10px; box-shadow:0 8px 24px rgba(0,0,0,.22); padding:12px 14px; font-size:13.5px; line-height:1.55; }
+  .og-pop h4{ margin:0 0 2px; font-size:15px; }
   .og-pop .ai{ font-size:12px; color:var(--sub); margin-bottom:6px; }
-  .og-pop b.t{ display:block; margin-top:8px; color:var(--gold-ink); font-size:12.5px; }
+  .og-pop b.t{ display:block; margin-top:8px; color:var(--gold-ink); font-size:12px; }
   .og-pop ul{ margin:2px 0 0; padding-left:18px; }
 </style>
 <script>
@@ -186,7 +186,7 @@
     setTimeout(function(){
       if (st_.no !== no || !st_.loading) return;
       st_.loading = false;
-      if (!st_.md) { box.innerHTML = '<div class="empty">조직도 답이 오지 않습니다. <button type="button" class="ghost-btn">다시 불러오기</button></div>'; box.querySelector('button').onclick = function(){ window.nxOrgLoad_(); }; }
+      if (!st_.md) { box.innerHTML = '<div class="empty">조직도 답이 오지 않습니다. <button type="button" class="ghost-btn">새로고침</button></div>'; box.querySelector('button').onclick = function(){ window.nxOrgLoad_(); }; }
     }, window.nxOrgWaitMs_ || 40000);
     if (!st_.md) box.innerHTML = '<div class="empty">조직도를 불러오는 중입니다…</div>';
     // [2026-12-31] 업무분장표 하나만 읽는다(예전엔 지침 파일 목록을 통째로 받아 늦었다). 지난번 받은 조직도가 있으면 먼저 그리고, 바뀌었으면 다시 그린다
@@ -215,11 +215,11 @@
     var CS = [['cases','맡은 사건'],['isNew','새로 맡음'],['moved','움직인 사건'],['closed','끝낸 사건'],['due','다음 주 기한'],['direct','직접 지시'],['follow','서류·고객 글'],['ask','묻고 답함'],['docs','검토서'],['rev','심사'],['hits','심사가 짚은 것'],['noRev','심사 못 함'],['wait','여쭘'],['stuck','멈춤']];
     var csTab = function(ts, all){
       var th = 'padding:4px 8px; border:1px solid var(--line); white-space:nowrap; text-align:', row = function(h, x, tag){ return '<tr><th scope="row" style="' + th + 'left;">' + E(h) + '</th>' + CS.map(function(k){ var n = x[k[0]] || 0, bad = n && /^(noRev|stuck)$/.test(k[0]); return '<td style="' + th + 'right; font-variant-numeric:tabular-nums;' + (bad ? ' color:#b3261e; font-weight:700;' : '') + '">' + n + '</td>'; }).join('') + '</tr>'; };
-      return '<div style="overflow-x:auto; margin:4px 0;"><table style="border-collapse:collapse; font-size:12.5px;"><tr><th style="' + th + 'left;">팀</th>' + CS.map(function(k){ return '<th style="' + th + 'right;">' + k[1] + '</th>'; }).join('') + '</tr>' + ts.map(function(t){ return row(t.name, t.cs); }).join('') + (all ? row('합계', all) : '') + '</table></div>';
+      return '<div style="overflow-x:auto; margin:4px 0;"><table style="border-collapse:collapse; font-size:12px;"><tr><th style="' + th + 'left;">팀</th>' + CS.map(function(k){ return '<th style="' + th + 'right;">' + k[1] + '</th>'; }).join('') + '</tr>' + ts.map(function(t){ return row(t.name, t.cs); }).join('') + (all ? row('합계', all) : '') + '</table></div>';
     };
     var csItem = function(i){ return '<div style="margin-top:6px;"><b>' + E(i.name || '사건 이름 없음') + '</b> [' + E(i.kind) + ' · ' + E(i.end) + '] <span style="color:var(--sub);">' + E(String(i.at).slice(5)) + (i.rev === '못 함' ? ' · 심사 못 함' : i.rev !== '' ? ' · 심사가 짚은 것 ' + E(i.rev) : '') + (i.won ? ' · ' + Math.round(i.won).toLocaleString('ko-KR') + '원' : '') + '</span><div>' + E(i.text) + '</div>' + (i.note ? '<div style="color:var(--sub);">멈춘 까닭: ' + E(i.note) + '</div>' : '') + '</div>'; };
     var csTeam = function(t){ return !t.cs ? '' : csTab([t]) + (t.cs.items.length ? fold('사건별로 한 일 ' + (t.cs.items.length + (t.cs.more || 0)) + '건', t.cs.items.slice().reverse().map(csItem).join('') + (t.cs.more ? '<div>그 밖에 ' + t.cs.more + '건</div>' : '')) : ''); };
-    var pre = function(t){ return '<div style="white-space:pre-wrap; font-size:13px; line-height:1.6;">' + E(t) + '</div>'; };
+    var pre = function(t){ return '<div style="white-space:pre-wrap; font-size:13.5px; line-height:1.6;">' + E(t) + '</div>'; };
     var shift = function(d, n){ var x = new Date(d + 'T12:00:00Z'); x.setUTCDate(x.getUTCDate() + n); return x.toISOString().slice(0, 10); };
     var fold = function(head, body){ return '<details style="margin:6px 0 0 10px;"><summary style="cursor:pointer; padding:4px 0;">' + head + '</summary><div style="margin:2px 0 6px 14px;">' + body + '</div></details>'; };
     var item = function(i){
@@ -237,7 +237,7 @@
       var de = r.dele, dn = de ? de.rows.length + de.qs.length : 0, dele = !de ? '' : fold('<b>전결</b> ' + (de.err ? red('못 읽은 것 있음') : dn || de.auto ? '' : '없음'),
         (de.err ? '<div>' + E(de.err) + '</div>' : '') + de.rows.map(function(o){ return '<div style="margin-top:6px;"><b>' + E(o.seat) + '</b> ' + E(o.kind) + (o.n > 1 ? ' ' + o.n + '건' : '') + ' <span style="color:var(--sub);">' + E(String(o.at).slice(5)) + (o.order ? ' · ' + E(o.order) : '') + '</span><div>' + E(o.what) + '</div><div style="color:var(--sub);">까닭: ' + E(o.why || '적지 않음') + '</div></div>'; }).join('')
         + (de.qs.length ? '<div style="margin-top:6px;">팀장이 닫은 질문: ' + de.qs.map(function(q){ return E(q.name) + ' ' + q.n; }).join(' · ') + '</div>' : '') + (de.auto ? '<div>완료 사건의 남은 질문 ' + de.auto + '건이 저절로 닫힘</div>' : ''));
-      out.innerHTML = nav + pre(r.text) + '<div style="margin-top:14px; font-size:13px; line-height:1.6;"><b style="font-size:14px;">원본 보고</b> <span style="color:var(--sub);">' + (r.kept ? E(r.kept) + '에 모아 보관한 그대로' : '아직 보관 전이라 지금 장부로 셈한 것') + '</span>' + dele
+      out.innerHTML = nav + pre(r.text) + '<div style="margin-top:14px; font-size:13.5px; line-height:1.6;"><b style="font-size:13.5px;">원본 보고</b> <span style="color:var(--sub);">' + (r.kept ? E(r.kept) + '에 모아 보관한 그대로' : '아직 보관 전이라 지금 장부로 셈한 것') + '</span>' + dele
         + (function(){ var ts = []; r.depts.forEach(function(d){ d.teams.forEach(function(t){ if (t.cs) ts.push(t); }); }); return !r.cs ? '' : '<div style="margin-top:10px;"><b>사건 담당 통계</b>' + (r.cs.err ? red(E(r.cs.err)) : '') + (ts.length ? csTab(ts, ts.length > 1 ? r.cs.all : null) : '<div>없음</div>') + (r.cs.none ? '<div>담당을 정하지 못한 진행 사건 ' + r.cs.none + '건</div>' : '') + '</div>'; })()
         + r.depts.map(function(d){ return fold('<b>' + E(d.name) + '</b> ' + cnt(d), d.teams.map(function(t){ return team(t, r); }).join('')); }).join('') + '</div>';
     };

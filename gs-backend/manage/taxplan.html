@@ -4,24 +4,24 @@
      좋을 것 같다." / 배치: "별도 메뉴 안으로 확정"(세액계산 세목 탭 줄에 넣으니 어색하다고 하셔서 왼쪽 메뉴로).
      설계: netax-inventory/maps/절세플랜탭_설계_20261020.md. 새 계산 로직 없음 — 세액계산 엔진(taxcalc-engine.html)을 입력만 바꿔
      여러 번 돌려 나란히 놓는다. 서버를 부르지 않는다(토큰 0). 결정은 세무사님 — 화면은 비교표만, "권장"을 단정하지 않는다. */
-  #view-taxplan .tp-casebar{ display:flex; flex-wrap:wrap; gap:4px 12px; align-items:center; padding:8px 0 10px; border-bottom:1px solid var(--line); margin-bottom:10px; font-size:13px; }
+  #view-taxplan .tp-casebar{ display:flex; flex-wrap:wrap; gap:4px 12px; align-items:center; padding:8px 0 10px; border-bottom:1px solid var(--line); margin-bottom:10px; font-size:13.5px; }
   #view-taxplan .tp-casebar .tp-hint{ color:var(--taxcalc-info, #0D1B3D); font-size:12px; }
   #view-taxplan .tp-kinds{ display:flex; flex-wrap:wrap; gap:6px; margin:0 0 12px; }
   #view-taxplan .tp-chip{ border:1px solid var(--taxcalc-border, #a9b0bd); border-radius:14px; padding:4px 11px; background:var(--panel); color:var(--ink); font:inherit; font-size:12px; cursor:pointer; }
   #view-taxplan .tp-chip.on{ background:var(--navy); color:#fff; border-color:var(--navy); }
   #view-taxplan .tp-card{ border:1px solid var(--taxcalc-border, #a9b0bd); border-radius:8px; padding:12px; margin-bottom:12px; background:var(--panel); }
   /* [2026.10.31] 카드 제목이 위 고르기 단추 이름(예: 배우자 상속분 배분)을 되풀이해 지움 — 세무사님 "하위탭의 탭명이 그대로 내용에 유지되고 있어 중복". 설명 한 줄만 남김 */
-  #view-taxplan .tp-card h3{ margin:0 0 10px; font-size:12.5px; font-weight:400; color:var(--sub); }
-  #view-taxplan .tp-card h3 small{ font-weight:400; font-size:12.5px; }
+  #view-taxplan .tp-card h3{ margin:0 0 10px; font-size:12px; font-weight:400; color:var(--sub); }
+  #view-taxplan .tp-card h3 small{ font-weight:400; font-size:12px; }
   #view-taxplan .tp-grid{ display:grid; grid-template-columns:repeat(auto-fill, minmax(210px, 1fr)); gap:8px 14px; }
   #view-taxplan .tp-grid label{ display:flex; flex-direction:column; gap:3px; font-size:12px; }
   #view-taxplan .tp-grid label.tp-check{ flex-direction:row; align-items:center; gap:6px; }
   #view-taxplan .tp-grid input[type=text], #view-taxplan .tp-grid select{ border:1px solid var(--taxcalc-border, #a9b0bd); border-radius:4px; padding:5px 7px; font:inherit; background:var(--panel); color:var(--ink); }
   #view-taxplan .tp-grid input.tp-num{ text-align:right; }
   #view-taxplan .tp-grid label > input, #view-taxplan .tp-grid label > select{ align-self:flex-start; max-width:100%; } /* [2026.11.01] 칸 폭은 자료 길이만큼(늘이지 않음) */
-  #view-taxplan .tp-sub{ margin:16px 0 8px; padding:1px 0 1px 9px; border-left:4px solid var(--navy); font-size:14px; font-weight:700; color:var(--navy); } /* [2026.10.31] 3단계 묶음 모양 */
+  #view-taxplan .tp-sub{ margin:16px 0 8px; padding:1px 0 1px 9px; border-left:4px solid var(--navy); font-size:13.5px; font-weight:700; color:var(--navy); } /* [2026.10.31] 3단계 묶음 모양 */
   #view-taxplan .tp-src{ display:flex; flex-wrap:wrap; gap:6px 10px; align-items:center; background:var(--taxcalc-info-bg, #e7eef6); color:var(--taxcalc-info, #0D1B3D); border-radius:4px; padding:6px 10px; margin-bottom:10px; font-size:12px; }
-  #view-taxplan .tp-btn{ background:var(--navy); color:#fff; border:none; border-radius:6px; padding:7px 14px; font:inherit; font-size:12.5px; font-weight:700; line-height:1.2; cursor:pointer; } /* [2026.10.31] 공통 기본 단추(30px)와 같은 크기 */
+  #view-taxplan .tp-btn{ background:var(--navy); color:#fff; border:none; border-radius:6px; padding:7px 14px; font:inherit; font-size:12px; font-weight:700; line-height:1.2; cursor:pointer; } /* [2026.10.31] 공통 기본 단추(30px)와 같은 크기 */
   #view-taxplan .tp-btn.ghost{ background:var(--panel); color:var(--navy); border:1px solid var(--navy); padding:7px 14px; font-weight:600; }
   #view-taxplan .tp-actions{ display:flex; flex-wrap:wrap; gap:8px; margin-top:10px; align-items:center; }
   #view-taxplan .tp-assume{ background:var(--taxcalc-warning-bg, #fbeedf); color:var(--taxcalc-warning, #7a5c14); border-radius:4px; padding:6px 10px; margin-bottom:8px; font-size:12px; }
@@ -40,20 +40,20 @@
   #view-taxplan .tpi-bar{ display:flex; flex-wrap:wrap; gap:6px 10px; align-items:center; margin-bottom:10px; }
   #view-taxplan .tpi-bar input[type=search]{ flex:1 1 220px; min-width:0; border:1px solid var(--taxcalc-border, #a9b0bd); border-radius:4px; padding:6px 9px; font:inherit; background:var(--panel); color:var(--ink); }
   #view-taxplan .tpi-wrap{ display:grid; grid-template-columns:minmax(240px, 340px) minmax(0, 1fr); gap:12px; align-items:start; }
-  @media (max-width: 820px){ #view-taxplan .tpi-wrap{ grid-template-columns:minmax(0, 1fr); } }
+  #centerWork.cw820 #view-taxplan .tpi-wrap{ grid-template-columns:minmax(0, 1fr); }
   #view-taxplan .tpi-list{ border:1px solid var(--taxcalc-border, #a9b0bd); border-radius:8px; background:var(--panel); max-height:72vh; overflow:auto; }
-  #view-taxplan .tpi-grp{ padding:6px 10px 6px 9px; border-left:4px solid var(--navy); font-size:13px; font-weight:700; color:var(--navy); background:var(--bg); border-bottom:1px solid var(--line); position:sticky; top:0; } /* [2026.10.31] 3단계 묶음 모양 */
-  #view-taxplan .tpi-it{ display:block; width:100%; text-align:left; border:none; border-bottom:1px solid var(--line); background:none; color:var(--ink); font:inherit; font-size:13px; padding:7px 10px; cursor:pointer; }
+  #view-taxplan .tpi-grp{ padding:6px 10px 6px 9px; border-left:4px solid var(--navy); font-size:13.5px; font-weight:700; color:var(--navy); background:var(--bg); border-bottom:1px solid var(--line); position:sticky; top:0; } /* [2026.10.31] 3단계 묶음 모양 */
+  #view-taxplan .tpi-it{ display:block; width:100%; text-align:left; border:none; border-bottom:1px solid var(--line); background:none; color:var(--ink); font:inherit; font-size:13.5px; padding:7px 10px; cursor:pointer; }
   #view-taxplan .tpi-it:hover{ background:var(--bg); }
   #view-taxplan .tpi-it.on{ background:var(--taxcalc-info-bg, #e7eef6); font-weight:700; }
   #view-taxplan .tpi-it small{ display:block; font-weight:400; font-size:12px; color:var(--sub); margin-top:2px; }
-  #view-taxplan .tpi-warn{ display:inline-block; font-size:11.5px; font-weight:700; color:#7a5c14; background:#fff3d6; border:1px solid #f0c36d; border-radius:4px; padding:0 4px; margin-right:2px; }
-  #view-taxplan .tpi-curbox{ border:1px solid #f0c36d; background:#fff8e6; color:#7a5c14; border-radius:8px; padding:8px 10px; margin:0 0 8px; font-size:12.5px; }
+  #view-taxplan .tpi-warn{ display:inline-block; font-size:12px; font-weight:700; color:#7a5c14; background:#fff3d6; border:1px solid #f0c36d; border-radius:4px; padding:0 4px; margin-right:2px; }
+  #view-taxplan .tpi-curbox{ border:1px solid #f0c36d; background:#fff8e6; color:#7a5c14; border-radius:8px; padding:8px 10px; margin:0 0 8px; font-size:12px; }
   #view-taxplan .tpi-curbox ul{ margin:4px 0 4px 18px; padding:0; }
   #view-taxplan .tp-chip.tpi-curchip{ border-color:#f0c36d; color:#7a5c14; }
   .nx-dark #view-taxplan .tpi-warn, .nx-dark #view-taxplan .tpi-curbox{ background:#3a2e12; color:#f5d48a; border-color:#7a5a1a; }
   #view-taxplan .tpi-doc{ border:1px solid var(--taxcalc-border, #a9b0bd); border-radius:8px; background:var(--panel); padding:12px 14px; min-height:200px; }
-  #view-taxplan .tpi-doc textarea{ width:100%; min-height:60vh; box-sizing:border-box; font-family:Consolas, monospace; font-size:12.5px; border:1px solid var(--taxcalc-border, #a9b0bd); border-radius:4px; padding:8px; background:var(--panel); color:var(--ink); }
+  #view-taxplan .tpi-doc textarea{ width:100%; min-height:60vh; box-sizing:border-box; font-family:Consolas, monospace; font-size:12px; border:1px solid var(--taxcalc-border, #a9b0bd); border-radius:4px; padding:8px; background:var(--panel); color:var(--ink); }
   #view-taxplan .tpi-note{ font-size:12px; opacity:.8; }
 </style>
 
@@ -61,7 +61,7 @@
   <div class="view-head"><h2>절세</h2></div>
   <div class="view-body">
     <div class="tp-modes nx-tabbar" id="tpModes">
-      <button type="button" class="tp-mode nx-tab on" data-tp-mode="items">절세 아이템</button>
+      <button type="button" class="tp-mode nx-tab on" data-tp-mode="items">절세 글</button>
       <button type="button" class="tp-mode nx-tab" data-tp-mode="calc">비교 계산</button>
     </div>
     <div id="tpItemsPane"></div>
@@ -115,7 +115,7 @@
     var shown = isNum && val !== '' && !isNaN(num_(val)) && num_(val) > 0 ? won_(num_(val)) : val;
     // [2026.11.01] 세무사님 "입력란을 데이터 입력길이 이내로" — 날짜(2026-09-01)·분수(3/7)처럼 견본이 짧은 칸은 견본 길이만큼
     var shortW = !isNum && opt.ph && opt.ph.length <= 10 ? ' style="width:' + (opt.ph.length + 3) + 'ch;"' : '';
-    return '<label>' + esc_(label) + '<input type="text" data-tp-field="' + id + '"' + (isNum ? ' class="tp-num" inputmode="numeric"' : '') + shortW + ' value="' + esc_(shown) + '"' + (opt.ph ? ' placeholder="' + esc_(opt.ph) + '"' : '') + '>' + (opt.from ? '<span class="tp-hint" style="font-size:11px;">' + esc_(opt.from) + '</span>' : '') + '</label>';
+    return '<label>' + esc_(label) + '<input type="text" data-tp-field="' + id + '"' + (isNum ? ' class="tp-num" inputmode="numeric"' : '') + shortW + ' value="' + esc_(shown) + '"' + (opt.ph ? ' placeholder="' + esc_(opt.ph) + '"' : '') + '>' + (opt.from ? '<span class="tp-hint" style="font-size:12px;">' + esc_(opt.from) + '</span>' : '') + '</label>';
   };
   var RELATION_OPTS_ = [['직계존속', '부모·조부모가 줌'], ['배우자', '배우자가 줌'], ['직계비속', '자녀·손자녀가 줌'], ['기타친족', '그 밖의 친족(4촌 혈족·3촌 인척)이 줌'], ['', '친족 아님']];
   var ASSET_OPTS_ = [['other', '토지·건물(주택 아님)'], ['house', '주택']];
@@ -693,13 +693,13 @@
           ((su.종류 || su.요약) ? '<small>' + (su.종류 ? '[' + esc_(su.종류) + '] ' : '') + esc_(su.요약 || '') + '</small>' : '') + '</button>';
       });
     });
-    if (!n) h += '<div class="tpi-it tpi-note">' + (query_ || kind_ || curOnly_ ? '맞는 아이템이 없습니다.' + (fullLoading_ ? ' 아직 내용을 읽는 중입니다.' : '') : '아직 아이템이 없습니다.') + '</div>';
+    if (!n) h += '<div class="tpi-it tpi-note">' + (query_ || kind_ || curOnly_ ? '맞는 글이 없습니다.' + (fullLoading_ ? ' 아직 내용을 읽는 중입니다.' : '') : '아직 아이템이 없습니다.') + '</div>';
     box.innerHTML = h;
   }
 
   function renderDoc_(){
     var box = document.getElementById('tpiDoc'); if (!box) return;
-    if (!cur_){ box.innerHTML = '<div class="tpi-note">목록에서 아이템을 고르세요.</div>'; return; }
+    if (!cur_){ box.innerHTML = '<div class="tpi-note">목록에서 글을 고르세요.</div>'; return; }
     // 제목은 문서 첫 줄(# 제목)이 보여 주므로 이 줄엔 다시 쓰지 않는다(시각적 중복). 고치는 중일 때만 파일 이름을 보인다.
     var head = '<div class="tpi-bar"><span class="tpi-note">' + esc_(cur_.group) + (editing_ ? ' · ' + esc_(title_(cur_.name)) : '') + '</span>' +
       '<span style="margin-left:auto; display:flex; gap:6px; flex-wrap:wrap;">' +
@@ -750,7 +750,7 @@
     p.innerHTML =
       '<div class="tpi-bar">' +
         '<input title="예: 부담부증여, 국외, 이월과세" type="search" id="tpiQuery" placeholder="찾을 말" value="' + esc_(query_) + '">' +
-        '<button type="button" class="tp-btn ghost" data-tpi-act="reload">↻ 새로</button>' +
+        '<button type="button" class="tp-btn ghost" data-tpi-act="reload">새로고침</button>' +
         (rootUrl_ ? '<a class="tp-btn ghost" style="text-decoration:none;" href="' + esc_(rootUrl_) + '" target="_blank" rel="noopener noreferrer">📂 드라이브 폴더</a>' : '') +
         '<span class="tpi-note" id="tpiFill"></span>' +
       '</div>' +

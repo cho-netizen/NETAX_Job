@@ -13,10 +13,10 @@
   #view-settings .settings-tool-item > .nx-help{ flex-basis:100%; }
   #view-settings .settings-tool-item:has(> .nx-help.open){ flex-basis:100%; }
   #view-settings .settings-tool-item > button{ min-width:0; }
-  #view-settings .settings-tool-desc{ font-size:12.5px; color:var(--sub); margin:4px 0 0 2px; line-height:1.4; }
+  #view-settings .settings-tool-desc{ font-size:12px; color:var(--sub); margin:4px 0 0 2px; line-height:1.4; }
   /* [2026-12-30] 찾기 칸과 접힌 카드 한 줄(이름 · 상태). 이상이 있으면 상태 글과 왼쪽 띠가 빨강 */
   #view-settings .st-findbar{ padding:8px 14px; }
-  #view-settings #stFind{ width:min(420px, 100%); box-sizing:border-box; font-size:14px; padding:7px 10px; border:1px solid var(--line); border-radius:8px; background:var(--panel); color:var(--ink); }
+  #view-settings #stFind{ width:min(420px, 100%); box-sizing:border-box; font-size:13.5px; padding:7px 10px; border:1px solid var(--line); border-radius:8px; background:var(--panel); color:var(--ink); }
   #view-settings .st-fold{ padding-top:0; padding-bottom:0; margin-bottom:8px; }
   #view-settings .st-fold.open{ padding-bottom:14px; }
   #view-settings .st-fold > h3{ display:flex; align-items:center; gap:4px 10px; margin:0 -16px; padding:6px 16px; border-radius:11px; border-bottom:0; cursor:pointer; user-select:none; }
@@ -25,7 +25,7 @@
   #view-settings .st-fold.open > h3::before{ content:"▾"; }
   #view-settings .st-fold > h3:focus-visible{ outline:2px solid var(--gold); outline-offset:2px; border-radius:6px; }
   #view-settings .st-fold > h3 .st-nm{ flex:0 0 auto; max-width:100%; }
-  #view-settings .st-fold > h3 .st-stat{ flex:1 1 0; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:12.5px; font-weight:400; color:var(--sub); }
+  #view-settings .st-fold > h3 .st-stat{ flex:1 1 0; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:12px; font-weight:400; color:var(--sub); }
   #view-settings .st-fold.open > h3 .st-stat[data-look]{ visibility:hidden; }
   #view-settings .st-fold > h3 .nx-help-btn{ order:9; flex:0 0 auto; }
   #view-settings .st-fold:not(.open) > h3 .nx-help-btn{ display:none; }
@@ -33,9 +33,10 @@
   #view-settings .st-fold.bad > h3 .st-stat{ color:var(--danger, #b3261e); font-weight:600; }
   #view-settings .st-fold:not(.open) > :not(h3):not(.st-hits){ display:none !important; }
   #view-settings .st-hits{ display:flex; flex-wrap:wrap; gap:6px; padding:8px 0 10px 22px; }
-  #view-settings .st-where{ flex:0 0 auto; font-size:11.5px; font-weight:400; color:var(--sub); }
+  #view-settings .st-where{ flex:0 0 auto; font-size:12px; font-weight:400; color:var(--sub); }
+  #stTabs .nx-tab[hidden]{ display:none; }
   #view-settings .st-flash{ outline:3px solid var(--gold); outline-offset:2px; }
-  @media (max-width:640px){ #view-settings .st-fold > h3{ flex-wrap:wrap; } #view-settings .st-fold > h3 .st-stat{ flex:1 1 100%; order:10; padding-left:22px; white-space:normal; } #view-settings .st-fold.open > h3 .st-stat{ display:none; } }
+  #centerWork.cw640 #view-settings .st-fold > h3{ flex-wrap:wrap; } #centerWork.cw640 #view-settings .st-fold > h3 .st-stat{ flex:1 1 100%; order:10; padding-left:22px; white-space:normal; } #centerWork.cw640 #view-settings .st-fold.open > h3 .st-stat{ display:none; }
 </style>
 <div class="view nx-tree" id="view-settings">
   <div class="view-head"><h2>설정</h2></div>
@@ -61,8 +62,8 @@
     <div class="card st-fold open" data-sttab="base" id="stScreenCard" data-stfind="다크모드 어둡게 밝게 글자 크기 확대 배치 휴대폰 태블릿 소리 알림음 메뉴 단추 버튼 묶음 버튼모음 고르기">
       <h3><span class="st-nm">화면</span><span class="st-stat"></span></h3>
       <!-- [2026-12-04] 다크모드 자동 — 세무사님 "시간으로 하되 정확한 일출일몰시간으로 하자". 계산·적용은 script.html nxSunTimes_/nxSetDark_. 이 기기에만 기억 -->
-      <div style="font-size:13px; margin:6px 0 6px;">다크모드</div>
-      <select id="settingsDarkMode" style="font-size:13px; padding:6px 8px; border:1px solid var(--line); border-radius:6px;">
+      <div style="font-size:13.5px; margin:6px 0 6px;">다크모드</div>
+      <select id="settingsDarkMode" style="font-size:13.5px; padding:6px 8px; border:1px solid var(--line); border-radius:6px;">
         <option value="sun">자동 — 일출·일몰(기본)</option>
         <option value="civil">자동 — 시민박명(일몰 후 약 30분까지 밝게)</option>
         <option value="light">밝게 고정</option>
@@ -70,7 +71,7 @@
       </select>
       <div class="settings-tool-desc" id="settingsDarkNow" style="margin:6px 0 12px;"></div>
       <!-- [2026.11.03] 기다림 대책 ④ — 오래 걸린 일이 끝날 때 짧은 소리(세무사님 "권장안대로": 기본 끔, 여기서 켬). 이 기기에만 기억 -->
-      <label style="display:flex; align-items:center; gap:8px; margin:0 0 12px; font-size:14px;" title="2초 넘게 걸린 일을 다른 화면·다른 창에서 기다리실 때, 끝나면 짧게 소리를 냅니다">
+      <label style="display:flex; align-items:center; gap:8px; margin:0 0 12px; font-size:13.5px;" title="2초 넘게 걸린 일을 다른 화면·다른 창에서 기다리실 때, 끝나면 짧게 소리를 냅니다">
         <input type="checkbox" id="settingsWaitSound"> 오래 걸린 일이 끝나면 소리
       </label>
       <script>
@@ -84,36 +85,40 @@
         });
       })();
       </script>
-      <div style="font-size:13px; margin-bottom:6px;">화면 배치 기준</div>
-      <select id="settingsLayout" style="font-size:13px; padding:6px 8px; border:1px solid var(--line); border-radius:6px;">
-        <option value="auto">자동 감지(기본)</option>
-        <option value="pc">PC 화면으로 고정</option>
-        <option value="tablet">태블릿 화면으로 고정</option>
-        <option value="phone">폰 화면으로 고정</option>
+      <label style="display:block; font-size:13.5px; margin-bottom:10px;"><input type="checkbox" id="settingsNotify"> 일이 끝나면 윈도 알림(이 기기, 넥스를 내려놓았을 때)</label>
+      <div style="font-size:13.5px; margin-bottom:6px;">화면 모드</div>
+      <select id="settingsLayout" style="font-size:13.5px; padding:6px 8px; border:1px solid var(--line); border-radius:6px;">
+        <option value="auto">자동</option>
+        <option value="pc">PC</option>
+        <option value="tablet">태블릿</option>
+        <option value="phone">스마트폰 펼침</option>
+        <option value="cover">스마트폰 커버</option>
       </select>
+      <label style="font-size:13.5px; margin-left:8px;"><input type="checkbox" id="settingsLayoutTurn"> 눕힘</label>
+      <div class="settings-tool-desc" id="settingsLayoutHow" style="margin-top:6px;"></div>
       <div class="settings-tool-desc" id="settingsLayoutNow" style="margin-top:6px;"></div>
       <div class="settings-tool-desc" id="settingsWinNow" style="margin-top:2px;"></div>
       <!-- [2026.11.11] 글자 크기 — 세무사님 "태블릿에서 가독성이 떨어져서 … 폰에서도 마찬가지다". 화면 전체 배율, 이 기기에만 기억. 기본값은 기기 배치별(PC 100·태블릿 115·폰 110). -->
-      <div style="font-size:13px; margin:14px 0 6px;">글자 크기</div>
+      <div style="font-size:13.5px; margin:14px 0 6px;">글자 크기</div>
       <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
-        <button type="button" id="settingsFontMinus" class="btn" title="글자 5% 작게" style="min-width:40px; min-height:34px; font-size:16px;">−</button>
-        <span id="settingsFontLabel" style="min-width:52px; text-align:center; font-size:14px; font-weight:700;">100%</span>
-        <button type="button" id="settingsFontPlus" class="btn" title="글자 5% 크게" style="min-width:40px; min-height:34px; font-size:16px;">＋</button>
-        <button type="button" id="settingsFontReset" class="btn" style="min-height:34px;">기본으로</button>
+        <button type="button" id="settingsFontMinus" class="btn" title="글자 5% 작게" style="min-width:40px; min-height:40px; font-size:15px;">−</button>
+        <span id="settingsFontLabel" style="min-width:52px; text-align:center; font-size:13.5px; font-weight:700;">100%</span>
+        <button type="button" id="settingsFontPlus" class="btn" title="글자 5% 크게" style="min-width:40px; min-height:40px; font-size:15px;">＋</button>
+        <button type="button" id="settingsFontReset" class="btn" style="min-height:40px;">기본으로</button>
       </div>
       <div class="settings-tool-desc" id="settingsFontNow" style="margin-top:6px;"></div>
       <!-- [2026-12-31] 왼쪽 메뉴 맨 아래에 있던 줄을 여기로 — 단추 묶음을 안 쓸 때도 여는 길(누름은 menudock.html) -->
-      <div style="font-size:13px; margin:14px 0 6px;">왼쪽 메뉴와 떠 있는 단추</div>
-      <button type="button" class="btn" id="nxDockPickOpen" style="min-height:34px;">🧩 메뉴·단추 고르기</button>
+      <div style="font-size:13.5px; margin:14px 0 6px;">왼쪽 메뉴와 떠 있는 단추</div>
+      <button type="button" class="btn" id="nxDockPickOpen" style="min-height:40px;">🧩 메뉴·단추 고르기</button>
       <div class="nx-help">자동 감지가 기기에 잘 안 맞을 때(예: 큰 태블릿이 PC처럼 보이는데 좁게 쓰고 싶을 때) 고정합니다. 다크모드에서도 세액인쇄 서식·보고서 미리보기·사진은 원래 밝은 모습으로 보이고, 인쇄는 항상 밝게 나옵니다.</div>
     </div>
     <!-- [2026.10.22] 지문 로그인·모든 기기 로그아웃 — 세무사님 "지문으로, 나머지는 권장대로"(기기 3종 2차) -->
     <div class="card st-fold" data-sttab="base" id="stLoginCard" data-stfind="비번 암호 지문 로그아웃 공용 잃어버림">
       <h3><span class="st-nm">로그인·비밀번호</span><span class="st-stat"></span></h3>
-      <div style="font-size:13px; font-weight:600; margin-bottom:6px;">비밀번호 변경</div>
+      <div style="font-size:13.5px; font-weight:600; margin-bottom:6px;">비밀번호 변경</div>
       <div id="settingsPwBody"></div>
-      <div style="font-size:13px; font-weight:600; margin:14px 0 6px;">로그인</div>
-      <div id="stFpState" style="font-size:13px; margin-bottom:8px;"></div>
+      <div style="font-size:13.5px; font-weight:600; margin:14px 0 6px;">로그인</div>
+      <div id="stFpState" style="font-size:13.5px; margin-bottom:8px;"></div>
       <div style="display:flex; flex-wrap:wrap; align-items:center; gap:8px;">
         <button type="button" class="ghost-btn" id="stFpToggle"></button>
         <button type="button" class="ghost-btn" id="stLogoutHere">이 PC만 로그아웃</button>
@@ -194,7 +199,7 @@
          계획서 총괄관리자/_기록/텔레그램봇_계획서_20261129.html 8절 0·1단계. 봇을 잇기 전에는 알림이 지금처럼 문자로 간다. -->
     <div class="card st-fold" data-sttab="link" id="stTgCard" data-stfind="텔레그램 봇 문자 알림 브리핑 음성 그룹">
       <h3><span class="st-nm">텔레그램 알림 봇</span><span class="st-stat">불러오는 중…</span></h3>
-      <div id="stTgState" style="font-size:13px; margin-bottom:8px; line-height:1.55;">확인하려면 이 칸이 보일 때 불러옵니다…</div>
+      <div id="stTgState" style="font-size:13.5px; margin-bottom:8px; line-height:1.55;">확인하려면 이 칸이 보일 때 불러옵니다…</div>
       <form id="stTgKeyRow" style="display:none; flex-wrap:wrap; gap:8px; align-items:center; margin-bottom:8px;" autocomplete="off">
         <input type="password" id="stTgKey" placeholder="BotFather가 준 봇 열쇠" autocomplete="new-password" style="flex:1 1 220px; min-width:0;">
         <button type="submit" class="ghost-btn" id="stTgKeySave">열쇠 넣기</button>
@@ -216,7 +221,7 @@
       <h3><span class="st-nm">이음챗 봇</span><span class="st-stat">불러오는 중…</span></h3>
       <div class="settings-tool-desc" id="stTgEumNeed" style="display:none;">「텔레그램 알림 봇」이 이어진 뒤에 열립니다.</div>
       <div id="stTgEum" style="display:none;">
-        <div id="stTgEumState" style="font-size:13px; margin-bottom:8px; line-height:1.55;"></div>
+        <div id="stTgEumState" style="font-size:13.5px; margin-bottom:8px; line-height:1.55;"></div>
         <form id="stTgEumKeyRow" style="display:none; flex-wrap:wrap; gap:8px; align-items:center; margin-bottom:8px;" autocomplete="off">
           <input type="password" id="stTgEumKey" placeholder="BotFather가 준 이음챗 봇 열쇠" autocomplete="new-password" style="flex:1 1 220px; min-width:0;">
           <button type="submit" class="ghost-btn">열쇠 넣기</button>
@@ -233,7 +238,7 @@
       <h3><span class="st-nm">은행 입금 알림</span><span class="st-stat">불러오는 중…</span></h3>
       <div class="settings-tool-desc" style="margin:0 0 6px;">휴대폰 은행 알림을 받아 착수금 입금을 저절로 확인합니다.</div>
       <div id="stDep" style="margin-top:12px; padding-top:10px; border-top:1px solid var(--border, #ddd);">
-        <div id="stDepState" style="font-size:13px; margin-bottom:8px; line-height:1.55;"></div>
+        <div id="stDepState" style="font-size:13.5px; margin-bottom:8px; line-height:1.55;"></div>
         <div id="stDepKeyRow" style="display:none; flex-wrap:wrap; gap:8px; align-items:center; margin-bottom:8px;">
           <input type="text" id="stDepKey" readonly aria-label="입금 알림 열쇠" style="flex:1 1 220px; min-width:0;">
           <button type="button" class="ghost-btn" id="stDepCopy">복사</button>
@@ -372,8 +377,8 @@
     <!-- [2026-12-24] 구글 잇기 — 할 일·달력·메일 첨부 ↔ 사건(GoogleLink.js). 세무사님 「먼저할 것 1,2,4는 하자」 → 「나머지는 모두 권장대로」 -->
     <div class="card st-fold" data-sttab="link" id="stGlCard" data-stfind="할 일 달력 캘린더 메일 첨부 지메일">
       <h3><span class="st-nm">구글 잇기</span><span class="st-stat">불러오는 중…</span></h3>
-      <div id="stGlRows" style="font-size:13px; line-height:1.55;">이 칸이 보일 때 불러옵니다…</div>
-      <div id="stGlList" style="display:none; margin-top:10px; padding-top:10px; border-top:1px solid var(--border, #ddd); font-size:13px;"></div>
+      <div id="stGlRows" style="font-size:13.5px; line-height:1.55;">이 칸이 보일 때 불러옵니다…</div>
+      <div id="stGlList" style="display:none; margin-top:10px; padding-top:10px; border-top:1px solid var(--border, #ddd); font-size:13.5px;"></div>
     </div>
     <script>
     (function(){
@@ -425,10 +430,10 @@
     </div>
     <!-- [2027-01-01] 제미나이 자문 — 세무사님 「이 제미나이는 자문역 아닌가」 → 「세 갈래로 나누자」 → 「맡겨도 되는 것만 체크리스트로 제공하라」. 목록과 저장은 서버 GemList.js(gm_*), 켜고 끄면 다음 업무지시부터 그대로 -->
     <style>
-      #stGemCard .gm-bar{ display:flex; flex-wrap:wrap; gap:6px 8px; align-items:center; margin:0 0 8px; font-size:13px; }
-      #stGemCard .gm-bar select, #stGemCard .gm-bar input{ font-size:13px; padding:5px 8px; border:1px solid var(--line); border-radius:6px; max-width:100%; box-sizing:border-box; }
+      #stGemCard .gm-bar{ display:flex; flex-wrap:wrap; gap:6px 8px; align-items:center; margin:0 0 8px; font-size:13.5px; }
+      #stGemCard .gm-bar select, #stGemCard .gm-bar input{ font-size:13.5px; padding:5px 8px; border:1px solid var(--line); border-radius:6px; max-width:100%; box-sizing:border-box; }
       #stGemCard .gm-wrap{ overflow:auto; max-height:65vh; border:1px solid var(--line); border-radius:8px; }
-      #stGemCard table{ border-collapse:separate; border-spacing:0; table-layout:fixed; width:860px; min-width:100%; font-size:13px; }
+      #stGemCard table{ border-collapse:separate; border-spacing:0; table-layout:fixed; width:860px; min-width:100%; font-size:13.5px; }
       #stGemCard th, #stGemCard td{ border-bottom:1px solid var(--line); padding:4px 8px; text-align:left; white-space:nowrap; vertical-align:middle; overflow:hidden; text-overflow:ellipsis; }
       #stGemCard td.t{ overflow-x:auto; text-overflow:clip; }
       #stGemCard thead th{ position:sticky; top:0; z-index:1; background:var(--bg); font-size:12px; color:var(--sub); }
@@ -436,11 +441,11 @@
       #stGemCard .gm-how{ all:unset; cursor:pointer; } #stGemCard .gm-how:hover{ text-decoration:underline; } #stGemCard .gm-how:focus-visible{ outline:2px solid var(--gold, #b8933a); outline-offset:2px; }
       #stGemCard tr.how td{ white-space:normal; overflow:visible; line-height:1.6; } #stGemCard tr.how div{ display:flex; gap:10px; padding:2px 0; } #stGemCard tr.how b{ flex:0 0 88px; }
       @media (max-width:768px){ #stGemCard tr.how div{ position:sticky; left:12px; width:calc(100vw - 202px); flex-direction:column; gap:0; } #stGemCard tr.how b{ flex:none; } }
-      #gmRest h4{ font-size:13px; margin:12px 0 4px; } #gmRest table{ width:640px; } #gmRest td:first-child{ width:130px; font-weight:600; }
+      #gmRest h4{ font-size:13.5px; margin:12px 0 4px; } #gmRest table{ width:640px; } #gmRest td:first-child{ width:130px; font-weight:600; }
       #stGemCard input[type=checkbox]{ width:18px; height:18px; margin:0; vertical-align:middle; }
-      #stGemCard td select{ width:100%; font-size:13px; padding:2px 4px; }
-      #gmSum{ color:var(--sub); display:none; } @media (max-width:640px){ #gmSum{ display:inline; } } /* 넓은 화면은 카드 제목 줄에 같은 글이 있다 */
-      #stGemCard .gm-msg{ font-size:13px; line-height:20px; height:20px; margin:0 0 6px; white-space:nowrap; overflow-x:auto; } /* 자리를 늘 비워 둔다 — 글이 뜰 때 목록이 밀리면 다음 누름이 딴 줄에 간다 */
+      #stGemCard td select{ width:100%; font-size:13.5px; padding:2px 4px; }
+      #gmSum{ color:var(--sub); display:none; } #centerWork.cw640 #gmSum{ display:inline; } /* 넓은 화면은 카드 제목 줄에 같은 글이 있다 */
+      #stGemCard .gm-msg{ font-size:13.5px; line-height:20px; height:20px; margin:0 0 6px; white-space:nowrap; overflow-x:auto; } /* 자리를 늘 비워 둔다 — 글이 뜰 때 목록이 밀리면 다음 누름이 딴 줄에 간다 */
     </style>
     <div class="card st-fold" data-sttab="org" id="stGemCard" data-stfind="제미나이가 할 일 제미니 체크리스트 의견 반박 초안 무료 자동 흐름 카본 노트북 켜기 끄기">
       <h3><span class="st-nm">제미나이 자문</span><span class="st-stat" data-look="1">눌러서 보기</span></h3>
@@ -458,7 +463,7 @@
         <label>네온 <input type="number" id="gmCapN" min="0" max="1000" style="width:64px"></label>
         <label>헬륨 <input type="number" id="gmCapH" min="0" max="1000" style="width:64px"></label>
       </div>
-      <div id="gmModeSay" style="font-size:13px; margin:2px 0;"></div>
+      <div id="gmModeSay" style="font-size:13.5px; margin:2px 0;"></div>
       <div class="gm-bar">
         <input type="search" id="gmFind" placeholder="할 일·팀 찾기" aria-label="제미나이 자문에서 찾기" autocomplete="off">
         <select id="gmView" aria-label="골라 보기"><option value="">모두 보기</option><option value="on">켠 것</option><option value="off">끈 것</option><option value="ch">권장과 다르게 고른 것</option></select>
@@ -472,7 +477,7 @@
         <select id="gmWay" aria-label="맡기는 방법"></select>
         <button type="submit" class="ghost-btn sm">목록에 넣기</button>
       </form>
-      <div id="gmUse" style="font-size:13px; margin:2px 0;"></div>
+      <div id="gmUse" style="font-size:13.5px; margin:2px 0;"></div>
       <div class="gm-msg" id="gmMsg" role="status"></div>
       <div class="gm-wrap" id="gmList" hidden></div>
       <div style="margin-top:8px;"><button type="button" class="ghost-btn sm" id="gmRestBtn" aria-expanded="false">안 맡기는 일 보기</button></div>
@@ -513,7 +518,7 @@
               + (openId === x.id ? '<tr class="how"><td></td><td colspan="6">' + (how[x.id] ? [['줄 것', 'give'], ['시킬 말', 'ask'], ['받을 모양', 'form'], ['받은 뒤 확인', 'chk']].map(function(k){ return '<div><b>' + k[0] + '</b><span>' + E(how[x.id][k[1]]) + '</span></div>'; }).join('') : '불러오는 중…') + '</td></tr>' : '');
           });
         });
-        box.innerHTML = n ? '<table><colgroup><col style="width:40px"><col><col style="width:150px"><col style="width:80px"><col style="width:120px"><col style="width:90px"><col style="width:130px"></colgroup><thead><tr><th>켬</th><th>할 일</th><th>맡기는 방법</th><th>모델</th><th>나가는 자료</th><th>답 받는 쪽</th><th>한 횟수</th></tr></thead><tbody>' + h + '</tbody></table>' : '<div style="padding:12px; font-size:13px;">맞는 일이 없습니다.</div>';
+        box.innerHTML = n ? '<table><colgroup><col style="width:40px"><col><col style="width:150px"><col style="width:80px"><col style="width:120px"><col style="width:90px"><col style="width:130px"></colgroup><thead><tr><th>켬</th><th>할 일</th><th>맡기는 방법</th><th>모델</th><th>나가는 자료</th><th>답 받는 쪽</th><th>한 횟수</th></tr></thead><tbody>' + h + '</tbody></table>' : '<div style="padding:12px; font-size:13.5px;">맞는 일이 없습니다.</div>';
         box.hidden = false; box.scrollTop = top;
         Array.prototype.forEach.call(box.querySelectorAll('tr[data-id]'), function(r){ var x = row(r), c = r.querySelector('input'), s = r.querySelector('[data-k="w"]'), m = r.querySelector('[data-k="m"]'); c.checked = x.on; if (s) s.value = x.w; if (m) m.value = x.m; }); // 다시 그린 뒤 자료대로
         sum();
@@ -583,26 +588,26 @@
          함께 보는 명령표 한 장(기본 명령은 aichat.html NXAI_CMD_BASE_, 세무사님이 고친 칸·새 명령·약속어는 서버 _넥스명령표.json). 계획서 docs/_기록/슬래시명령_계획서_20261114.html 6절 -->
     <style>
       #stCmdCard .st-cmd-wrap{ overflow-x:auto; border:1px solid var(--line); border-radius:8px; margin-top:8px; }
-      #stCmdCard table{ border-collapse:collapse; font-size:13px; min-width:820px; width:100%; }
+      #stCmdCard table{ border-collapse:collapse; font-size:13.5px; min-width:820px; width:100%; }
       #stCmdCard th, #stCmdCard td{ border-bottom:1px solid var(--line); padding:5px 8px; text-align:left; white-space:nowrap; vertical-align:middle; }
       #stCmdCard th{ background:var(--bg); font-weight:600; font-size:12px; color:var(--sub); position:sticky; top:0; }
       #stCmdCard td.cut{ max-width:240px; overflow:hidden; text-overflow:ellipsis; }
       #stCmdCard tr.off td{ color:#9aa1ad; }
       #stCmdCard .k-gas{ color:#1d7a3a; font-weight:600; } #stCmdCard .k-nex{ color:#9a6b00; font-weight:600; }
-      #stCmdCard .st-cmd-form{ border:1px solid var(--line); border-radius:8px; padding:10px; margin-top:10px; display:grid; grid-template-columns:120px 1fr; gap:6px 10px; align-items:center; font-size:13px; }
+      #stCmdCard .st-cmd-form{ border:1px solid var(--line); border-radius:8px; padding:10px; margin-top:10px; display:grid; grid-template-columns:120px 1fr; gap:6px 10px; align-items:center; font-size:13.5px; }
       #stCmdCard .st-cmd-form label{ color:var(--sub); }
-      #stCmdCard .st-cmd-form input, #stCmdCard .st-cmd-form select, #stCmdCard .st-cmd-form textarea{ font-size:13px; padding:5px 8px; border:1px solid var(--line); border-radius:6px; min-width:0; width:100%; box-sizing:border-box; }
+      #stCmdCard .st-cmd-form input, #stCmdCard .st-cmd-form select, #stCmdCard .st-cmd-form textarea{ font-size:13.5px; padding:5px 8px; border:1px solid var(--line); border-radius:6px; min-width:0; width:100%; box-sizing:border-box; }
       #stCmdCard .st-cmd-form textarea{ min-height:84px; resize:vertical; }
       #stCmdCard .st-cmd-form .row-btns{ grid-column:1 / -1; display:flex; gap:8px; flex-wrap:wrap; }
-      @media (max-width:600px){ #stCmdCard .st-cmd-form{ grid-template-columns:1fr; } }
-      #stCmdCard .st-cmd-cands div{ display:flex; gap:8px; align-items:center; flex-wrap:wrap; padding:3px 0; font-size:13px; }
+      #centerWork.cw600 #stCmdCard .st-cmd-form{ grid-template-columns:1fr; }
+      #stCmdCard .st-cmd-cands div{ display:flex; gap:8px; align-items:center; flex-wrap:wrap; padding:3px 0; font-size:13.5px; }
     </style>
     <div class="card st-fold" data-sttab="org" id="stCmdCard" data-stfind="약속어 슬래시 명령표 말로">
       <h3><span class="st-nm">넥스 명령</span><span class="st-stat" data-look="1">눌러서 보기</span></h3>
-      <div style="font-size:13px; line-height:1.6;">채팅: <b>/</b> 를 치면 목록 · 말하기: 앞에 약속어(「<span id="stCmdPrefixShow">명령</span> 수금」) · 평소 말: 「저장확인 해라」처럼 이름 + 해라·하라·해 줘(짧고 판단 낱말이 없을 때만)</div>
-      <div style="display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-top:10px; font-size:13px;">
+      <div style="font-size:13.5px; line-height:1.6;">채팅: <b>/</b> 를 치면 목록 · 말하기: 앞에 약속어(「<span id="stCmdPrefixShow">명령</span> 수금」) · 평소 말: 「저장확인 해라」처럼 이름 + 해라·하라·해 줘(짧고 판단 낱말이 없을 때만)</div>
+      <div style="display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-top:10px; font-size:13.5px;">
         <span>약속어</span>
-        <input type="text" id="stCmdPrefixes" placeholder="명령, 명령어" style="font-size:13px; padding:5px 8px; border:1px solid var(--line); border-radius:6px; width:200px;" title="쉼표로 여러 개 — 말할 때 맨 앞에 붙이면 「/」와 같게 짐작 없이 명령으로 봅니다">
+        <input type="text" id="stCmdPrefixes" placeholder="명령, 명령어" style="font-size:13.5px; padding:5px 8px; border:1px solid var(--line); border-radius:6px; width:200px;" title="쉼표로 여러 개 — 말할 때 맨 앞에 붙이면 「/」와 같게 짐작 없이 명령으로 봅니다">
         <button type="button" class="ghost-btn" id="stCmdPrefixSave">약속어 저장</button>
         <span class="settings-tool-desc" id="stCmdPrefixMsg" style="margin:0;"></span>
       </div>
@@ -610,13 +615,13 @@
         <button type="button" class="ghost-btn" id="stCmdAddNex">＋ 넥스 명령</button>
         <button type="button" class="ghost-btn" id="stCmdAddGas">＋ 0원 명령(GAS)</button>
         <button type="button" class="ghost-btn" id="stCmdReset">기본으로 되돌리기</button>
-        <button type="button" class="ghost-btn" id="stCmdReload">다시 불러오기</button>
+        <button type="button" class="ghost-btn" id="stCmdReload">새로고침</button>
         <span class="settings-tool-desc" id="stCmdMsg" style="margin:0; align-self:center;"></span>
       </div>
       <div id="stCmdForm"></div>
       <button type="button" class="ghost-btn nx-phone-only" id="stCmdFold" aria-expanded="false" style="margin-top:10px;">명령 목록 펼치기</button>
       <div class="st-cmd-wrap"><table><thead><tr><th>켜짐</th><th>명령</th><th>다른 이름</th><th>말로 하는 표현</th><th>비용</th><th>하는 일</th><th>쓴 횟수</th><th></th></tr></thead><tbody id="stCmdRows"></tbody></table></div>
-      <div style="margin-top:12px; font-size:13px; font-weight:600;">더할 만한 후보 — 넥스(유료)로 두 번 넘게 간 같은 말</div>
+      <div style="margin-top:12px; font-size:13.5px; font-weight:600;">더할 만한 후보 — 넥스(유료)로 두 번 넘게 간 같은 말</div>
       <div class="st-cmd-cands" id="stCmdCands"><span class="settings-tool-desc">불러오는 중…</span></div>
       <div class="nx-help">끄면 「/」 목록·약속어·평소 말 모두에서 빠지고, 다시 켜면 돌아옵니다. 처음부터 있던 명령은 지우지 못하고 끄기만 됩니다(「기본으로 되돌리기」로 고친 것을 모두 되돌림). 넥스 명령은 「넥스에게 붙일 순서」 글만 적으면 바로 쓸 수 있고, 0원 명령은 이미 있는 GAS 일 가운데서 골라 이름을 붙입니다 — 목록에 없는 새 일은 말씀해 주시면 만들어 넣습니다. 고친 표는 PC·태블릿·폰이 함께 씁니다.</div>
     </div>
@@ -817,7 +822,7 @@
       <div class="nx-help">밤마다 찾은 고칠 거리(건의·오류·자가점검·배포 직후 점검·넥스작업 GAS화 등)를 번호(S-…)로 한 줄씩 따라갑니다 — 새로 → 고치는 중 → 반영됨 → 효과 확인. 줄을 누르면 내용·날짜가 펼쳐지고, 「넘김」·「닫음」은 까닭을 적어야 눌립니다. AI 비용 0.</div>
       <div id="siSum" class="settings-tool-desc" style="margin:0 0 8px; padding:6px 8px; border:1px solid var(--line); border-radius:6px;">셀프개선 장부를 불러오는 중…</div>
       <!-- [2026-12-29] 세무사님 「설정탭에서 일괄처리의 처리주기를 설정할 수 있도록」 · [2027-01-02] 웹 예약을 걷고 이 PC의 밤 작업이 새 고침을 만드는 밤으로 바꿈 -->
-      <div id="siCyBox" style="display:none; margin:0 0 8px; padding:6px 8px; border:1px solid var(--line); border-radius:6px; font-size:13px;">
+      <div id="siCyBox" style="display:none; margin:0 0 8px; padding:6px 8px; border:1px solid var(--line); border-radius:6px; font-size:13.5px;">
         <div style="display:flex; flex-wrap:wrap; gap:6px 10px; align-items:center;">
           <b>밤 작업 주기</b>
           <select id="siCyMode" title="밤 작업이 새 고침을 만드는 밤" style="width:auto;"><option value="day">매일</option><option value="week">요일 고르기</option><option value="off">쉬기</option></select>
@@ -832,13 +837,13 @@
         <select id="siFWho" title="누가"><option value="">누가 모두</option></select>
         <select id="siFPri" title="급함"><option value="">급함 모두</option><option value="1">1 급함</option><option value="2">2 보통</option><option value="3">3 나중</option></select>
         <button type="button" class="ghost-btn" id="siBtnRefresh" title="최근 7일 오류·유료 AI·자가점검·건의 등을 다시 모아 장부를 맞춥니다(매일 밤 자동으로도 돔, AI 비용 0)">다시 맞추기</button>
-        <a id="siSheetLink" href="#" target="_blank" rel="noopener" style="font-size:13px; display:none;">시트로 열기</a>
+        <a id="siSheetLink" href="#" target="_blank" rel="noopener" style="font-size:13.5px; display:none;">시트로 열기</a>
       </div>
       <div id="siList" class="settings-tool-desc"></div>
     </div>
 <style>
   /* 좁은 화면(휴대폰)에서는 한 줄 머리(급함·번호·상태·일째) 아래로 내용을 내려 한 글자로 잘리지 않게 */
-  @media (max-width: 640px) { #siList .si-h { flex-wrap: wrap; row-gap: 2px; } #siList .si-t { order: 9; flex: 1 1 100% !important; white-space: normal !important; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; } }
+  #centerWork.cw640 #siList .si-h{ flex-wrap: wrap; row-gap: 2px; } #centerWork.cw640 #siList .si-t{ order: 9; flex: 1 1 100% !important; white-space: normal !important; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
 </style>
 <script>
   // [2026-12-03 셀프개선 장부] 카드가 보일 때 한 번 불러옴(로그인 표가 있을 때만 서버를 부름 — 로그인 전 호출 금지)
@@ -916,7 +921,7 @@
       var acts = '';
       if (OPEN[o.status] || o.status === '반영됨') acts = '<div style="display:flex; flex-wrap:wrap; gap:6px; align-items:center; margin-top:6px;"><input type="text" data-siwhy placeholder="까닭(넘김·닫음에 꼭 적기)" style="flex:1; min-width:160px;"><button type="button" class="ghost-btn sm" data-siact="넘김" disabled>넘김</button><button type="button" class="ghost-btn sm" data-siact="닫음" disabled>닫음</button>' + (o.status === '반영됨' ? '<button type="button" class="ghost-btn sm" data-siact="효과 확인" title="효과 잣대대로 좋아진 것을 확인하셨으면">효과 확인</button>' : '') + '</div>';
       else acts = '<div style="margin-top:6px;"><button type="button" class="ghost-btn sm" data-siact="새로">다시 열기</button></div>';
-      return '<div style="padding:6px 0 4px 8px; font-size:12.5px; line-height:1.55; overflow-wrap:anywhere;">'
+      return '<div style="padding:6px 0 4px 8px; font-size:12px; line-height:1.55; overflow-wrap:anywhere;">'
         + '<div style="white-space:pre-wrap;">' + esc(o.text) + '</div>'
         + kv('누가', o.who) + kv('효과 잣대', o.effect) + kv('까닭', o.why) + kv('요청 번호', o.req) + kv('고친 커밋', o.commit)
         + '<div><span style="color:var(--sub);">날짜</span> 처음 ' + esc(o.first) + ' · 마지막 ' + esc(o.last) + ' · 본 날 ' + (o.seen || 0) + '번' + (o.shipped ? ' · 반영 ' + esc(o.shipped) : '') + (o.confirmed ? ' · 효과 확인 ' + esc(o.confirmed) : '') + '</div>'
@@ -928,7 +933,7 @@
       list.innerHTML = (vis.length ? '' : '<div style="padding:6px 0; color:var(--sub);">이 보기에 맞는 줄이 없습니다.</div>') + vis.slice(0, 200).map(function(o){
         var on = o.id === openId;
         return '<div data-sirow="' + esc(o.id) + '" style="border-top:1px solid var(--line); padding:5px 2px;">'
-          + '<div data-sitoggle class="si-h" style="display:flex; gap:8px; align-items:baseline; cursor:pointer; font-size:13px;">'
+          + '<div data-sitoggle class="si-h" style="display:flex; gap:8px; align-items:baseline; cursor:pointer; font-size:13.5px;">'
           + '<span style="flex:0 0 52px; font-size:12px;">' + (PRI[o.pri] || PRI[2]) + '</span>'
           + '<b style="flex:0 0 56px;">' + esc(o.id) + '</b>'
           + '<span class="si-t" style="flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;" title="' + esc(o.text) + '">' + esc(o.src) + ' — ' + esc(o.text) + '</span>'
@@ -1035,7 +1040,7 @@
       <h3><span class="st-nm">서류 저절로 정리·은행 서식표</span><span class="st-stat" data-look="1">눌러서 보기</span></h3>
         <details id="stTidyBox" style="margin-bottom:8px;" ontoggle="if (this.open && typeof stTidyLoad_ === 'function') stTidyLoad_()">
           <summary style="cursor:pointer;">🧹 저절로 정리 — 사건 폴더에 들어온 서류</summary>
-          <div style="display:flex; flex-direction:column; gap:4px; margin:6px 0 0 4px; font-size:13px;">
+          <div style="display:flex; flex-direction:column; gap:4px; margin:6px 0 0 4px; font-size:13.5px;">
             <label><input type="checkbox" id="stTidyPhoto" disabled> 사진을 서류별 PDF로(원본 사진은 「_원본사진」 폴더에)</label>
             <label><input type="checkbox" id="stTidyRename" disabled> 뜻 없는 이름(카톡·스캔·숫자)을 「서류종류_사람_날짜」로</label>
             <label><input type="checkbox" id="stTidySplit" disabled> 「제출자료」 폴더의 서류 여럿 든 PDF를 서류별로 나누기(원본은 「_나누기전」 폴더에)</label>
@@ -1126,6 +1131,10 @@
           <div class="nx-help">보고서를 정식 이름(&lt;보고서명칭_세부명칭&gt;)으로 바꾸고 사건의 「보고서」 폴더 하나로 모읍니다(옛 「보고서_내부」·「보고서_외부」 합치기 포함). 바꿀 목록을 먼저 보여 드리고, 고르신 줄만 바꾸며, 옮긴 목록을 남겨 되돌릴 수 있습니다.</div>
         </div>
         <div class="settings-tool-item">
+          <button type="button" class="ghost-btn" onclick="goToView_('reporthub-template'); if (window.rhShowTab_) window.rhShowTab_('template');">템플릿 다듬기</button>
+          <div class="nx-help">보고서 템플릿의 이름과 내용을 점검합니다(보고서 모음에 있던 것).</div>
+        </div>
+        <div class="settings-tool-item">
           <button type="button" class="ghost-btn" id="stBtnRhTemplateNameFix">보고서 템플릿 이름</button>
           <div class="nx-help">업무관리자 › 보고서템플릿 폴더의 옛 「검토서」 템플릿을 「종합검토서」로 바꾸고, 「종합검토서」·「개별검토서」 중 없는 것은 기본 골격으로 만듭니다(누르면 바로 돌고 결과를 보여 드림).</div>
         </div>
@@ -1176,9 +1185,9 @@
       <h3><span class="st-nm">빠른 읽기 서버·AI 위원 연결</span><span class="st-stat" data-look="1">눌러서 보기</span></h3>
       <div class="nx-help">빠른 읽기 서버(시험 단계) 켜기·끄기, 그 서버에 공유된 사건 폴더, AI 위원 연결 상태.</div>
       <div style="display:flex; flex-wrap:wrap; gap:6px; margin-bottom:8px;">
-        <button type="button" class="ghost-btn" id="stBtnT6Direct" title="[2026.10.27 T6 3단계] ⚡가 시험 서비스(Cloud Run)를 직접 부르는 길(직결)을 켜거나 끕니다. 꺼 두면 ⚡는 지금처럼 GAS 한 번 호출로 돕니다">직결 전환</button>
-        <button type="button" class="ghost-btn" id="stBtnT6Share" title="[2026.10.27 T6 4단계] 빠른 서버의 로봇 계정이 지금 볼 수 있는 사건 폴더 목록(사건처리 때만 공유 — 개요에서 사건을 열면 걸리고, 완료로 바꾸면 거둬짐)을 보이고, 완료·없는 사건에 남은 공유를 거둡니다">공유 정리</button>
-        <button type="button" class="ghost-btn" data-fed="reg">위원 상태</button>
+        <button type="button" class="ghost-btn" id="stBtnT6Direct" title="[2026.10.27 T6 3단계] ⚡가 시험 서비스(Cloud Run)를 직접 부르는 길(직결)을 켜거나 끕니다. 꺼 두면 ⚡는 지금처럼 GAS 한 번 호출로 돕니다">빠른 읽기 켜기·끄기</button>
+        <button type="button" class="ghost-btn" id="stBtnT6Share" title="[2026.10.27 T6 4단계] 빠른 서버의 로봇 계정이 지금 볼 수 있는 사건 폴더 목록(사건처리 때만 공유 — 개요에서 사건을 열면 걸리고, 완료로 바꾸면 거둬짐)을 보이고, 완료·없는 사건에 남은 공유를 거둡니다">빠른 읽기 폴더 정리</button>
+        <button type="button" class="ghost-btn" data-fed="reg">AI 위원 연결 보기</button>
       </div>
       <div class="st-fed-box settings-tool-desc"></div>
       <div class="st-out-slot"></div>
@@ -1198,8 +1207,18 @@
       var h = c.querySelector('h3'); if (h) h.setAttribute('aria-expanded', open ? 'true' : 'false');
       if (open && c.id === 'stTidyCard'){ var d = document.getElementById('stTidyBox'); if (d && !d.open) d.open = true; }
     }
+    // [2027-01-02] 메뉴 두 줄로 — 기본 설정(기본·연결·조직) / 시스템 관리(점검·정비도구·운영). 찾기는 어느 쪽에서도 여섯 묶음 모두
+    var HALF = { base: 'base', link: 'base', org: 'base', check: 'sys', tool: 'sys', ops: 'sys' }, lastOf = { base: 'base', sys: 'check' };
+    function half(h){
+      lastOf[h] = cur; view.setAttribute('data-half', h); view.querySelector('.view-head h2').textContent = h === 'sys' ? '시스템 관리' : '기본 설정';
+      Array.prototype.forEach.call(document.querySelectorAll('#stTabs [data-sttab]'), function(b){ b.hidden = HALF[b.getAttribute('data-sttab')] !== h; });
+      if (view.classList.contains('active')) ['settings', 'settings-sys'].forEach(function(v){ var m = document.querySelector('.menu-item[data-view="' + v + '"]'); if (m) m.classList.toggle('active', v === (h === 'sys' ? 'settings-sys' : 'settings')); });
+      if (window.nxMenuFold_) window.nxMenuFold_();
+    }
+    window.stHalf_ = function(h){ h = h === 'sys' ? 'sys' : 'base'; show(HALF[cur] === h ? cur : lastOf[h]); };
+    window.stHalfNow_ = function(){ return HALF[cur]; }; window.stHalfOf_ = function(t){ return HALF[t]; };
     function show(n){
-      n = String(n || 'base'); n = OLD[n] || n; if (!NAMES[n]) n = 'base'; cur = n;
+      n = String(n || 'base'); n = OLD[n] || n; if (!NAMES[n]) n = 'base'; cur = n; half(HALF[n]);
       if (find.value) find.value = ''; unfind();
       if (was){ var w0 = was; was = null; cards().forEach(function(c){ fold(c, w0[c.id]); }); }
       cards().forEach(function(c){ c.style.display = c.getAttribute('data-sttab') === n ? '' : 'none'; });
@@ -1238,6 +1257,7 @@
     function search(){
       var ws = find.value.trim().split(/\s+/).map(norm).filter(Boolean); unfind();
       if (!ws.length) return show(cur);
+      Array.prototype.forEach.call(document.querySelectorAll('#stTabs [data-sttab]'), function(b){ b.hidden = false; });
       if (!was){ was = {}; cards().forEach(function(c){ was[c.id] = c.classList.contains('open'); }); }
       var n = 0;
       Array.prototype.forEach.call(document.querySelectorAll('#stTabs [data-sttab]'), function(b){ b.classList.remove('active'); });
@@ -1398,7 +1418,7 @@
     if (!box) return;
     var show = function(res){
       if (res && res.b64) { box.innerHTML = ''; var im = document.createElement('img'); im.src = 'data:' + (res.mime || 'image/png') + ';base64,' + res.b64; im.alt = '도장'; im.style.cssText = 'max-width:52px; max-height:52px;'; box.appendChild(im); nm.textContent = res.name || ''; }
-      else { box.innerHTML = '<span style="font-size:11px; color:var(--sub);">없음</span>'; nm.textContent = '찍지 않음 — 을 자리를 비워 둡니다'; }
+      else { box.innerHTML = '<span style="font-size:12px; color:var(--sub);">없음</span>'; nm.textContent = '찍지 않음 — 을 자리를 비워 둡니다'; }
     };
     var say = function(t, bad){ msg.style.color = bad ? 'var(--danger)' : 'var(--success)'; msg.textContent = t || ''; };
     var run = function(body, done){
@@ -1409,7 +1429,7 @@
       }).catch(function(err){ say('오류: ' + (err && err.message ? err.message : err), true); })
         .then(function(){ ['setBtnSealSet', 'setBtnSealReset', 'setBtnSealNone'].forEach(function(id){ var b = document.getElementById(id); if (b) b.disabled = false; }); });
     };
-    nxCacheFirstOnce_('eum_admin', { op: 'seal' }).then(function(res){ /* [2026-12-02 여는 속도] 지난 값 먼저 */ if (res && res.success === false) { box.innerHTML = '<span style="font-size:11px; color:var(--danger);">못 읽음</span>'; say(res.error, true); } else show(res); })
+    nxCacheFirstOnce_('eum_admin', { op: 'seal' }).then(function(res){ /* [2026-12-02 여는 속도] 지난 값 먼저 */ if (res && res.success === false) { box.innerHTML = '<span style="font-size:12px; color:var(--danger);">못 읽음</span>'; say(res.error, true); } else show(res); })
       .catch(function(err){ box.innerHTML = ''; say('도장 그림을 읽지 못했습니다: ' + (err && err.message ? err.message : err), true); });
     document.getElementById('setBtnSealSet').addEventListener('click', function(){
       var v = document.getElementById('setSealFile').value.trim(); if (!v) { say('드라이브 파일 주소를 붙여 넣어 주세요.', true); return; }
@@ -1458,7 +1478,7 @@
       // [2026-12-01] 서명 받기(보고서 탭 「✍ 서명 받기」) — 수임계약서 을(수임자) 자리에 찍을 도장 그림. 그림은 드라이브에서 그때그때 읽음(공개 저장소에 두지 않음)
       '<div style="display:flex; flex-wrap:wrap; gap:8px 12px; align-items:center; border-top:1px solid var(--line, #e3e3e3); padding-top:8px;">' +
       '<div style="font-size:12px; color:var(--sub); width:100%;">도장 그림 <span class="tc-x">이음챗으로 서명을 받을 때 수임계약서 을(수임자) 자리에 찍힙니다 — 바탕이 투명한 PNG가 좋습니다</span></div>' +
-      '<div id="setSealBox" style="width:58px; height:58px; border:1px solid var(--line, #ddd); border-radius:6px; display:flex; align-items:center; justify-content:center; background:#fff; flex:none;"><span style="font-size:11px; color:var(--sub);">읽는 중</span></div>' +
+      '<div id="setSealBox" style="width:58px; height:58px; border:1px solid var(--line, #ddd); border-radius:6px; display:flex; align-items:center; justify-content:center; background:#fff; flex:none;"><span style="font-size:12px; color:var(--sub);">읽는 중</span></div>' +
       '<div id="setSealName" style="font-size:12px; color:var(--sub); min-width:120px;"></div>' +
       '<input type="text" id="setSealFile" style="flex:1 1 220px; min-width:0;" placeholder="다른 그림: 드라이브 파일 주소(링크)를 붙여 넣기">' +
       '<button type="button" id="setBtnSealSet" class="ghost-btn">바꾸기</button>' +
@@ -1564,10 +1584,10 @@
     callGas('work_plan_std_subfolders', {}).then(function(res){
       if (!res || res.error || res.success === false){ body.innerHTML = '<div class="log-empty">' + escapeHtml((res && (res.message || res.error)) || '확인하지 못했습니다.') + '</div>'; return; }
       var items = res.items || [];
-      var head = '<div style="font-size:12.5px; color:var(--sub); margin-bottom:8px;">폴더가 있는 사건 ' + res.checked + '건을 확인했습니다' + (res.partial ? '(시간이 모자라 일부만 — 만든 뒤 다시 누르면 나머지를 봅니다)' : '') + (res.broken ? ' · 폴더를 열 수 없는 사건 ' + res.broken + '건' : '') + '.</div>';
+      var head = '<div style="font-size:12px; color:var(--sub); margin-bottom:8px;">폴더가 있는 사건 ' + res.checked + '건을 확인했습니다' + (res.partial ? '(시간이 모자라 일부만 — 만든 뒤 다시 누르면 나머지를 봅니다)' : '') + (res.broken ? ' · 폴더를 열 수 없는 사건 ' + res.broken + '건' : '') + '.</div>';
       if (!items.length){ body.innerHTML = head + '<div class="log-empty">빠진 폴더가 있는 사건이 없습니다.</div>'; return; }
       body.innerHTML = head +
-        '<label style="font-size:12.5px;"><input type="checkbox" id="stSfAll" checked> 모두 고르기</label>' +
+        '<label style="font-size:12px;"><input type="checkbox" id="stSfAll" checked> 모두 고르기</label>' +
         '<table class="list-table" style="margin-top:6px;"><tr><th></th><th>사건명</th><th>업무유형</th><th>상태</th><th>만들 폴더</th></tr>' +
         items.map(function(it, i){
           return '<tr><td><input type="checkbox" data-i="' + i + '" checked></td><td>' + '<span class="nx-cut" style="max-width:220px;" title="' + escapeHtml(it.사건명 || '') + '">' + escapeHtml(it.사건명 || '') + '</span>' + '</td><td>' + escapeHtml(it.업무유형 || '') + '</td><td>' + escapeHtml(it.상태 || '') + '</td><td>' + escapeHtml(it.missing.join(', ')) + '</td></tr>';
@@ -1583,7 +1603,7 @@
         callGas('work_apply_std_subfolders', { ids: ids }).then(function(r){
           if (!r || r.error || r.success === false){ toast((r && (r.message || r.error)) || '만들지 못했습니다.'); btn.disabled = false; btn.textContent = '고른 사건에 만들기'; return; }
           var n = (r.done || []).filter(function(d){ return d.made && d.made.length; }).length;
-          body.innerHTML = '<div style="font-size:13px;">' + n + '개 사건에 폴더를 만들었습니다.' + ((r.failed || []).length ? '<br>못 만든 사건 ' + r.failed.length + '건: ' + escapeHtml(r.failed.map(function(f){ return f.why; }).join(', ')) : '') + '</div>' +
+          body.innerHTML = '<div style="font-size:13.5px;">' + n + '개 사건에 폴더를 만들었습니다.' + ((r.failed || []).length ? '<br>못 만든 사건 ' + r.failed.length + '건: ' + escapeHtml(r.failed.map(function(f){ return f.why; }).join(', ')) : '') + '</div>' +
             '<div style="text-align:right; margin-top:12px;"><button type="button" class="ghost-btn" data-x="1">닫기</button></div>';
           body.querySelector('[data-x]').onclick = close;
         }).catch(function(){ toast('만드는 중 오류가 났습니다.'); btn.disabled = false; btn.textContent = '고른 사건에 만들기'; });
@@ -1605,12 +1625,13 @@
     var dark = document.getElementById('settingsDarkMode');
     var layout = document.getElementById('settingsLayout');
     var now = document.getElementById('settingsLayoutNow');
-    var LABEL = { pc: 'PC', tablet: '태블릿', phone: '폰' };
+    var LABEL = { pc: 'PC', tablet: '태블릿', phone: '스마트폰' }, turn = document.getElementById('settingsLayoutTurn'), how = document.getElementById('settingsLayoutHow');
+    if (nxPcOs_()) how.textContent = '태블릿이나 스마트폰을 고르면 그 크기의 새 창이 뜹니다. 지금 창은 그대로입니다.'; else { turn.parentNode.hidden = true; how.textContent = '기기를 잘못 알아볼 때만 고르세요. 이 기기에만 적용됩니다.'; }
     function refresh(){
       dark.value = nxDarkMode_();
       paintDark();
       layout.value = nxLayoutOverride_();
-      now.textContent = '지금 적용 중: ' + (LABEL[window.nxLayout] || '-') + ' 화면' + (window.nxCover ? '(플립 화면)' : '') + (layout.value === 'auto' ? ' (자동 감지)' : ' (고정)');
+      now.textContent = '지금 적용 중: ' + (LABEL[window.nxLayout] || '-') + ' 화면' + (window.nxCover ? '(커버)' : '') + (layout.value === 'auto' ? ' (자동)' : ' (직접 고름)');
       // [2026.11.28] 태블릿 팝업 판정에 쓰는 값 — 실제 갤럭시탭 팝업 크기를 이 줄로 보고 기준(85%)을 맞춘다
       var wn = document.getElementById('settingsWinNow');
       if (wn && typeof nxWinInfo_ === 'function'){ var i = nxWinInfo_(); wn.textContent = '지금 창 ' + i.w + '×' + i.h + ' / 화면 ' + i.sw + '×' + i.sh + (i.tablet ? (nxTabletPopup_() ? ' · 팝업 창으로 봄(플립 화면)' : ' · 팝업 아님') : ''); }
@@ -1754,7 +1775,7 @@
           if (!r || r.ok === false) throw new Error((r && r.error) || '응답 없음');
           var st = r.night, list = r.list || [];
           var row = function(x){
-            return '<div style="display:flex; flex-wrap:wrap; gap:6px; align-items:center; font-size:12.5px; margin:3px 0;">'
+            return '<div style="display:flex; flex-wrap:wrap; gap:6px; align-items:center; font-size:12px; margin:3px 0;">'
               + '<span style="min-width:0; flex:1;">' + E(x.case) + ' <span style="color:var(--muted);">' + (x.name ? '· ' + E(x.name) : '· 검토서 없음') + (x.last ? ' · 지난번 ' + E(x.last) : '') + '</span>' + (x.box ? ' · <b>쌓인 것: ' + E(x.box) + '</b>' : '') + '</span>'
               + '<button type="button" class="ghost-btn sm" data-nr-run="' + E(x.caseId) + '" title="기다리지 않고 이 사건 담당자가 지금 봅니다(볼 것이 있으면 넥스 비용이 듭니다)">지금 맡기기</button>'
               + '</div>';
@@ -1787,11 +1808,11 @@
       var cell = function(s, w, extra){ var t = String(s == null ? '' : s); return '<td title="' + E(t) + '" style="width:' + w + 'px; max-width:' + w + 'px; white-space:nowrap; overflow-x:auto; padding:3px 6px; border-bottom:1px solid var(--line);' + (extra || '') + '">' + E(t) + '</td>'; };
       var draw = function(st){
         var r = st && st.result, set = (st && st.set) || {};
-        if (!r) { out.innerHTML = '<div style="font-size:12.5px;">아직 잰 적이 없습니다 — 「지금 재기」를 눌러 주십시오(밤 4시에도 저절로 잽니다).</div>'; return; }
+        if (!r) { out.innerHTML = '<div style="font-size:12px;">아직 잰 적이 없습니다 — 「지금 재기」를 눌러 주십시오(밤 4시에도 저절로 잽니다).</div>'; return; }
         var its = r.items || [];
         var big = its.filter(function(x){ return x.room === '큼'; }).map(function(x){ return x.name.replace(/\(.*$/, ''); });
         var tight = its.filter(function(x){ return x.room === '적음' || x.level === '경고'; }).map(function(x){ return x.name.replace(/\(.*$/, ''); });
-        var head = '<div style="font-size:12.5px; margin:2px 0 6px;">잰 때 ' + E(r.at) + ' · <b style="color:#1f6b3f;">여유 큼</b> ' + E(big.join(', ') || '없음') + ' · <b style="color:#b3261e;">빠듯</b> ' + E(tight.join(', ') || '없음') + (r.errors && r.errors.length ? ' · <span style="color:#b3261e;">읽지 못한 곳 ' + r.errors.length + '</span>' : '') + '</div>';
+        var head = '<div style="font-size:12px; margin:2px 0 6px;">잰 때 ' + E(r.at) + ' · <b style="color:#1f6b3f;">여유 큼</b> ' + E(big.join(', ') || '없음') + ' · <b style="color:#b3261e;">빠듯</b> ' + E(tight.join(', ') || '없음') + (r.errors && r.errors.length ? ' · <span style="color:#b3261e;">읽지 못한 곳 ' + r.errors.length + '</span>' : '') + '</div>';
         var cols = [['서비스', 230], ['쓴 양', 90], ['몫', 80], ['%', 56], ['남은 몫', 80], ['흐름', 220], ['더 얹을 수 있는 크기', 260], ['여유', 70], ['넘으면 멈추는 것', 240], ['메모', 320]];
         var th = '<tr>' + cols.map(function(c){ return '<th style="width:' + c[1] + 'px; text-align:left; white-space:nowrap; padding:3px 6px; border-bottom:1px solid var(--line); background:var(--bg2, #f4efe3);">' + c[0] + '</th>'; }).join('') + '</tr>';
         var rows = its.map(function(x){
@@ -1803,15 +1824,15 @@
         }).join('');
         var q = set.quotas || {}, man = set.manual || {};
         var inp = function(id, val, ph, w){ return '<input type="text" inputmode="decimal" id="' + id + '" value="' + E(val == null ? '' : val) + '" placeholder="' + E(ph || '') + '" style="width:' + (w || 110) + 'px;">'; };
-        var form = '<form id="stUsageForm" style="margin-top:10px; font-size:12.5px; display:flex; flex-wrap:wrap; gap:8px 14px; align-items:center;">'
+        var form = '<form id="stUsageForm" style="margin-top:10px; font-size:12px; display:flex; flex-wrap:wrap; gap:8px 14px; align-items:center;">'
           + '<label>넥스 월 예산(원) ' + inp('stUwBudget', set.budgetKrw, '210000', 120) + '</label>'
           + '<label>제미니 하루 몫(번) ' + inp('stUwGemini', q.gemini, 'AI Studio 값') + '</label>'
           + '<label>실거래가 하루 몫(건) ' + inp('stUwMolit', q.molit, '10000') + '</label>'
           + '<label>드라이브 몫(GiB) ' + inp('stUwDrive', man.drive && man.drive.quota, '요금제') + '</label>'
           + '<label>직결 이번 달 요청(만 번) ' + inp('stUwRun', man.cloudrun && man.cloudrun.used, '결제 화면') + '</label>'
           + '<button type="submit" class="ghost-btn sm">적고 다시 재기</button></form>'
-          + '<div style="font-size:11.5px; color:var(--muted); margin-top:4px;">빈 칸은 모르는 값으로 둡니다. 예산은 Anthropic 콘솔(platform.claude.com › 설정 › 지출 한도)에도 같은 값으로 걸어 두시면 그 위로는 넥스가 멈춥니다. 예약 실행 시간은 사람마다 하루 6시간을 job·관리·부가·판정·금융 서버가 함께 쓰고, 표의 값은 job 서버 몫입니다.</div>';
-        out.innerHTML = head + '<div style="overflow-x:auto; max-width:100%; border:1px solid var(--line); border-radius:6px;"><table style="border-collapse:collapse; table-layout:fixed; font-size:12.5px; width:max-content;">' + th + rows + '</table></div>' + form;
+          + '<div style="font-size:12px; color:var(--muted); margin-top:4px;">빈 칸은 모르는 값으로 둡니다. 예산은 Anthropic 콘솔(platform.claude.com › 설정 › 지출 한도)에도 같은 값으로 걸어 두시면 그 위로는 넥스가 멈춥니다. 예약 실행 시간은 사람마다 하루 6시간을 job·관리·부가·판정·금융 서버가 함께 쓰고, 표의 값은 job 서버 몫입니다.</div>';
+        out.innerHTML = head + '<div style="overflow-x:auto; max-width:100%; border:1px solid var(--line); border-radius:6px;"><table style="border-collapse:collapse; table-layout:fixed; font-size:12px; width:max-content;">' + th + rows + '</table></div>' + form;
         document.getElementById('stUsageForm').addEventListener('submit', function(ev){
           ev.preventDefault();
           var v = function(id){ return document.getElementById(id).value.trim(); };
@@ -1840,11 +1861,11 @@
       var W = function(v){ return v == null ? '—' : Math.round(v).toLocaleString('ko-KR') + '원'; };
       var D = function(v){ return v == null ? '—' : (Math.round(v / 140) / 10).toLocaleString('ko-KR') + '달러'; };
       var table = function(head, rows){
-        if (!rows.length) return '<div style="font-size:12.5px; color:var(--sub);">기록 없음</div>';
+        if (!rows.length) return '<div style="font-size:12px; color:var(--sub);">기록 없음</div>';
         var td = function(t, i, tag){ return '<' + tag + ' style="padding:3px 10px 3px 0; border-bottom:1px solid var(--line); text-align:' + (i ? 'right' : 'left') + ';">' + E(t) + '</' + tag + '>'; };
-        return '<div style="overflow-x:auto;"><table style="border-collapse:collapse; font-size:12.5px;"><tr>' + head.map(function(t, i){ return td(t, i, 'th'); }).join('') + '</tr>' + rows.map(function(r){ return '<tr>' + r.map(function(t, i){ return td(t, i, 'td'); }).join('') + '</tr>'; }).join('') + '</table></div>';
+        return '<div style="overflow-x:auto;"><table style="border-collapse:collapse; font-size:12px;"><tr>' + head.map(function(t, i){ return td(t, i, 'th'); }).join('') + '</tr>' + rows.map(function(r){ return '<tr>' + r.map(function(t, i){ return td(t, i, 'td'); }).join('') + '</tr>'; }).join('') + '</table></div>';
       };
-      var sec = function(t, h){ return '<div style="margin-top:12px;"><b style="font-size:13px;">' + E(t) + '</b>' + h + '</div>'; };
+      var sec = function(t, h){ return '<div style="margin-top:12px;"><b style="font-size:13.5px;">' + E(t) + '</b>' + h + '</div>'; };
       var teamSec = function(r, before){
         return sec('팀별', table(['팀', '쓴 돈', '몫', '번', before, '그중 업무지시', '무슨 일에'], (r.teams || []).map(function(x){ return [x.name, W(x.won), (r.used ? Math.round(x.won / r.used * 100) : 0) + '%', x.n, W(x.prev), W(x.order), x.works.map(function(w){ return w.name + ' ' + W(w.won); }).join(' · ')]; }))
           + '<div style="font-size:12px; color:var(--sub); margin-top:3px;">지시 없이 한 일은 업무분장표에서 그 일을 맡은 팀으로 넣습니다. 세무사님과 나눈 넥스 대화는 말씀을 받는 자리 몫이고, 사건처리처럼 팀이 정해지지 않은 일은 「팀을 모름」입니다.</div>')
@@ -1853,15 +1874,15 @@
       };
       var drawWeek = function(r){
         var m = r.month;
-        out.innerHTML = '<div style="font-size:13px; line-height:1.7;"><b>' + E(r.from) + ' ~ ' + E(r.to) + '</b><br>지난주 쓴 돈 <b>' + W(r.used) + '</b> (' + D(r.used) + ') · 그 앞주 ' + W(r.prevUsed) + '<br>이번 달 ' + W(m.used) + ' · 월말 전망 ' + W(m.forecast) + ' · 월 목표 ' + W(m.goal) + '</div>' + teamSec(r, '그 앞주');
+        out.innerHTML = '<div style="font-size:13.5px; line-height:1.7;"><b>' + E(r.from) + ' ~ ' + E(r.to) + '</b><br>지난주 쓴 돈 <b>' + W(r.used) + '</b> (' + D(r.used) + ') · 그 앞주 ' + W(r.prevUsed) + '<br>이번 달 ' + W(m.used) + ' · 월말 전망 ' + W(m.forecast) + ' · 월 목표 ' + W(m.goal) + '</div>' + teamSec(r, '그 앞주');
       };
       // [2027-01-01] 구독 지켜보기 — 서버 uwWatch_가 셈한 것을 그리기만 한다. 요금제를 바꾸실 일이 있을 때만 카드 맨 위에 네 칸 안내
       var U = function(v){ return v == null ? '모름' : Number(v).toLocaleString('ko-KR') + '달러'; }, MD = function(d){ return Number(d.slice(5, 7)) + '/' + Number(d.slice(8, 10)); };
-      var P = function(t){ return '<div style="font-size:12.5px; line-height:1.7;">' + t + '</div>'; }, ASK = '<b style="color:#a35a00;">적어 주세요</b>';
+      var P = function(t){ return '<div style="font-size:12px; line-height:1.7;">' + t + '</div>'; }, ASK = '<b style="color:#a35a00;">적어 주세요</b>';
       var guideBox = function(w){
         var g = w && w.mode !== '끔' && w.guide; if (!g || !g.needs) return '';
         var row = function(t, v){ return '<div style="margin-top:6px;"><b>' + t + '</b><br>' + [].concat(v).map(E).join('<br>') + '</div>'; };
-        return '<div id="stBgGuide" style="border:1px solid #a35a00; border-radius:8px; padding:10px 12px; margin-bottom:12px; font-size:12.5px; line-height:1.7;"><b style="font-size:13.5px;">요금제 안내</b>'
+        return '<div id="stBgGuide" style="border:1px solid #a35a00; border-radius:8px; padding:10px 12px; margin-bottom:12px; font-size:12px; line-height:1.7;"><b style="font-size:13.5px;">요금제 안내</b>'
           + row('무엇을 바꿔야 하나', g.what) + row('왜', g.why) + row('저절로 처리한 것', g.auto) + row('세무사님이 하실 것', g.todo) + '</div>';
       };
       var watchSec = function(w){
@@ -1884,7 +1905,7 @@
         var wt = r.watch, ws = wt && !wt.error ? wt : null;
         var mx = r.plans.filter(function(p){ return p.name === '맥스'; })[0], m = r.manual || {};
         var verdict = r.forecast == null ? '월말 전망이 아직 없어 판단하지 않습니다.' : r.over ? '목표를 넘습니다. 아래에서 많이 쓴 일부터 보십시오.' : '목표 안입니다.';
-        var h = guideBox(ws) + '<div style="font-size:13px; line-height:1.7;"><b>' + E(r.ym) + '</b> · 요금제 <b>' + E(r.plan) + '</b><br>'
+        var h = guideBox(ws) + '<div style="font-size:13.5px; line-height:1.7;"><b>' + E(r.ym) + '</b> · 요금제 <b>' + E(r.plan) + '</b><br>'
           + '쓴 돈 <b>' + W(r.used) + '</b> (' + D(r.used) + ') · 지난달 ' + W(r.prevUsed) + '<br>'
           + (r.cur ? '월말 전망 <b style="color:' + (r.over ? '#b3261e' : 'inherit') + ';">' + W(r.forecast) + '</b>' + (r.forecast == null ? '' : ' (' + D(r.forecast) + ')') + ' · ' + E(r.how) + '<br>' : '')
           + '월 목표 ' + W(r.goal) + ' (' + D(r.goal) + ') · ' + (r.left >= 0 ? '남은 돈 ' + W(r.left) : '넘은 돈 ' + W(-r.left)) + '<br>' + E(verdict) + '</div>';
@@ -1897,7 +1918,7 @@
         h += sec('많이 쓴 날', table(['날', '쓴 돈', '번'], r.days.map(function(x){ return [x.name, W(x.won), x.n]; })));
         h += sec('돈이 나간 곳', table(['새로 읽기·저장', '다시 읽기', '쓴 글'], [[W(r.parts.fresh), W(r.parts.cacheRead), W(r.parts.out)]]));
         if (r.notes && r.notes.length) h += '<div style="font-size:12px; color:#a35a00; margin-top:8px;">' + r.notes.map(E).join('<br>') + '</div>';
-        h += '<form id="stBudgetForm" style="margin-top:14px; font-size:12.5px; display:flex; flex-wrap:wrap; gap:8px 14px; align-items:center;">'
+        h += '<form id="stBudgetForm" style="margin-top:14px; font-size:12px; display:flex; flex-wrap:wrap; gap:8px 14px; align-items:center;">'
           + '<label>지금 요금제 <select id="stBgPlan">' + r.plans.map(function(p){ return '<option' + (p.now ? ' selected' : '') + '>' + E(p.name) + '</option>'; }).join('') + '</select></label>'
           + '<label>남은 크레딧(달러) <input type="text" inputmode="decimal" id="stBgCredit" style="width:80px;" value="' + E(m.credit ? m.credit.usd : '') + '"></label>' + (m.credit ? '<span style="color:var(--sub);">' + E(m.credit.at) + '에 봄</span>' : '')
           + '<label>구독 사용량(%) <input type="text" inputmode="decimal" id="stBgSub" style="width:60px;" value="' + E(m.sub ? m.sub.pct : '') + '"></label>' + (m.sub ? '<span style="color:var(--sub);">' + E(m.sub.at) + '에 봄</span>' : '')
@@ -1906,7 +1927,7 @@
             + '<label>재기 시작한 날 <input type="date" id="stBgSince" min="2027-01-01" value="' + E(ws.since) + '"></label>' + (ws.since ? '' : ASK)
             + '<label>구독으로 일하기 <select id="stBgWork">' + ['끔', '지켜보기'].map(function(t){ return '<option' + (t === ws.mode ? ' selected' : '') + '>' + t + '</option>'; }).join('') + '</select></label>')
           + '<button type="submit" class="ghost-btn sm">적기</button></form>'
-          + '<div style="font-size:11.5px; color:var(--sub); margin-top:4px;">' + (ws ? '결제일이 그 달에 없는 날이면 말일로 봅니다. 지켜보기는 구독으로 보냈을지를 적기만 하고 실제로 일하는 길은 바꾸지 않습니다. ' : '') + '요금제, 크레딧, 구독 사용량, 결제일은 넥스가 읽어 오지 못합니다. 클로드 결제·사용량 화면에서 보고 적어 주십시오. 요금제는 적은 달부터 바뀐 것으로 셈합니다. 월 목표는 아래 「무료 몫」 표의 「넥스 월 예산」에서 바꿉니다.</div>';
+          + '<div style="font-size:12px; color:var(--sub); margin-top:4px;">' + (ws ? '결제일이 그 달에 없는 날이면 말일로 봅니다. 지켜보기는 구독으로 보냈을지를 적기만 하고 실제로 일하는 길은 바꾸지 않습니다. ' : '') + '요금제, 크레딧, 구독 사용량, 결제일은 넥스가 읽어 오지 못합니다. 클로드 결제·사용량 화면에서 보고 적어 주십시오. 요금제는 적은 달부터 바뀐 것으로 셈합니다. 월 목표는 아래 「무료 몫」 표의 「넥스 월 예산」에서 바꿉니다.</div>';
         out.innerHTML = h;
         document.getElementById('stBudgetForm').addEventListener('submit', function(ev){
           ev.preventDefault();
@@ -1939,7 +1960,7 @@
           b.disabled = false;
           if (!r || (r.error && !r.success)) throw new Error((r && r.error) || '응답 없음');
           var n = function(v){ return Number(v || 0); };
-          out.innerHTML = '<div style="font-size:12.5px; margin-bottom:6px;">대화방 ' + n(r.rooms) + '개(새 문의 ' + n(r.newRooms) + '개' + (r.openedByT ? ' · 세무사님이 연 방 ' + n(r.openedByT) + '개, 그중 아직 안 들어옴 ' + n(r.preRooms) + '개' : '') + ')</div>'
+          out.innerHTML = '<div style="font-size:12px; margin-bottom:6px;">대화방 ' + n(r.rooms) + '개(새 문의 ' + n(r.newRooms) + '개' + (r.openedByT ? ' · 세무사님이 연 방 ' + n(r.openedByT) + '개, 그중 아직 안 들어옴 ' + n(r.preRooms) + '개' : '') + ')</div>'
             + '<table class="ec-tbl g2"><thead><tr><th rowspan="2" class="mo">달</th><th colspan="2" class="gl">고객</th><th colspan="2" class="gl">넥스</th><th colspan="2" class="gl">문자</th><th rowspan="2" class="gl" title="바탕화면 이음챗(앱)으로 들어온 고객 수">앱</th></tr><tr><th class="gl">글</th><th>파일</th><th class="gl">글</th><th>파일</th><th class="gl">알림</th><th>확인</th></tr></thead><tbody>'
             + (r.months || []).map(function(m){ return '<tr><td>' + escapeHtml(String(m.month).slice(0, 4) + '-' + String(m.month).slice(4)) + '</td><td class="gl">' + n(m.고객글) + '</td><td>' + n(m.고객파일) + '</td><td class="gl">' + n(m.세무사님글) + '</td><td>' + n(m.세무사님파일) + '</td><td class="gl">' + n(m.알림문자) + '</td><td>' + n(m.확인문자) + '</td><td class="gl">' + n(m.앱으로들어옴) + '</td></tr>'; }).join('')
             + '</tbody></table><div style="font-size:12px; color:var(--muted); margin-top:4px;">앱 = 그달 바탕화면 이음챗(앱)으로 들어온 고객 수</div>' + stCardUse_(r.card);
@@ -1948,7 +1969,7 @@
     })();
     // [2026-12-24] 전자명함 쓰임 — 관리 서버가 센 달별 횟수(EumChat.js eumCardStats_)
     function stCardUse_(c){
-      var head = '<div style="font-size:12.5px; margin:12px 0 6px;">전자명함</div>';
+      var head = '<div style="font-size:12px; margin:12px 0 6px;">전자명함</div>';
       if (!c || !c.months) return head + '<div style="font-size:12px; color:#b00;">' + escapeHtml((c && c.error) || '아직 세지 않음') + '</div>';
       var T = [['qr', 'QR'], ['nfc', 'NFC'], ['desk', '책상'], ['share', '공유'], ['sms', '문자'], ['mail', '메일'], ['visit', '방문글'], ['report', '보고서'], ['etc', '그 밖']];
       var K = [['save', '저장'], ['call', '전화'], ['sms', '문자'], ['mail', '메일'], ['way', '지도'], ['room', '이음챗'], ['ask', '의뢰'], ['paper', '명함보기'], ['share', '보내기']];
@@ -1961,11 +1982,11 @@
     var ST_TOOL_WORD_ = { screen_action: '화면 일 대행', wehago: '위하고', hometax: '홈택스', wetax: '위택스', tool_search_tool_bm25: '도구 찾기', case_ledger: '사건 장부', calc_scenario: '경우(안) 계산', office_form: '관청·의뢰인 서식', lookup_nts_ruling: '예규 원문', find_tax_cases: '예규·판례 찾기', gemini_ask: '제미나이 의견', browse_tax_calculators: '계산기 분야 열기' };
     function stToolUse_(t){
       if (!t) return '';
-      if (t.error) return '<div style="font-size:12.5px; margin-top:6px; color:#b00;">도구 쓰임을 세지 못했습니다: ' + escapeHtml(t.error) + '</div>';
+      if (t.error) return '<div style="font-size:12px; margin-top:6px; color:#b00;">도구 쓰임을 세지 못했습니다: ' + escapeHtml(t.error) + '</div>';
       var zero = (t.watch || []).filter(function(w){ return !w[1]; }).map(function(w){ return ST_TOOL_WORD_[w[0]] || w[0]; });
       var some = (t.watch || []).filter(function(w){ return w[1]; }).map(function(w){ return escapeHtml(ST_TOOL_WORD_[w[0]] || w[0]) + ' ' + w[1]; });
       var top = (t.top || []).slice(0, 8).map(function(x){ return escapeHtml(x[0]) + ' ' + x[1]; }).join(' · ');
-      return '<div style="font-size:12.5px; margin-top:8px; padding-top:6px; border-top:1px solid var(--line);"><b>도구 쓰임</b> <span style="color:var(--muted);">(지난 ' + (t.days || 7) + '일 넥스 일감 ' + (t.jobs || 0) + '건)</span><br>'
+      return '<div style="font-size:12px; margin-top:8px; padding-top:6px; border-top:1px solid var(--line);"><b>도구 쓰임</b> <span style="color:var(--muted);">(지난 ' + (t.days || 7) + '일 넥스 일감 ' + (t.jobs || 0) + '건)</span><br>'
         + '부른 도구 <b>' + (t.kinds || 0) + '</b>가지' + (t.totalTools ? ' / 쓸 수 있는 ' + t.totalTools + '가지' : '') + ' · 부른 횟수 ' + (t.calls || 0) + ' · 계산기 <b>' + ((t.calc && t.calc.used) || 0) + '</b> / ' + ((t.calc && t.calc.total) || 0)
         + (some.length ? '<br>지켜보는 도구: ' + some.join(' · ') : '')
         + (zero.length ? '<br><span style="color:#b00;">한 번도 안 쓴 도구: ' + escapeHtml(zero.join(' · ')) + '</span>' : '')
@@ -1980,15 +2001,15 @@
           if (!r || r.error) throw new Error((r && r.error) || '응답 없음');
           var n = r.now || {}, o = r.base || {};
           var row = function(k, a, c, unit, goodLow){ var better = goodLow ? a < c : a > c; return '<tr><td>' + k + '</td><td style="text-align:right;">' + (r.n ? '<b>' + a + unit + '</b>' : '—') + '</td><td style="text-align:right; color:var(--muted);">' + c + unit + '</td><td style="text-align:center;">' + (r.n ? (better ? '나아짐' : (a === c ? '같음' : '⚠ 나빠짐')) : '') + '</td></tr>'; };
-          out.innerHTML = '<div style="font-size:12.5px; margin-bottom:4px;">지난 7일(' + escapeHtml(r.from || '') + '부터) 새 넥스 답 <b>' + (r.n || 0) + '개</b>' + (r.n ? '' : ' — 아직 새 답이 없습니다') + '</div>'
-            + '<table style="width:100%; border-collapse:collapse; font-size:12.5px; table-layout:fixed;"><thead><tr><th style="text-align:left;">잰 것</th><th style="text-align:right; width:22%;">지난 7일</th><th style="text-align:right; width:22%;">11-28 기준</th><th style="width:18%;"></th></tr></thead><tbody>'
+          out.innerHTML = '<div style="font-size:12px; margin-bottom:4px;">지난 7일(' + escapeHtml(r.from || '') + '부터) 새 넥스 답 <b>' + (r.n || 0) + '개</b>' + (r.n ? '' : ' — 아직 새 답이 없습니다') + '</div>'
+            + '<table style="width:100%; border-collapse:collapse; font-size:12px; table-layout:fixed;"><thead><tr><th style="text-align:left;">잰 것</th><th style="text-align:right; width:22%;">지난 7일</th><th style="text-align:right; width:22%;">11-28 기준</th><th style="width:18%;"></th></tr></thead><tbody>'
             + row('한글 음절 가운데', n.syl || 0, o.syl, '', true) + row('줄 가운데', n.lines || 0, o.lines, '', true) + row('여섯 줄 넘는 답', n.over6 || 0, o.over6, '%', true)
             + row('표가 든 답', n.table || 0, o.table, '%', true) + row('제목이 든 답', n.head || 0, o.head, '%', true) + row('내부 글자가 든 답', n.leak || 0, o.leak, '%', true)
             + '</tbody></table>'
             // [2026-12-08 넥스 답 검문] 답이 나가기 전에 GAS가 거른 결과(12-08부터 셈)
-            + (r.n ? '<div style="font-size:12.5px; margin-top:6px;">검문에 걸린 답 <b>' + (n.gate || 0) + '%</b> · 그 가운데 줄여서 내보낸 답 <b>' + (n.cut || 0) + '%</b> <span style="color:var(--muted);">(12-08부터 셈 — 하루 30%를 넘으면 아침 브리핑에 한 줄)</span></div>' : '')
+            + (r.n ? '<div style="font-size:12px; margin-top:6px;">검문에 걸린 답 <b>' + (n.gate || 0) + '%</b> · 그 가운데 줄여서 내보낸 답 <b>' + (n.cut || 0) + '%</b> <span style="color:var(--muted);">(12-08부터 셈 — 하루 30%를 넘으면 아침 브리핑에 한 줄)</span></div>' : '')
             // [2026-12-08 말하기 — 오너와 비서] 말하기로 나온 답만 따로(한도: 두 문장과 물음 하나)
-            + (r.n ? '<div style="font-size:12.5px; margin-top:4px;">말하기 답 <b>' + (n.talkN || 0) + '개</b>' + (n.talkN ? ' · 말한 문장 수 가운데 <b>' + (n.talkSent || 0) + '</b> · 두 문장 넘은 답 <b>' + (n.talkOver || 0) + '%</b>' : ' — 아직 없습니다') + '</div>' : '')
+            + (r.n ? '<div style="font-size:12px; margin-top:4px;">말하기 답 <b>' + (n.talkN || 0) + '개</b>' + (n.talkN ? ' · 말한 문장 수 가운데 <b>' + (n.talkSent || 0) + '</b> · 두 문장 넘은 답 <b>' + (n.talkOver || 0) + '%</b>' : ' — 아직 없습니다') + '</div>' : '')
             // [2026-12-23 넥스 GAS 도구 전수조사 ⑥] 도구 쓰임 — 쓸 수 있는데 안 쓰는 도구를 날마다 보게(넥스 일감에서 셈, 0원)
             + stToolUse_(r.tools);
         }).catch(function(err){ out.textContent = '성적을 모으지 못했습니다: ' + (err && err.message ? err.message : err); });
@@ -1997,7 +2018,7 @@
     // [2026-12-30 나-2] 두 답 견주기 — 서버 nx_compare. 고르시기 전에는 어느 AI의 답인지·값·시간을 서버가 보내지 않는다
     (function(){
       var b = document.getElementById('stBtnCmp'), out = document.getElementById('stCmpOut'); if (!b || !out) return;
-      var css = 'white-space:pre-wrap; overflow-wrap:anywhere; font-size:13px; line-height:1.6; max-height:420px; overflow:auto; border:1px solid var(--line); border-radius:8px; padding:10px 12px;';
+      var css = 'white-space:pre-wrap; overflow-wrap:anywhere; font-size:13.5px; line-height:1.6; max-height:420px; overflow:auto; border:1px solid var(--line); border-radius:8px; padding:10px 12px;';
       function go(p){
         Array.prototype.forEach.call(out.querySelectorAll('button'), function(x){ x.disabled = true; });
         if (!out.innerHTML) out.textContent = '불러오는 중…';
@@ -2006,23 +2027,23 @@
       }
       function res(k){
         var s = k.res; if (!s) return '';
-        return '<div style="font-size:12.5px; margin:2px 0 6px 12px;">값싼 AI(' + escapeHtml(s.mB) + ')가 못하지 않은 것 <b>' + (s.cheap + s.same) + '/' + s.n + '건</b> (더 나음 ' + s.cheap + ' · 비슷 ' + s.same + ') · 지금 AI(' + escapeHtml(s.mA) + ')가 나음 ' + s.now + ' · 둘 다 못 씀 ' + s.bad
+        return '<div style="font-size:12px; margin:2px 0 6px 12px;">값싼 AI(' + escapeHtml(s.mB) + ')가 못하지 않은 것 <b>' + (s.cheap + s.same) + '/' + s.n + '건</b> (더 나음 ' + s.cheap + ' · 비슷 ' + s.same + ') · 지금 AI(' + escapeHtml(s.mA) + ')가 나음 ' + s.now + ' · 둘 다 못 씀 ' + s.bad
           + '<br>한 건 값 ' + s.wonA + '원 → ' + s.wonB + '원' + (s.numA || s.numB ? ' · 근거를 찾지 못한 금액 ' + s.numA + '번 → ' + s.numB + '번' : '')
           + (s.why || []).map(function(w){ return '<br>· ' + escapeHtml(w); }).join('') + '</div>';
       }
       function draw(r){
-        var it = r.item, h = '<div style="font-size:12.5px; margin-bottom:6px;">' + (r.on ? '<b>켜져 있음</b> — 실제로 한 일을 모아 다른 AI에게도 시켜 봅니다' : '<b>꺼져 있음</b> — 돈이 들지 않습니다') + ' · 쓴 돈 ' + Number(r.won).toLocaleString() + '원 / ' + Number(r.max).toLocaleString() + '원'
-          + (r.full ? ' · 한도에 닿아 더 묻지 않습니다' : '') + '</div>' + (r.stop ? '<div style="font-size:12.5px; color:#b00; margin-bottom:6px;">멈춤: ' + escapeHtml(r.stop) + '</div>' : '') + (r.err ? '<div style="font-size:12px; color:var(--muted); margin-bottom:6px;">마지막 오류: ' + escapeHtml(r.err) + '</div>' : '');
-        if (it) h += '<div style="border-top:1px solid var(--line); padding-top:8px;"><div style="font-size:13px;"><b>' + escapeHtml(it.kind) + '</b>' + (it.who ? ' · ' + escapeHtml(it.who) : '') + ' <span style="color:var(--muted);">남은 것 ' + r.wait + '건</span></div>'
+        var it = r.item, h = '<div style="font-size:12px; margin-bottom:6px;">' + (r.on ? '<b>켜져 있음</b> — 실제로 한 일을 모아 다른 AI에게도 시켜 봅니다' : '<b>꺼져 있음</b> — 돈이 들지 않습니다') + ' · 쓴 돈 ' + Number(r.won).toLocaleString() + '원 / ' + Number(r.max).toLocaleString() + '원'
+          + (r.full ? ' · 한도에 닿아 더 묻지 않습니다' : '') + '</div>' + (r.stop ? '<div style="font-size:12px; color:#b00; margin-bottom:6px;">멈춤: ' + escapeHtml(r.stop) + '</div>' : '') + (r.err ? '<div style="font-size:12px; color:var(--muted); margin-bottom:6px;">마지막 오류: ' + escapeHtml(r.err) + '</div>' : '');
+        if (it) h += '<div style="border-top:1px solid var(--line); padding-top:8px;"><div style="font-size:13.5px;"><b>' + escapeHtml(it.kind) + '</b>' + (it.who ? ' · ' + escapeHtml(it.who) : '') + ' <span style="color:var(--muted);">남은 것 ' + r.wait + '건</span></div>'
           + '<div style="' + css + ' max-height:140px; margin:6px 0; color:var(--muted);">' + escapeHtml(it.ask) + '</div>'
           + '<div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap:8px;"><div><b>가</b><div id="stCmpA" style="' + css + '">' + escapeHtml(it.a) + '</div></div><div><b>나</b><div id="stCmpB" style="' + css + '">' + escapeHtml(it.b) + '</div></div></div>'
           + '<input type="text" id="stCmpWhy" maxlength="300" placeholder="까닭 한 줄(안 적으셔도 됩니다)" aria-label="까닭 한 줄" style="width:100%; box-sizing:border-box; margin:8px 0;">'
           + '<div style="display:flex; flex-wrap:wrap; gap:6px;">' + [['a', '가가 낫다'], ['b', '나가 낫다'], ['same', '비슷하다'], ['bad', '둘 다 못 쓴다']].map(function(x){ return '<button type="button" class="ghost-btn" data-cmpv="' + x[0] + '">' + x[1] + '</button>'; }).join('') + '</div></div>';
-        else h += (r.kinds || []).map(function(k){ return '<div style="font-size:12.5px;">· ' + escapeHtml(k.n) + ' — 모은 것 ' + k.got + '/' + k.want + '건 · 고르실 것 ' + k.ready + ' · 고르신 것 ' + k.judged + (k.seen && k.seen.num ? ' · 금액·주민번호가 있어 뺀 일 ' + k.seen.num + '/' + (k.seen.num + k.seen.fit) + '번' : '') + '</div>' + res(k); }).join('')
+        else h += (r.kinds || []).map(function(k){ return '<div style="font-size:12px;">· ' + escapeHtml(k.n) + ' — 모은 것 ' + k.got + '/' + k.want + '건 · 고르실 것 ' + k.ready + ' · 고르신 것 ' + k.judged + (k.seen && k.seen.num ? ' · 금액·주민번호가 있어 뺀 일 ' + k.seen.num + '/' + (k.seen.num + k.seen.fit) + '번' : '') + '</div>' + res(k); }).join('')
           + '<div style="display:flex; flex-wrap:wrap; gap:6px; margin-top:8px;">' + (r.wait ? '<button type="button" class="ghost-btn" data-cmpdo="next">고르기(' + r.wait + '건)</button>' : '')
           + (r.on && !r.stop ? '<button type="button" class="ghost-btn" data-cmpdo="stop">끄기</button>' : '<button type="button" class="ghost-btn" data-cmpdo="start">' + (r.stop ? '다시 시작' : '켜기(모두 합쳐 1만 원까지)') + '</button>') + '</div>'
           + '<div class="nx-help" style="margin-top:6px;">어느 답이 어느 AI의 것인지는 한 종류를 모두 고르신 뒤에 보여 드립니다. 고르셔도 쓰는 AI가 저절로 바뀌지는 않습니다. 금액·주민번호를 읽는 일은 견주지 않습니다(밤 내부검토서와 판단 시험 한 건만 예외).</div>';
-        out.innerHTML = h + '<div id="stCmpMsg" style="font-size:12.5px; color:#b00; margin-top:6px;"></div>';
+        out.innerHTML = h + '<div id="stCmpMsg" style="font-size:12px; color:#b00; margin-top:6px;"></div>';
         Array.prototype.forEach.call(out.querySelectorAll('[data-cmpv]'), function(x){ x.addEventListener('click', function(){ go({ do: 'pick', id: it.id, v: x.getAttribute('data-cmpv'), why: document.getElementById('stCmpWhy').value }); }); });
         Array.prototype.forEach.call(out.querySelectorAll('[data-cmpdo]'), function(x){ x.addEventListener('click', function(){ go({ do: x.getAttribute('data-cmpdo') }); }); });
       }
@@ -2376,7 +2397,13 @@
         callGas('ai_clear_bugs', {}).then(loadBugs);
       });
     });
-    layout.addEventListener('change', function(){ nxSetLayoutOverride_(layout.value); refresh(); });
+    var nt = document.getElementById('settingsNotify'), okN = 'Notification' in window;
+    nt.checked = okN && Notification.permission === 'granted' && nxLs_('nxNotifyOn') === '1'; nt.disabled = !okN;
+    nt.addEventListener('change', function(){
+      if (!nt.checked){ nxLs_('nxNotifyOn', '0'); return; }
+      Notification.requestPermission().then(function(p){ var ok = p === 'granted'; nt.checked = ok; nxLs_('nxNotifyOn', ok ? '1' : '0'); showToast(ok ? '윈도 알림을 켰습니다(이 기기).' : '브라우저가 알림을 막고 있습니다. 주소줄 왼쪽 자물쇠에서 알림을 허용해 주세요.', ok ? 'success' : 'warning'); });
+    });
+    layout.addEventListener('change', function(){ nxSetLayoutOverride_(layout.value, turn.checked); refresh(); });
     document.addEventListener('nx-layout-change', refresh);
     document.addEventListener('nx-cover-change', refresh);
     window.addEventListener('resize', function(){ clearTimeout(refresh._t); refresh._t = setTimeout(refresh, 300); }); // [2026.11.28] 창 크기 줄이 팝업 크기를 바꿀 때마다 따라오게

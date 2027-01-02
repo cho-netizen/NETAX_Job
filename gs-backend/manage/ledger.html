@@ -22,6 +22,20 @@
   </div>
 </div>
 <script>
+  // [2027-01-02] 탭 줄에서 keep만 남기고 나머지를 「name ▾」로 접는다 — 단추는 그대로 옮기기만 하므로 누르는 일·넥스가 누르는 길은 같다
+  function lgFold_(bar, keep, name){
+    if (!bar || !(window.cdDesk_ && window.cdDesk_())) return; var f = bar.querySelector('.nx-fold');
+    if (!f){ f = document.createElement('span'); f.className = 'nx-fold'; f.innerHTML = '<button type="button" class="nx-tab nx-fb"></button><span class="nx-fp"></span>';
+      f.firstChild.addEventListener('click', function(e){ e.stopPropagation(); f.classList.toggle('open'); });
+      document.addEventListener('click', function(){ f.classList.remove('open'); });
+      bar.addEventListener('click', function(){ setTimeout(mark, 0); setTimeout(mark, 400); }); }
+    var fb = f.firstChild, fp = f.lastChild;
+    Array.prototype.slice.call(bar.querySelectorAll('button')).forEach(function(b){ if (b === fb) return; if (keep.indexOf(b) !== -1) bar.appendChild(b); else fp.appendChild(b); });
+    keep.forEach(function(b){ if (b) bar.appendChild(b); }); bar.appendChild(f);
+    function mark(){ var on = fp.querySelector('.active, .on'); fb.textContent = (on ? name + ': ' + on.childNodes[0].textContent.trim() : name) + ' ▾'; fb.classList.toggle('active', !!on); }
+    mark(); setTimeout(mark, 300);
+  }
+
   // [2026.10.31 처리개요 도구 정리 — 세무사님 "나안으로 가자"·"권장안대로 고치라고"] 사건 장부를 처리개요 "GAS 도구" 칸에서 메뉴의 한 화면으로 옮겼다
   //  (세무사님 "처리개요는 말 그대로 개요잖아 요약이잖아"). 반영 현황표·판단 재료·칸 값 고치기도 이 화면 안으로. 장부 코드는 처리개요에 있던 그대로(같은 서버 입구 — 넥스도 같은 장부)
   var lgSelectedId = '';
@@ -63,6 +77,7 @@
     // 단추에 붙은 옛 리스너를 버리려고 단추를 새것으로 바꾼다(사건을 바꿔 고를 때마다 한 번만 붙게)
     ['chLedgerBtn', 'chGasStatusBtn', 'chGasFactsBtn', 'chGasFixBtn', 'chFactMapBtn', 'chDocFindBtn', 'chIssueBundleBtn'].forEach(function(id){ var b = document.getElementById(id); if (b){ var nb = b.cloneNode(true); b.parentNode.replaceChild(nb, b); } });
     var body = document.getElementById('lgBody'); body.innerHTML = '';
+    lgFold_(document.getElementById('lgToolTabs'), ['chLedgerBtn', 'chGasFixBtn'].map(function(i){ return document.getElementById(i); }), '점검 도구');
     lgBindTools_(c, body);
     // 장부를 고치면 위 📒 사건 장부 띠(처리개요·세액계산과 같은 수)를 다시 읽는다
     window.chGasReloadNow_ = function(){ if (typeof window.nxLedgerStripRefresh_ === 'function') window.nxLedgerStripRefresh_(caseId); };
@@ -83,13 +98,13 @@
       body.setAttribute('data-lg-tab', ''); body.innerHTML = '<div class="log-empty">반영 현황표 만드는 중…</div>';
       callGas('case_proc', { caseId: c.id, step: 'status', by: '세무사님' }).then(function(r){
         if (!r || r.error || !Array.isArray(r.rows)){ body.innerHTML = '<div class="log-empty">현황표를 만들지 못했습니다: ' + esc((r && r.error) || '응답 없음') + '</div>'; return; }
-        body.innerHTML = '<div style="overflow-x:auto;"><table class="ch-gas-table" style="border-collapse:collapse; font-size:12.5px; white-space:nowrap;"><tr><th style="text-align:left;padding:3px 8px;">구분</th><th style="text-align:left;padding:3px 8px;">항목</th><th style="text-align:left;padding:3px 8px;">상태</th><th style="text-align:left;padding:3px 8px;">값·출처</th></tr>' +
+        body.innerHTML = '<div style="overflow-x:auto;"><table class="ch-gas-table" style="border-collapse:collapse; font-size:12px; white-space:nowrap;"><tr><th style="text-align:left;padding:3px 8px;">구분</th><th style="text-align:left;padding:3px 8px;">항목</th><th style="text-align:left;padding:3px 8px;">상태</th><th style="text-align:left;padding:3px 8px;">값·출처</th></tr>' +
           r.rows.map(function(x){ return '<tr>' + x.slice(0, 4).map(function(v, i){ return '<td style="padding:3px 8px; border-top:1px solid var(--line);' + (i === 3 ? ' max-width:420px; overflow-x:auto;' : '') + '" title="' + esc(v) + '">' + esc(v) + '</td>'; }).join('') + '</tr>'; }).join('') + '</table></div>';
       }).catch(function(e){ body.innerHTML = '<div class="log-empty">현황표를 만들지 못했습니다: ' + esc(e && e.message || e) + '</div>'; });
     });
     // [2026.11.04] 넥스만 쓰던 도구 셋(사실 지도·서류 다시 뒤지기·쟁점 묶음)을 세무사님도 누르게 — 공통원칙 "넥스만 쓸 수 있는 GAS 도구가 있으면 1단계가 덜 된 것". 서버는 넥스와 같은 함수(case_proc factMap·docFind·issueBundle)
     var lgCell_ = function(t, w){ return '<td style="padding:3px 8px; border-top:1px solid var(--line); max-width:' + (w || 260) + 'px; overflow-x:auto; white-space:nowrap;" title="' + esc(t) + '">' + esc(t) + '</td>'; };
-    var lgTbl_ = function(head, rows){ return '<div style="overflow-x:auto;"><table style="border-collapse:collapse; font-size:12.5px; white-space:nowrap; margin-top:4px;"><tr>' + head.map(function(x){ return '<th style="text-align:left;padding:3px 8px;">' + esc(x) + '</th>'; }).join('') + '</tr>' + rows + '</table></div>'; };
+    var lgTbl_ = function(head, rows){ return '<div style="overflow-x:auto;"><table style="border-collapse:collapse; font-size:12px; white-space:nowrap; margin-top:4px;"><tr>' + head.map(function(x){ return '<th style="text-align:left;padding:3px 8px;">' + esc(x) + '</th>'; }).join('') + '</tr>' + rows + '</table></div>'; };
     var lgFail_ = function(what, r){ body.innerHTML = '<div class="log-empty">' + what + ' 못 했습니다: ' + esc((r && (r.error || r.오류)) || '응답 없음') + '</div>'; };
     document.getElementById('chFactMapBtn').addEventListener('click', function(){
       if (!tokOk()) return;
@@ -97,7 +112,7 @@
       callGas('case_proc', { caseId: c.id, step: 'factMap', by: '세무사님' }).then(function(r){
         if (!r || r.error || !r.ok) return lgFail_('사실 지도를 그리지', r);
         var g = r.고리 || {}, m = r.지표 || {}, blank = r.빈칸 || [], diff = r.어긋남 || [];
-        var h = '<div style="font-size:12.5px;"><div style="display:flex; gap:14px; flex-wrap:wrap;">'
+        var h = '<div style="font-size:12px;"><div style="display:flex; gap:14px; flex-wrap:wrap;">'
           + '<span>빈 칸 <b>' + esc(g.빈칸 != null ? g.빈칸 : blank.length) + '</b></span><span>서류 있음 <b>' + esc(g.서류있음 || 0) + '</b></span><span>다시 뒤질 후보 <b>' + esc(g.다시뒤져후보 || 0) + '</b></span><span>여쭐 것 <b>' + esc(g.묻기로 || 0) + '</b></span>'
           + Object.keys(m).map(function(k){ return '<span>' + esc(k.replace(/^②-\d\s*/, '')) + ' <b>' + esc(m[k]) + '</b></span>'; }).join('') + '</div>';
         h += blank.length ? lgTbl_(['칸', '내용', '찾을 서류', '이 사건에 있는 파일'], blank.map(function(x){ return '<tr>' + lgCell_(x.칸, 180) + lgCell_(x.글, 320) + lgCell_(x.찾을서류, 200) + lgCell_(Array.isArray(x.이사건에있는파일) ? x.이사건에있는파일.join(', ') : x.이사건에있는파일, 260) + '</tr>'; }).join('')) : '<div class="log-empty">빈 칸 없음</div>';
@@ -107,7 +122,7 @@
     });
     document.getElementById('chDocFindBtn').addEventListener('click', function(){
       if (!tokOk()) return;
-      body.innerHTML = '<form id="lgDocFindForm" style="display:flex; gap:6px; flex-wrap:wrap; align-items:center; font-size:12.5px;">'
+      body.innerHTML = '<form id="lgDocFindForm" style="display:flex; gap:6px; flex-wrap:wrap; align-items:center; font-size:12px;">'
         + '<label>서류 이름 <input id="lgDfFile" type="text" style="width:24ch;" required></label>'
         + '<label>찾을 것 <select id="lgDfWant"><option value="keyword">낱말</option><option value="date">날짜</option><option value="amount">금액</option></select></label>'
         + '<label>낱말 <input id="lgDfKw" type="text" style="width:14ch;"></label>'
@@ -120,7 +135,7 @@
         callGas('case_proc', { caseId: c.id, step: 'docFind', by: '세무사님', file: document.getElementById('lgDfFile').value.trim(), want: want, keyword: kw }).then(function(r){
           if (!r || r.error || r.오류 || !r.ok){ out.innerHTML = '<div class="log-empty">찾지 못했습니다: ' + esc((r && (r.error || r.오류)) || '응답 없음') + '</div>'; return; }
           var cand = r.후보 || [];
-          out.innerHTML = '<div style="font-size:12.5px;">' + esc(r.파일 || '') + ' — 찾음 ' + esc(r.찾음 || cand.length) + (r.안내 ? ' · ' + esc(r.안내) : '') + '</div>'
+          out.innerHTML = '<div style="font-size:12px;">' + esc(r.파일 || '') + ' — 찾음 ' + esc(r.찾음 || cand.length) + (r.안내 ? ' · ' + esc(r.안내) : '') + '</div>'
             + (cand.length ? lgTbl_(['값', '쪽', '판독', '앞뒤'], cand.map(function(x){ return '<tr>' + lgCell_(x.값, 180) + lgCell_(x.쪽, 50) + lgCell_(x.판독, 120) + lgCell_(x.앞뒤, 380) + '</tr>'; }).join('')) : '');
         }).catch(function(e){ out.innerHTML = '<div class="log-empty">찾지 못했습니다: ' + esc(nxErrText_(e)) + '</div>'; });
       });
@@ -132,7 +147,7 @@
         if (!r || r.error || !r.ok) return lgFail_('질문 목록을 읽지', r);
         var qs = r.질문목록 || [];
         if (!qs.length){ body.innerHTML = '<div class="log-empty">남은 질문 없음</div>'; return; }
-        body.innerHTML = '<div style="font-size:12.5px;">질문을 누르면 그 쟁점의 후보·묶음을 보여 드립니다</div>' + lgTbl_(['질문', '묶음'], qs.map(function(q){ return '<tr class="lg-ib-row" data-id="' + esc(q.id) + '" style="cursor:pointer;" tabindex="0">' + lgCell_(q.질문, 480) + lgCell_(q.묶음있음 ? '있음' : '—', 60) + '</tr>'; }).join('')) + '<div id="lgIbOut" style="margin-top:8px;"></div>';
+        body.innerHTML = '<div style="font-size:12px;">질문을 누르면 그 쟁점의 후보·묶음을 보여 드립니다</div>' + lgTbl_(['질문', '묶음'], qs.map(function(q){ return '<tr class="lg-ib-row" data-id="' + esc(q.id) + '" style="cursor:pointer;" tabindex="0">' + lgCell_(q.질문, 480) + lgCell_(q.묶음있음 ? '있음' : '—', 60) + '</tr>'; }).join('')) + '<div id="lgIbOut" style="margin-top:8px;"></div>';
         var open = function(id){
           var out = document.getElementById('lgIbOut');
           out.innerHTML = '<div class="log-empty">쟁점 묶는 중…</div>';
@@ -140,7 +155,7 @@
             if (!x || x.error || !x.ok){ out.innerHTML = '<div class="log-empty">묶지 못했습니다: ' + esc((x && x.error) || '응답 없음') + '</div>'; return; }
             var show = function(v){ return v == null || v === '' ? '—' : (typeof v === 'string' ? v : JSON.stringify(v)); };
             var cand = Array.isArray(x.후보) ? x.후보 : [];
-            out.innerHTML = '<div style="font-size:12.5px; border-left:3px solid var(--line); padding-left:8px;"><div><b>' + esc(x.질문 || '') + '</b></div>'
+            out.innerHTML = '<div style="font-size:12px; border-left:3px solid var(--line); padding-left:8px;"><div><b>' + esc(x.질문 || '') + '</b></div>'
               + (x.자세히 ? '<div style="color:var(--sub);">' + esc(show(x.자세히)) + '</div>' : '')
               + (cand.length ? lgTbl_(['후보'], cand.map(function(v){ return '<tr>' + lgCell_(show(v), 520) + '</tr>'; }).join('')) : '')
               + '<div style="margin-top:4px;">쟁점 묶음: ' + esc(show(x.쟁점묶음)) + '</div>'
@@ -221,7 +236,7 @@
         if (r && /사건을 찾지 못했습니다/.test(String(r.error || ''))){ body.innerHTML = '<div class="log-empty">새 사건을 서버에 만드는 중입니다(폴더·장부 준비) — 잠시 뒤 [장부]를 다시 누르세요</div>'; return; } // [2026-11-13 3차 5]
         if (!r || r.error || !r.ok){ body.innerHTML = '<div class="log-empty">장부를 읽지 못했습니다: ' + esc((r && r.error) || '응답 없음') + '</div>'; return; }
         var rows = r.줄 || [], sum = r.요약 || {};
-        var h = '<div style="font-size:12.5px;">';
+        var h = '<div style="font-size:12px;">';
         // [2026.11.01] 장부 요약 두 겹 — 맨 위 머리줄 장부 띠와 같은 셈을 여기서 또 보여 줘 겹쳤다. 여기엔 단추만 두고, 줄 수·마지막 때는 「칸 장부」 탭 현황 줄로 옮긴다
         h += '<div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">'
           + '<button type="button" id="chLgCalc" class="ghost-btn" title="장부의 확정·추정 줄로 세액계산기를 돌려 사건에 저장합니다. 물어볼 것이 남아도 막지 않고, 빈 칸과 추정은 결과에 적습니다">장부로 세액계산</button>'
@@ -246,7 +261,7 @@
           + lgTb('files', '모은 것', 0, '파일 ' + (kb && kb.files || []).length + '개 · 사실 ' + (ks.사실 || 0) + '건' + (kp && (kp.사실 || 0) !== (ks.사실 || 0) ? ' (전 ' + (kp.사실 || 0) + ')' : ''))
           + lgTb('groups', '맞대기', nSt('맞대기:', /^미결$/), '서류끼리 갈림 ' + nSt('맞대기:', /^미결$/) + ' · 서류마다 다름 ' + nSt('맞대기:', /^서로 다름/) + ' · 판정 ' + nSt('맞대기:', /^판정됨$/) + ' · 일치 ' + nSt('맞대기:', /^일치$/) + ' · 서류 1종 ' + nSt('맞대기:', /^단독$/))
           + lgTb('links', '칸으로 간 길', nSt('칸:', /^서류와 다름|^서류 값과 다름/), '다름 ' + nSt('칸:', /^서류와 다름|^서류 값과 다름/) + ' · 서류에 없는 값 ' + nSt('칸:', /^서류에 없는 값|^추정\(서류에 없음/) + ' · 서류와 같음 ' + nSt('칸:', /^서류와 일치|^서류 1/) + ' · 세무사님 값 ' + nSt('칸:', /^세무사님/))
-          + lgTb('rows', '칸 장부', sum.물어볼것, (sum.전체 || 0) + '줄 · 물어볼 것 ' + (sum.물어볼것 || 0) + ' · 증빙 받을 것 ' + (sum.증빙받을것 || 0) + ' · 추정 ' + (sum.추정 || 0) + ' · 확정 ' + (sum.확정 || 0) + (sum.at ? ' · 마지막 ' + sum.at : ''))
+          + lgTb('rows', '사실', sum.물어볼것, (sum.전체 || 0) + '줄 · 물어볼 것 ' + (sum.물어볼것 || 0) + ' · 증빙 받을 것 ' + (sum.증빙받을것 || 0) + ' · 추정 ' + (sum.추정 || 0) + ' · 확정 ' + (sum.확정 || 0) + (sum.at ? ' · 마지막 ' + sum.at : ''))
           + (r.물건 && r.물건.ok ? lgTb('obj', '물건', (r.물건.요약 || {}).소재지모름, (r.물건.요약 || {}).줄 + '줄 · 소재지 모름 ' + ((r.물건.요약 || {}).소재지모름 || 0) + ' · 주택 수 모름 ' + (((r.물건.요약 || {}).주택수 || {}).모름 || 0)) : '')
           + lgTb('fam', '가족', 0, '고객(가족) 지도 — 사람 · 지난 이전(증여·상속·양도 건별) · 시간줄 · 잇기 계산 · 미래 계획(같은 고객 사건이 함께 씀)')
           + (fl ? lgTb('tools', '도구', 0, '공부 조회 ' + (fb0.공부 || 0) + '필지 · 추정 ' + (fb0.추정 || 0) + '칸 · 시험 계산 · 세목 비교') : '')
@@ -258,7 +273,7 @@
           var OWNK = { 세무사님: '세무사님', 넥스: '넥스', 서류: '서류', 규칙: 'GAS', 추정: '추정', 계산: '계산', 가설: '의뢰서 등', 질문: '' };
           var fh = '<div data-lg-sec="flow" style="display:none; margin-top:8px;">';
           fh += '<div><b class="nx-l3" style="display:inline-block; margin:6px 6px 4px 0;">마지막 장부 적기</b> <span style="color:var(--sub);">' + (lastR ? esc(lastR.at) + (lastR.why ? ' · ' + esc(lastR.why) : '') + ' → ' + esc((lastR.diff || []).length ? lastR.diff.join(' · ') : '바뀐 것 없음') : '아직 적은 적이 없습니다 — 서류 읽기·칸 채우기를 누르거나, 사건 폴더에 서류가 들어오거나, 화면에서 사건개요·처리방향을 저장하면 적습니다') + '</span></div>';
-          if (lastR && (lastR.rounds || []).length > 1) fh += '<div style="color:var(--sub); font-size:11.5px; margin-top:2px;">그 전: ' + lastR.rounds.slice(0, -1).reverse().slice(0, 4).map(function(x){ return esc(x.at) + ' ' + esc(x.why || '') + ' → ' + esc((x.diff || []).join(' · ') || '바뀐 것 없음'); }).join(' / ') + '</div>';
+          if (lastR && (lastR.rounds || []).length > 1) fh += '<div style="color:var(--sub); font-size:12px; margin-top:2px;">그 전: ' + lastR.rounds.slice(0, -1).reverse().slice(0, 4).map(function(x){ return esc(x.at) + ' ' + esc(x.why || '') + ' → ' + esc((x.diff || []).join(' · ') || '바뀐 것 없음'); }).join(' / ') + '</div>';
           var hy = fl.가설 || [];
           fh += '<div style="margin-top:8px;"><b class="nx-l3" style="display:inline-block; margin:6px 6px 4px 0;">가설</b> <span style="color:var(--sub);">의뢰서·상담 메모·대화가 말한 것 ' + esc(hy.length) + '건' + (fl.가설때 ? ' · ' + esc(fl.가설때) : '') + ' — 서류가 아니라서 계산 칸에 넣지 않고, 사건개요·확보할 증빙·질문의 출발점으로만 씁니다</span>'
             + (hy.length ? tbl(['항목', '값', '말한 곳', '뽑은 이'], hy.map(function(x){ return '<tr>' + cell(x.f, 70) + cell(x.v, 320) + cell((x.srcs || []).join(', '), 260) + cell(x.by === '넥스' ? '넥스 판단' : 'GAS 규칙', 90, x.by === '넥스' ? ' color:#7a5c14;' : ' color:var(--sub);') + '</tr>'; }).join('')) : '<div class="log-empty">의뢰서·메모에서 뽑은 가설이 없습니다</div>') + '</div>';
@@ -382,11 +397,11 @@
             if (x.pic) act += '<button type="button" class="ghost-btn sm" data-lg-pic="' + esc(x.path) + '" title="서류 원본의 그 자리를 여기서 봅니다">🔍 그 자리</button> ';
             if (st === '물어볼것' || st === '증빙받을것' || st === '추정'){
               (x.cands || []).forEach(function(cd, i){ act += '<button type="button" class="ghost-btn sm" data-lg-pick="' + esc(x.path) + '" data-lg-v="' + esc(typeof cd.v === 'object' ? JSON.stringify(cd.v) : String(cd.v)) + '" title="' + esc(cd.src || '') + '">' + esc(cd.값 || String(cd.v)) + '</button> '; });
-              act += '<input type="text" data-lg-in="' + esc(x.path) + '" placeholder="값" style="width:120px; font-size:11.5px;"> <button type="button" class="ghost-btn sm" data-lg-set="' + esc(x.path) + '">넣기</button> ';
+              act += '<input type="text" data-lg-in="' + esc(x.path) + '" placeholder="값" style="width:120px; font-size:12px;"> <button type="button" class="ghost-btn sm" data-lg-set="' + esc(x.path) + '">넣기</button> ';
               act += '<button type="button" class="ghost-btn sm" data-lg-dec="보류" data-lg-path="' + esc(x.path) + '" title="진행하되 종합검토서 확인 필요 사항에">보류</button> <button type="button" class="ghost-btn sm" data-lg-dec="무시" data-lg-path="' + esc(x.path) + '">무시</button>';
               if (st === '추정') act += ' <button type="button" class="ghost-btn sm" data-lg-dec="확인" data-lg-path="' + esc(x.path) + '" title="이 값을 확정으로">확인</button>';
             } else {
-              act += '<input type="text" data-lg-in="' + esc(x.path) + '" placeholder="새 값" style="width:120px; font-size:11.5px;"> <button type="button" class="ghost-btn sm" data-lg-set="' + esc(x.path) + '">고치기</button>';
+              act += '<input type="text" data-lg-in="' + esc(x.path) + '" placeholder="새 값" style="width:120px; font-size:12px;"> <button type="button" class="ghost-btn sm" data-lg-set="' + esc(x.path) + '">고치기</button>';
               if (x.histN > 0) act += ' <button type="button" class="ghost-btn sm" data-lg-undo="' + esc(x.path) + '" title="마지막 고침을 되돌립니다">↩</button>';
             }
             // [2026.10.29 장부 하나로] 칸 ↔ 서류 사실 — 이 칸 값과 같은 값을 말한 사실(fx)과 같은 뜻인데 값이 다른 사실(fk). 누르면 그 사실들
@@ -404,7 +419,7 @@
           : c.세목 === 'inheritance' ? [['기준일', '기준일(상속개시일)'], ['i.realEstateAmount', '부동산 등 재산 평가액'], ['i.financialAmount', '금융재산(예금·적금·보험금·주식·채권 등 금융회사 취급분 — 상증령 §19①)'], ['i.debtAmount', '채무'], ['i.duesAmount', '공과금'], ['i.funeralAmount', '장례비'], ['i.nicheAmount', '봉안시설·자연장지 비용'], ['i.isSpouse', '배우자 있음(예·아니오)'], ['i.childCount', '자녀 수'], ['i.heirCount', '상속인 수'], ['i.priorGiftHeirAmount', '상속인에게 한 10년 내 증여'], ['i.priorGiftOtherAmount', '상속인 아닌 사람에게 한 5년 내 증여'], ['i.appraisalFeeAmount', '감정평가수수료']]
           : PATHS;
         var opts = PATHS_ADD.map(function(p){ return '<option value="' + esc(p[0]) + '">' + esc(p[1]) + '</option>'; }).join('');
-        h += '<div style="margin-top:8px; display:flex; gap:6px; flex-wrap:wrap; align-items:center;"><b>줄 더하기</b><select title="더할 칸" id="chLgPath">' + opts + '</select><input title="다른 칸 경로" id="chLgPathFree" type="text" placeholder="다른 칸 경로" style="width:140px;"><input title="값" id="chLgVal" type="text" placeholder="값" style="width:180px;"><label style="font-size:11.5px;"><input type="checkbox" id="chLgEst"> 추정치</label><button type="button" id="chLgAdd" class="ghost-btn">넣기</button></div>';
+        h += '<div style="margin-top:8px; display:flex; gap:6px; flex-wrap:wrap; align-items:center;"><b>줄 더하기</b><select title="더할 칸" id="chLgPath">' + opts + '</select><input title="다른 칸 경로" id="chLgPathFree" type="text" placeholder="다른 칸 경로" style="width:140px;"><input title="값" id="chLgVal" type="text" placeholder="값" style="width:180px;"><label style="font-size:12px;"><input type="checkbox" id="chLgEst"> 추정치</label><button type="button" id="chLgAdd" class="ghost-btn">넣기</button></div>';
         h += '<div class="nx-help">세무사님이 넣은 값은 넥스·서류가 바꾸지 못합니다. 모든 고침은 기록(누가·언제·전 값 → 후 값)으로 남고 ↩로 되돌릴 수 있습니다.</div>';
         h += '</div>'; // ④ 칸 장부 끝
         // [2026.10.29 계획서 3판] ⑤ 도구 — 세무사님 원문(10-29) "gas는 전체가 하나의 틀에 박힌 도구가 아니라 하나하나가 별도의 도구일 뿐이라고!" /
@@ -417,7 +432,7 @@
           th5 += '<div><b class="nx-l3" style="display:inline-block; margin:6px 6px 4px 0;">공부 조회</b> <span style="color:var(--sub);">지금 있는 조회 도구로 필지마다 공부 사실을 가져와 장부에 남깁니다(확보자료 PDF도). 서류 없이 의뢰서에 소재지만 있어도 됩니다. 새 필지가 생기면 GAS가 한 바퀴 때 스스로도 조회합니다</span></div>';
           th5 += tbl(['조회할 필지', '어디서 나온 소재지', '조회', ''], tg.length ? tg.map(function(t){ return '<tr>' + cell(t.소재지, 300) + cell(t.어디서, 300, ' color:var(--sub);') + cell(t.조회함 ? '✓ 함' : '아직', 60, t.조회함 ? '' : ' color:#a60;') + '<td style="padding:3px 8px; border-top:1px solid var(--line);"><button type="button" class="ghost-btn sm" data-lk-loc="' + esc(t.소재지) + '">조회</button></td></tr>'; }).join('') : '<tr><td colspan="4" style="padding:3px 8px; color:var(--sub);">장부 소재지·개요 물건·의뢰서 가설에 필지가 없습니다 — 아래에 소재지를 적어 조회하세요</td></tr>');
           th5 += '<div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center; margin-top:6px;"><input id="chLkLoc" type="text" placeholder="소재지(비우면 위 필지 전부)" style="width:280px;">'
-            + LK_WHAT.map(function(w){ return '<label style="font-size:11.5px; white-space:nowrap;"><input type="checkbox" data-lk-what="' + esc(w) + '"> ' + esc(w) + '</label>'; }).join('')
+            + LK_WHAT.map(function(w){ return '<label style="font-size:12px; white-space:nowrap;"><input type="checkbox" data-lk-what="' + esc(w) + '"> ' + esc(w) + '</label>'; }).join('')
             + '<button type="button" id="chLkGo" class="ghost-btn" title="고른 항목만 조회합니다 — 아무것도 고르지 않으면 매매사례를 뺀 전부">조회</button></div>';
           th5 += '<div style="margin-top:8px;"><b class="nx-l3" style="display:inline-block; margin:6px 6px 4px 0;">공부 사실</b> <span style="color:var(--sub);">' + esc(pubs.length) + '필지 — 조회한 결과 그대로(값은 계산 칸을 덮지 않고, 토지 면적·지목만 빈 칸이면 채웁니다)</span>'
             + (pubs.length ? pubs.map(function(p){ return '<div style="margin-top:4px;"><span style="font-weight:600;">' + esc(p.소재지) + '</span> <span style="color:var(--sub);">— ' + esc([p.지역, p.어디서, p.때, p.누가 ? p.누가 + ' 조회' : ''].filter(Boolean).join(' · ')) + '</span>'
@@ -477,7 +492,7 @@
                 th6 += '<div style="margin-top:4px; color:var(--sub);">' + esc(g) + ' ' + esc(byTax[g].length) + '개</div>' + tbl(['번호', '세목', '물으신 것', '답', '이어진 쟁점·계산', '상태·누가', ''], byTax[g].map(function(x){
                   var st = x.상태 || '답 안 함';
                   // [2026.11.01 종합 컨설팅 점검] 문의 → 이어진 쟁점·권고·계산 저장본을 한 줄에서 따라가게(넥스가 links·calc로 잇는 것)
-                  var tie = tieNames(x).concat((x.저장본 || []).map(function(s){ return '계산 ' + (s.이름 || s.id) + (s.최종세액 != null ? ' ' + Number(s.최종세액).toLocaleString('ko-KR') + '원' : ''); }));
+                  var tie = tieNames(x).concat((x.저장본 || []).map(function(s){ return '계산 ' + (s.이름 || s.계산일 || '저장본') + (s.최종세액 != null ? ' ' + Number(s.최종세액).toLocaleString('ko-KR') + '원' : ''); }));
                   return '<tr>' + cell(x.번호 || '', 40) + cell((x.세목 || []).join('·'), 80) + cell(x.제목, 280) + cell(x.답 || x.내용 || '', 320, ' color:var(--sub);') + cell(tie.join(' · '), 260) + cell([st, x.누가].filter(Boolean).join(' · '), 120, st === '답 안 함' ? ' color:#b23;' : '')
                     + '<td style="padding:3px 8px; border-top:1px solid var(--line); white-space:nowrap;">' + ['답함', '자료 기다림', '보류', '답 안 함'].filter(function(v){ return v !== st; }).map(function(v){ return '<button type="button" class="ghost-btn sm" data-adv-st="' + esc(v) + '" data-adv-id="' + esc(x.id) + '" title="이 문의를 「' + esc(v) + '」로 바꿉니다">' + esc(v) + '</button> '; }).join('')
                     + '<button type="button" class="ghost-btn sm" data-adv-del="' + esc(x.id) + '" data-adv-kind="문의" title="이 문의를 지웁니다(기록은 남음)">지우기</button></td></tr>';
@@ -488,7 +503,7 @@
             }
             th6 += '<div style="margin-top:8px;"><b class="nx-l3" style="display:inline-block; margin:6px 6px 4px 0;">' + esc(k) + '</b> <span style="color:var(--sub);">' + esc(list.length) + '개</span>'
               + (list.length ? tbl(['제목', '내용', '이음·인용·근거', '상태·누가', ''], list.map(function(x){
-                  var sv = (x.저장본 || []).map(function(s){ return (s.종류 ? s.종류 + ' ' : '') + (s.이름 || s.id) + (s.최종세액 != null ? ' ' + Number(s.최종세액).toLocaleString('ko-KR') + '원' : '') + (s.없음 ? ' (없음)' : ''); });
+                  var sv = (x.저장본 || []).map(function(s){ return (s.종류 ? s.종류 + ' ' : '') + (s.이름 || s.계산일 || '저장본') + (s.최종세액 != null ? ' ' + Number(s.최종세액).toLocaleString('ko-KR') + '원' : '') + (s.없음 ? ' (없음)' : ''); });
                   var extra = tieNames(x).map(function(t){ return '→ ' + t; }).concat(sv).concat((x.근거 || []).map(function(g){ return '근거 ' + g; })).concat(x.파일 ? ['파일 ' + x.파일] : []).concat(x.근거확인 ? ['근거 확인 ✅' + x.근거확인.수.ok + ' ❌' + x.근거확인.수.bad + (x.근거확인.수.warn ? ' ⚠' + x.근거확인.수.warn : '') + ' ❓' + x.근거확인.수.unk + ' (' + x.근거확인.때 + ')'] : []).join(' · ');
                   return '<tr>' + cell(x.제목, 260) + cell(x.내용 || '', 360, ' color:var(--sub);') + cell(extra, 300) + cell([x.상태, x.누가].filter(Boolean).join(' · '), 120) + '<td style="padding:3px 8px; border-top:1px solid var(--line);"><button type="button" class="ghost-btn sm" data-adv-del="' + esc(x.id) + '" data-adv-kind="' + esc(k) + '" title="이 항목을 지웁니다(기록은 남음)">지우기</button></td></tr>'
                     // [2026-12-25] 쟁점별 확인할 사실 — 아는 것·모르는 것 한 장, 칸에 바로 적고 Enter
@@ -525,7 +540,7 @@
           th6 += '<div id="chAdvOut" style="margin-top:6px;"></div></div>';
           h += th6;
         })();
-        if ((r.계산저장본 || []).length) h += '<div style="margin-top:8px;"><b class="nx-l3" style="display:inline-block; margin:6px 6px 4px 0;">계산 저장본</b>' + r.계산저장본.slice().reverse().map(function(s){ return '<div style="margin:3px 0 0 8px;">· ' + esc(s.계산일 || '') + ' ' + esc(s.이름 || s.구분 || '') + ' <span style="color:var(--sub);">(' + esc(s.구분 || '') + ' · ' + esc(s.id || '') + ')</span> — ' + (s.최종세액 != null ? '납부세액 ' + esc(Number(s.최종세액).toLocaleString('ko-KR')) + '원' : '세액 칸 없음(평가 등)') + '</div>'; }).join('') + '</div>';
+        if ((r.계산저장본 || []).length) h += '<div style="margin-top:8px;"><b class="nx-l3" style="display:inline-block; margin:6px 6px 4px 0;">계산 저장본</b>' + r.계산저장본.slice().reverse().map(function(s){ return '<div style="margin:3px 0 0 8px;">· ' + esc(s.계산일 || '') + ' ' + esc(s.이름 || s.구분 || '') + '' + (s.구분 ? ' <span style="color:var(--sub);">(' + esc(s.구분) + ')</span>' : '') + ' — ' + (s.최종세액 != null ? '납부세액 ' + esc(Number(s.최종세액).toLocaleString('ko-KR')) + '원' : '세액 칸 없음(평가 등)') + '</div>'; }).join('') + '</div>';
         // [2026.10.31 J — 할 일 장부 4번] 넥스 도구 카드: 이 사건에서 넥스가 부른 도구·실패·도구 부족 신고
         var tk = r.도구카드;
         if (tk && tk.부름) h += '<div style="margin-top:8px;"><b class="nx-l3" style="display:inline-block; margin:6px 6px 4px 0;">넥스 도구 카드</b> <span style="color:var(--sub);">' + esc(tk.줄 || '') + '</span>'
@@ -539,6 +554,7 @@
         var lgKeep_ = function(id, html){ try { window.__lgKeep_ = window.__lgKeep_ || {}; var k = window.__lgKeep_[c.id] = window.__lgKeep_[c.id] || {}; k[id] = html; k.at = Date.now(); } catch (e) {} };
         // [2026.10.29] 바탕 단추 — ①②③④ 칸 바꿔 보기(누른 칸만 펼침), 파일별 사실 보기, 서류 사실 다시 모으기
         var showSec = function(name){ Array.prototype.forEach.call(body.querySelectorAll('[data-lg-sec]'), function(d){ d.style.display = d.getAttribute('data-lg-sec') === name ? '' : 'none'; }); Array.prototype.forEach.call(body.querySelectorAll('button[data-lg-tab]'), function(b){ b.classList.toggle('active', b.getAttribute('data-lg-tab') === name); }); var dEl = body.querySelector('.lg-tab-detail'), tEl = body.querySelector('button[data-lg-tab="' + name + '"]'); if (dEl) dEl.textContent = tEl ? (tEl.getAttribute('data-lg-detail') || '') : ''; try { sessionStorage.setItem('chLgTab', name); } catch (e) {} if (typeof nxTabPick_ === 'function') nxTabPick_(body.querySelector('.nx-tabbar.sub'), '장부 칸'); };
+        lgFold_(body.querySelector('.nx-tabbar.sub'), ['flow', 'rows', 'fam'].map(function(k){ return body.querySelector('button[data-lg-tab="' + k + '"]'); }).filter(Boolean), '일한 기록·자문');
         Array.prototype.forEach.call(body.querySelectorAll('button[data-lg-tab]'), function(b){ b.addEventListener('click', function(){ showSec(b.getAttribute('data-lg-tab')); }); });
         var tab0 = 'flow'; try { tab0 = sessionStorage.getItem('chLgTab') || 'flow'; } catch (e) {} // [2026.10.29] 처음엔 ⓪ 사건 흐름부터
         if (!body.querySelector('[data-lg-sec="' + tab0 + '"]')) tab0 = 'rows';
@@ -811,13 +827,13 @@
         var opts = FIX_TARGETS.map(function(t){ return '<option value="' + esc(t[0]) + '">' + esc(t[1]) + '</option>'; }).join('');
         // [2026.10.27 I] 화면 글은 한국어 칸 이름(서버 이름), 코드 이름은 title로만
         vals.forEach(function(v){ if (!FIX_TARGETS.some(function(t){ return t[0] === v.칸; })) opts += '<option value="' + esc(v.칸) + '" title="' + esc(v.칸) + '">' + esc(v.이름 || v.칸) + ' (지금 ' + esc(String(v.값).slice(0, 30)) + ')</option>'; });
-        var h = '<div style="font-size:12.5px;">';
+        var h = '<div style="font-size:12px;">';
         h += '<div><b>지금 정해진 값</b>' + (vals.length ? '<table style="border-collapse:collapse; font-size:12px; white-space:nowrap; margin-top:4px;"><tr><th style="text-align:left;padding:2px 8px;">칸</th><th style="text-align:left;padding:2px 8px;">값</th><th style="text-align:left;padding:2px 8px;">누가</th><th style="text-align:left;padding:2px 8px;">출처·때</th><th></th></tr>'
           + vals.map(function(v){ return '<tr><td style="padding:2px 8px; border-top:1px solid var(--line);" title="' + esc(v.칸) + '">' + esc(v.이름 || v.칸) + '</td><td style="padding:2px 8px; border-top:1px solid var(--line); max-width:260px; overflow-x:auto;" title="' + esc(v.값) + '">' + esc(v.값) + '</td><td style="padding:2px 8px; border-top:1px solid var(--line);">' + esc(v.누가) + '</td><td style="padding:2px 8px; border-top:1px solid var(--line); max-width:260px; overflow-x:auto;" title="' + esc(v.출처) + '">' + esc(v.출처) + ' ' + esc(v.때) + '</td><td style="padding:2px 4px; border-top:1px solid var(--line);"><button type="button" class="ghost-btn sm" data-fix-pick="' + esc(v.칸) + '">고치기</button></td></tr>'; }).join('') + '</table>' : ' <span style="color:var(--sub);">아직 정한 값이 없습니다(서류 읽기·칸 채우기를 먼저)</span>') + '</div>';
         h += '<div style="margin-top:8px; display:flex; gap:6px; flex-wrap:wrap; align-items:center;"><select title="고칠 칸" id="chFixTarget">' + opts + '</select><input title="새 값" id="chFixValue" type="text" placeholder="새 값" style="min-width:220px;"><input title="이유" id="chFixWhy" type="text" placeholder="이유(선택)" style="min-width:180px;"><button type="button" class="save-btn" id="chFixGo">값 고치기</button></div>';
         h += '<div class="nx-help">고친 값은 사건 기록부에 "누가·언제·어느 칸·전 값 → 후 값"으로 남고, 그 칸이 걸린 남은 질문은 닫힙니다. 고친 뒤 세액계산을 다시 하면 새 값으로 계산됩니다.</div>';
         h += '<div style="margin-top:8px;"><b class="nx-l3" style="display:inline-block; margin:6px 6px 4px 0;">고침 기록</b>' + (hist.length ? hist.slice().reverse().map(function(x){ var pv = x.prev && x.prev.v != null ? (typeof x.prev.v === 'object' ? JSON.stringify(x.prev.v) : String(x.prev.v)) : '(비어 있음)'; var nv = x.next ? (typeof x.next.v === 'object' ? JSON.stringify(x.next.v) : String(x.next.v)) : ''; return '<div style="margin:3px 0 0 8px;" title="' + esc(x.target) + '">· ' + esc(x.at) + ' ' + esc(x.by) + ' 「' + esc(x.label || x.target) + '」 ' + esc(pv.slice(0, 60)) + ' → ' + esc(nv.slice(0, 60)) + (x.why ? ' (' + esc(x.why) + ')' : '') + (x.undone ? ' <span style="color:var(--sub);">되돌림 ' + esc(x.undone) + '</span>' : ' <button type="button" class="ghost-btn sm" data-fix-undo="' + esc(x.target) + '">되돌리기</button>') + '</div>'; }).join('') : ' <span style="color:var(--sub);">없음</span>') + '</div>';
-        if ((r.안 || []).length) h += '<div style="margin-top:8px;"><b class="nx-l3" style="display:inline-block; margin:6px 6px 4px 0;">경우(안) 계산 저장본</b>' + r.안.map(function(s){ return '<div style="margin:3px 0 0 8px;">· ' + esc(s.이름) + ' — ' + esc(s.세목 || '') + ' ' + (s.최종세액 != null ? Number(s.최종세액).toLocaleString('ko-KR') + '원' : '') + ' (' + esc(s.누가 || '') + ' ' + esc(s.때 || '') + ', 저장본 ' + esc(s.id) + ')</div>'; }).join('') + '<div style="color:var(--sub); font-size:11.5px; margin-left:8px;">세액계산 화면에서 입력을 바꿔 계산한 뒤 [📑 안으로 저장]을 누르면 여기 쌓입니다.</div></div>';
+        if ((r.안 || []).length) h += '<div style="margin-top:8px;"><b class="nx-l3" style="display:inline-block; margin:6px 6px 4px 0;">경우(안) 계산 저장본</b>' + r.안.map(function(s){ return '<div style="margin:3px 0 0 8px;">· ' + esc(s.이름) + ' — ' + esc(s.세목 || '') + ' ' + (s.최종세액 != null ? Number(s.최종세액).toLocaleString('ko-KR') + '원' : '') + ' (' + esc(s.누가 || '') + ' ' + esc(s.때 || '') + ')</div>'; }).join('') + '<div style="color:var(--sub); font-size:12px; margin-left:8px;">세액계산 화면에서 입력을 바꿔 계산한 뒤 [📑 안으로 저장]을 누르면 여기 쌓입니다.</div></div>';
         h += '</div>';
         body.innerHTML = h;
         var sel = document.getElementById('chFixTarget'), val = document.getElementById('chFixValue'), why = document.getElementById('chFixWhy');
@@ -858,21 +874,21 @@
           if (!arr.length) return cap;
           if (arr.every(function(x){ return x && typeof x === 'object' && !Array.isArray(x); })){
             var cols = []; arr.forEach(function(x){ Object.keys(x).forEach(function(k){ if (cols.indexOf(k) === -1) cols.push(k); }); });
-            return cap + '<div style="overflow-x:auto;"><table style="border-collapse:collapse; font-size:12.5px; white-space:nowrap;"><tr>' + cols.map(th).join('') + '</tr>' + arr.slice(0, 80).map(function(x){ return '<tr>' + cols.map(function(k){ return td(x[k]); }).join('') + '</tr>'; }).join('') + '</table></div>';
+            return cap + '<div style="overflow-x:auto;"><table style="border-collapse:collapse; font-size:12px; white-space:nowrap;"><tr>' + cols.map(th).join('') + '</tr>' + arr.slice(0, 80).map(function(x){ return '<tr>' + cols.map(function(k){ return td(x[k]); }).join('') + '</tr>'; }).join('') + '</table></div>';
           }
-          return cap + '<div style="font-size:12.5px;">' + arr.slice(0, 80).map(function(x){ return '· ' + esc(cell(x)); }).join('<br>') + '</div>';
+          return cap + '<div style="font-size:12px;">' + arr.slice(0, 80).map(function(x){ return '· ' + esc(cell(x)); }).join('<br>') + '</div>';
         };
         // 목록(배열)을 품은 칸은 그 목록을 표로, 나머지 칸은 이름·값 두 칸 표로
         var tbl = function(v){
           if (v == null) return '<div class="log-empty">없음</div>';
-          if (typeof v !== 'object') return '<div style="font-size:12.5px;">' + esc(v) + '</div>';
+          if (typeof v !== 'object') return '<div style="font-size:12px;">' + esc(v) + '</div>';
           if (Array.isArray(v)) return listTable('', v);
           var out = '', kv = [];
           Object.keys(v).forEach(function(k){ if (Array.isArray(v[k])) out += listTable(k, v[k]); else kv.push(k); });
-          if (kv.length) out = '<div style="overflow-x:auto;"><table style="border-collapse:collapse; font-size:12.5px; white-space:nowrap;">' + kv.map(function(k){ return '<tr>' + th(k) + td(v[k]) + '</tr>'; }).join('') + '</table></div>' + out;
+          if (kv.length) out = '<div style="overflow-x:auto;"><table style="border-collapse:collapse; font-size:12px; white-space:nowrap;">' + kv.map(function(k){ return '<tr>' + th(k) + td(v[k]) + '</tr>'; }).join('') + '</table></div>' + out;
           return out || '<div class="log-empty">없음</div>';
         };
-        body.innerHTML = Object.keys(r.재료).map(function(k, i){ return '<details style="margin:6px 0;"' + (i === 0 ? ' open' : '') + '><summary style="cursor:pointer;"><b>' + esc(k) + '</b></summary><div style="margin:4px 0 0 12px;">' + tbl(r.재료[k]) + '</div></details>'; }).join('') + '<div style="font-size:11.5px; color:var(--sub); margin-top:4px;">서류에서 GAS가 모은 재료입니다 — 판단은 넥스·세무사님 몫. 보기만 해서 사건 기록부에 줄이 생기지 않습니다.</div>';
+        body.innerHTML = Object.keys(r.재료).map(function(k, i){ return '<details style="margin:6px 0;"' + (i === 0 ? ' open' : '') + '><summary style="cursor:pointer;"><b>' + esc(k) + '</b></summary><div style="margin:4px 0 0 12px;">' + tbl(r.재료[k]) + '</div></details>'; }).join('') + '<div style="font-size:12px; color:var(--sub); margin-top:4px;">서류에서 GAS가 모은 재료입니다 — 판단은 넥스·세무사님 몫. 보기만 해서 사건 기록부에 줄이 생기지 않습니다.</div>';
       }).catch(function(e){ body.innerHTML = '<div class="log-empty">판단 재료를 만들지 못했습니다: ' + esc(e && e.message || e) + '</div>'; });
     });
   }

@@ -101,7 +101,7 @@ function bk_list_(body) {
   var book = bk_book_(), rows = bk_rows_(book);
   var cnt = {}; rows.forEach(function (o) { var k = (o.status || '진행') === '진행' ? (o.kind || '기장') : (o.status || ''); cnt[k] = (cnt[k] || 0) + 1; });
   return { ok: true, url: book.url, choices: BK_CHOICES_, histTypes: BK_HIST_TYPES_, counts: cnt,
-    rows: rows.map(function (o) { return { id: o.id, name: o.name, ceo: o.ceo, bno: o.bno, kind: o.kind, entity: o.entity, corpType: o.corpType, vatType: o.vatType, fiscalEnd: o.fiscalEnd, status: o.status || '진행', ntsStatus: o.ntsStatus, updated: o.updated, wehagoPending: o.wehagoPending || '' }; }) };
+    rows: rows.map(function (o) { return { id: o.id, clientId: o.clientId || '', name: o.name, ceo: o.ceo, bno: o.bno, kind: o.kind, entity: o.entity, corpType: o.corpType, vatType: o.vatType, fiscalEnd: o.fiscalEnd, status: o.status || '진행', ntsStatus: o.ntsStatus, updated: o.updated, wehagoPending: o.wehagoPending || '' }; }) };
 }
 // ---- 한 곳 ----
 function bk_get_(body) {

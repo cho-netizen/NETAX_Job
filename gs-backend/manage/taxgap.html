@@ -6,14 +6,14 @@
   .tg-list{ flex:0 0 360px; max-width:100%; }
   .tg-one{ flex:1 1 420px; min-width:0; }
   .tg-grid-wrap{ overflow-x:auto; max-width:100%; border:1px solid var(--line); border-radius:8px; }
-  .tg-grid{ table-layout:fixed; border-collapse:collapse; font-size:12.5px; width:100%; min-width:340px; }
+  .tg-grid{ table-layout:fixed; border-collapse:collapse; font-size:12px; width:100%; min-width:340px; }
   .tg-grid th, .tg-grid td{ border-bottom:1px solid var(--line); padding:5px 6px; text-align:left; vertical-align:middle; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   .tg-grid th{ color:var(--sub); font-weight:600; background:var(--panel); }
   .tg-grid tr[data-tg-id]{ cursor:pointer; }
   .tg-grid tr.on td{ background:rgba(31,111,235,0.07); }
   .tg-field{ display:flex; flex-direction:column; gap:4px; margin-bottom:8px; }
   .tg-field label{ font-size:12px; color:var(--sub); }
-  .tg-field input, .tg-field select, .tg-field textarea{ width:100%; box-sizing:border-box; font:inherit; font-size:13px; padding:6px 8px; border:1px solid var(--line); border-radius:6px; background:var(--panel); color:inherit; }
+  .tg-field input, .tg-field select, .tg-field textarea{ width:100%; box-sizing:border-box; font:inherit; font-size:13.5px; padding:6px 8px; border:1px solid var(--line); border-radius:6px; background:var(--panel); color:inherit; }
   .tg-field textarea{ min-height:72px; resize:vertical; }
   .tg-meta{ font-size:12px; color:var(--sub); margin-bottom:8px; }
 </style>
@@ -26,7 +26,7 @@
       <div style="display:flex; gap:6px; align-items:center; margin-bottom:6px; flex-wrap:wrap;">
         <button type="button" class="save-btn sm" id="tgNewBtn">새 사례</button>
         <select id="tgFieldFilter" title="분야로 거르기"><option value="">모든 분야</option></select>
-        <button type="button" class="ghost-btn sm" id="tgReloadBtn" title="목록 다시 불러오기">↻</button>
+        <button type="button" class="ghost-btn sm" id="tgReloadBtn" title="목록 다시 불러오기">새로고침</button>
         <a id="tgFolderLink" class="ghost-btn sm" target="_blank" rel="noopener" hidden>폴더 열기</a>
       </div>
       <div class="tg-grid-wrap"><table class="tg-grid"><colgroup><col style="width:190px"><col style="width:52px"><col style="width:92px"></colgroup>

@@ -9,7 +9,7 @@
   #sigPlaceStageWrap{ width:100%; overflow:auto; background:#2a2a2a; display:flex; justify-content:center; padding:8px 0; border-radius:8px; }
   #sigPlaceStage{ position:relative; }
   #sigPlaceSigImg{ position:absolute; touch-action:none; cursor:grab; }
-  #ocrResultText{ width:100%; min-height:260px; font-family:inherit; font-size:12.5px; resize:vertical; box-sizing:border-box; }
+  #ocrResultText{ width:100%; min-height:260px; font-family:inherit; font-size:12px; resize:vertical; box-sizing:border-box; }
 
   /* [2026.09 이식] work.netax.kr explorer.js의 우클릭 메뉴·검색·휴지통·이동 — 실사용 지적으로
      추가. 탐색기 행의 hover-only 아이콘(.docs-actions)은 터치기기에서 못 써서, 항상 보이는
@@ -27,10 +27,10 @@
   .docs-list.docs-thumb .docs-row[data-type="file"] > .docs-icon{ display:none; }
   .docs-list.docs-thumb .docs-row[data-type="file"] .docs-icon{ width:auto; text-align:left; }
   .docs-list.docs-thumb .docs-row[data-type="file"] .docs-name{ white-space:normal; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; font-size:12px; }
-  .docs-list.docs-thumb .docs-row[data-type="file"] .docs-meta{ font-size:10.5px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .docs-list.docs-thumb .docs-row[data-type="file"] .docs-meta{ font-size:12px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   body.lay-phone .docs-list.docs-thumb .docs-row[data-type="file"]{ width:calc(50% - 4px); }
   .docs-ctx-menu{ position:fixed; z-index:400; background:var(--panel); border:1px solid var(--line); border-radius:8px;
-    box-shadow:0 8px 24px rgba(0,0,0,0.18); min-width:150px; padding:4px; font-size:13px; }
+    box-shadow:0 8px 24px rgba(0,0,0,0.18); min-width:150px; padding:4px; font-size:13.5px; }
   .docs-ctx-menu-item{ padding:8px 12px; border-radius:6px; cursor:pointer; white-space:nowrap; }
   .docs-ctx-menu-item:hover{ background:#f3f4f7; }
   .docs-ctx-menu-item.danger{ color:var(--danger, #b3261e); }
@@ -39,17 +39,17 @@
     color:#fff; font-size:26px; line-height:46px; text-align:center; cursor:pointer; box-shadow:0 4px 14px rgba(0,0,0,0.28); z-index:60; user-select:none; }
   .docs-fab:hover{ background:var(--navy-deep); }
   .docs-view-choice{ position:fixed; z-index:400; background:var(--panel); border:1px solid var(--line); border-radius:8px;
-    box-shadow:0 8px 24px rgba(0,0,0,0.18); padding:4px; font-size:13px; min-width:140px; }
+    box-shadow:0 8px 24px rgba(0,0,0,0.18); padding:4px; font-size:13.5px; min-width:140px; }
   .docs-search-result{ display:flex; flex-direction:column; gap:2px; padding:9px 10px; border-radius:6px; cursor:pointer; }
   .docs-search-result:hover{ background:#f3f4f7; }
-  .docs-search-result .p{ font-size:11.5px; color:var(--sub); }
-  .docs-trash-row{ display:flex; align-items:center; gap:10px; padding:9px 8px; border-radius:6px; font-size:13px; }
+  .docs-search-result .p{ font-size:12px; color:var(--sub); }
+  .docs-trash-row{ display:flex; align-items:center; gap:10px; padding:9px 8px; border-radius:6px; font-size:13.5px; }
   /* [2026.09 이식] 텍스트류 파일보기(메모장 느낌) + 엑셀/CSV 표보기(excel-viewer.html 이식). */
-  #docsViewerBody pre.docs-text-view{ white-space:pre-wrap; word-break:break-all; font-family:'Consolas',monospace; font-size:12.5px; line-height:1.6; margin:0; }
-  #docsViewerBody table{ border-collapse:collapse; font-size:12.5px; }
+  #docsViewerBody pre.docs-text-view{ white-space:pre-wrap; word-break:break-all; font-family:'Consolas',monospace; font-size:12px; line-height:1.6; margin:0; }
+  #docsViewerBody table{ border-collapse:collapse; font-size:12px; }
   #docsViewerBody table td, #docsViewerBody table th{ border:1px solid var(--line); padding:4px 8px; white-space:nowrap; }
   #docsViewerBody table th{ background:var(--bg); position:sticky; top:0; }
-  .docs-viewer-fallback{ text-align:center; padding:30px; color:var(--sub); font-size:13px; }
+  .docs-viewer-fallback{ text-align:center; padding:30px; color:var(--sub); font-size:13.5px; }
 </style>
 
 <div class="view" id="view-docs">
@@ -64,10 +64,11 @@
     <button type="button" id="docsBtnUp" class="ghost-btn" title="상위 폴더"><span class="btn-ic">⬆</span><span class="btn-tx"> 상위</span></button>
     <div class="docs-breadcrumb" id="docsBreadcrumb"></div>
     <button type="button" id="docsBtnNewFolder" class="ghost-btn"><span class="btn-ic">📁</span><span class="btn-tx"> 새 폴더</span></button>
-    <button type="button" id="docsBtnUpload" class="ghost-btn"><span class="btn-ic">📤</span><span class="btn-tx"> 업로드</span></button>
+    <button type="button" id="docsBtnUpload" class="save-btn"><span class="btn-ic">📤</span><span class="btn-tx"> 업로드</span></button>
     <input type="file" id="docsUploadInput" multiple style="display:none;">
     <button type="button" id="docsBtnPdfManager" class="ghost-btn"><span class="btn-ic">📑</span><span class="btn-tx"> PDF관리</span></button>
     <button type="button" id="docsBtnScan" class="ghost-btn"><span class="btn-ic">📷</span><span class="btn-tx"> 스캔</span></button>
+    <button type="button" id="docsFab" class="ghost-btn" title="새 문서·경과지·계산기·관계도·파일 검색·휴지통">더 보기 ▾</button>
     <!-- [2026-11-27 독립 업무처리 A8] 탐색기 큰 아이콘처럼 작은 그림으로 훑기·정렬(이 기기에 기억) -->
     <select id="docsSortSel" title="정렬" aria-label="정렬" style="margin-left:auto;">
       <option value="name">이름순</option><option value="new">최근 고친 순</option><option value="old">오래된 순</option><option value="big">큰 파일 순</option><option value="kind">종류순</option>
@@ -76,9 +77,9 @@
   </div>
   <div id="docsToolBox" style="display:none; flex:0 0 auto; border-bottom:1px solid var(--line); padding:8px 14px; overflow-y:auto; max-height:55vh; background:var(--panel);"></div>
   <!-- [2026.11.28 저절로 정리] 이 사건 폴더에서 GAS가 저절로 한 일(사진→PDF·이름 바꿈·나누기) 한 줄 — 누르면 표·되돌리기. 한 일이 없으면 안 보임 -->
-  <div id="docsTidyBar" style="display:none; flex:0 0 auto; border-bottom:1px solid var(--line); padding:6px 14px; font-size:13px; background:var(--panel); overflow-y:auto; max-height:50vh;"></div>
+  <div id="docsTidyBar" style="display:none; flex:0 0 auto; border-bottom:1px solid var(--line); padding:6px 14px; font-size:13.5px; background:var(--panel); overflow-y:auto; max-height:50vh;"></div>
   <div id="docsCaseEvidencePanel" style="display:none; flex:0 0 auto; border-bottom:1px solid var(--line); padding:10px 14px; overflow-y:auto; max-height:40vh;"></div>
-  <div id="docsSelectionBar" class="tb-row" style="display:none; flex:0 0 auto; align-items:center; gap:8px; padding:8px 14px; background:var(--panel); border-bottom:1px solid var(--line); font-size:12.5px; flex-wrap:wrap;">
+  <div id="docsSelectionBar" class="tb-row" style="display:none; flex:0 0 auto; align-items:center; gap:8px; padding:8px 14px; background:var(--panel); border-bottom:1px solid var(--line); font-size:12px; flex-wrap:wrap;">
     <span id="docsSelectionCount"></span>
     <button type="button" id="docsBtnScanSelected" class="ghost-btn sm"><span class="btn-ic">📷</span><span class="btn-tx"> 스캔에 추가</span></button>
     <button type="button" id="docsBtnPdfMgrSelected" class="ghost-btn sm"><span class="btn-ic">📑</span><span class="btn-tx"> PDF관리에 추가</span></button>
@@ -97,7 +98,6 @@
     <div class="docs-list" id="docsList" style="flex:1; overflow-y:auto;"><div class="spinner">불러오는 중…</div></div>
     <!-- [2026.09 이식] 화면이 파일로 꽉 차서 빈 곳이 없을 때를 대비한 + 버튼 — 빈 곳 우클릭과
          똑같은 메뉴(새 폴더/새 문서/업로드/검색/제출현황/휴지통/새로고침)를 띄운다. -->
-    <div class="docs-fab" id="docsFab" title="더보기">+</div>
   </div>
 </div>
 
@@ -119,7 +119,7 @@
     <div class="modal-body" style="max-height:75vh; overflow:auto;">
       <div id="docsViewerToolbar" style="display:none; margin-bottom:10px; align-items:center; gap:8px;">
         <select id="docsViewerSheetSelect" style="display:none;"></select>
-        <span style="font-size:11.5px; color:var(--sub);">표에서 범위를 드래그해 복사할 수 있습니다.</span>
+        <span style="font-size:12px; color:var(--sub);">표에서 범위를 드래그해 복사할 수 있습니다.</span>
       </div>
       <!-- [2026.09 신규] 텍스트/md 파일 — 사건개시템플릿이 자동으로 만들어주는 체크리스트 등을
            내려받지 않고 바로 여기서 고쳐 쓸 수 있게, "보기 전용"에 편집 모드를 추가한다. -->
@@ -129,7 +129,7 @@
         <button type="button" id="btnDocsOpenRw" class="ghost-btn" style="display:none;">보고서 탭에서 열기</button>
         <button type="button" id="btnDocsTextSave" class="save-btn" style="display:none;">저장</button>
         <button type="button" id="btnDocsTextCancel" class="ghost-btn" style="display:none;">취소</button>
-        <span id="docsTextSaveStatus" style="font-size:11.5px; color:var(--sub);"></span>
+        <span id="docsTextSaveStatus" style="font-size:12px; color:var(--sub);"></span>
       </div>
       <div id="docsViewerBody"><div class="spinner">불러오는 중…</div></div>
     </div>
@@ -210,7 +210,7 @@
           <option value="tl">서명: 좌측 상단</option>
           <option value="center">서명: 중앙</option>
         </select>
-        <span id="pdfMgrSignatureStatus" style="font-size:11.5px; color:var(--sub);"></span>
+        <span id="pdfMgrSignatureStatus" style="font-size:12px; color:var(--sub);"></span>
       </div>
       <div id="pdfMgrList" class="scan-tray"></div>
     </div>
@@ -237,7 +237,7 @@
       <div id="sigManagePreviewWrap" style="display:flex; flex-direction:column; align-items:center; gap:10px;">
         <div id="sigManagePreviewBox" style="width:100%; min-height:120px; border:1px dashed var(--line); border-radius:8px; display:flex; align-items:center; justify-content:center; background:#fff;">
           <img id="sigManagePreviewImg" style="max-width:100%; max-height:160px; display:none;">
-          <span id="sigManageEmptyLabel" style="color:var(--sub); font-size:12.5px;">등록된 서명이 없습니다</span>
+          <span id="sigManageEmptyLabel" style="color:var(--sub); font-size:12px;">등록된 서명이 없습니다</span>
         </div>
         <div class="tb-row" style="display:flex; gap:8px; flex-wrap:wrap; justify-content:center;">
           <button type="button" id="btnSigManageFromFile" class="ghost-btn"><span class="btn-ic">📁</span><span class="btn-tx"> 파일에서 불러오기</span></button>
@@ -312,7 +312,7 @@
       <div class="scan-row" style="align-items:center;">
         <button type="button" id="docsBtnCalcTemplate" class="ghost-btn">세무 템플릿</button>
         <span class="nx-help">세율·공제는 자동 계산되지만, 보유기간·관계 등 사안별 값은 행의 계산식을 직접 고쳐 넣으세요.</span>
-        <span id="docsCalcSaveStatus" style="margin-left:auto; font-size:11.5px; color:var(--sub); white-space:nowrap;"></span>
+        <span id="docsCalcSaveStatus" style="margin-left:auto; font-size:12px; color:var(--sub); white-space:nowrap;"></span>
       </div>
       <div class="scan-row" style="align-items:center; flex-wrap:wrap;">
         <span style="font-size:12px; color:var(--sub);">📅 신고기한:</span>
@@ -324,9 +324,9 @@
           <option value="inheritance_overseas">상속세-피상속인 해외거주(말일+9개월)</option>
         </select>
         <button type="button" id="docsBtnCalcDeadlineRun" class="ghost-btn">계산</button>
-        <span id="docsCalcDeadlineResult" style="font-size:12.5px; font-weight:600;"></span>
+        <span id="docsCalcDeadlineResult" style="font-size:12px; font-weight:600;"></span>
       </div>
-      <table style="width:100%; border-collapse:collapse; font-size:13px;">
+      <table style="width:100%; border-collapse:collapse; font-size:13.5px;">
         <thead>
           <tr style="text-align:left; border-bottom:1px solid var(--line);">
             <th style="padding:4px 6px; width:34px;">#</th>
@@ -356,7 +356,7 @@
       <span class="modal-close" id="btnCloseDocsDiagram" title="닫기">✕</span>
     </div>
     <div class="scan-body" style="display:flex; gap:12px; flex-wrap:wrap; align-items:stretch;">
-      <textarea title="관계도 글" id="docsDiagramInput" style="flex:1 1 260px; min-height:340px; font-family:monospace; font-size:13px; padding:8px; border:1px solid var(--line); border-radius:8px;" placeholder="graph TD&#10;  A[아버지] --&gt; B[자녀1]&#10;  A --&gt; C[자녀2]"></textarea>
+      <textarea title="관계도 글" id="docsDiagramInput" style="flex:1 1 260px; min-height:340px; font-family:monospace; font-size:13.5px; padding:8px; border:1px solid var(--line); border-radius:8px;" placeholder="graph TD&#10;  A[아버지] --&gt; B[자녀1]&#10;  A --&gt; C[자녀2]"></textarea>
       <div id="docsDiagramPreview" style="flex:1 1 260px; min-height:340px; border:1px solid var(--line); border-radius:8px; padding:8px; overflow:auto; background:#fff;"></div>
     </div>
     <div class="scan-row" style="padding:0 16px 16px; justify-content:flex-end;">
@@ -378,19 +378,19 @@
     <div class="modal-body">
       <div class="scan-row" style="align-items:flex-end; flex-wrap:wrap;">
         <div style="display:flex; flex-direction:column; gap:3px;">
-          <label style="font-size:11px; color:var(--sub);">날짜</label>
+          <label style="font-size:12px; color:var(--sub);">날짜</label>
           <input type="date" id="docsLogDateInput">
         </div>
         <div style="display:flex; flex-direction:column; gap:3px; flex:1; min-width:160px;">
-          <label style="font-size:11px; color:var(--sub);">내용</label>
+          <label style="font-size:12px; color:var(--sub);">내용</label>
           <input title="예: 등기부등본 요청함" type="text" id="docsLogTextInput">
         </div>
         <div style="display:flex; flex-direction:column; gap:3px;">
-          <label style="font-size:11px; color:var(--sub);">마감일(선택, 캘린더 등록)</label>
+          <label style="font-size:12px; color:var(--sub);">마감일(선택, 캘린더 등록)</label>
           <input type="date" id="docsLogDueInput">
         </div>
         <button type="button" id="btnDocsLogAdd" class="save-btn">+ 추가</button>
-        <span id="docsLogSaveStatus" style="margin-left:auto; font-size:11.5px; color:var(--sub); white-space:nowrap;"></span>
+        <span id="docsLogSaveStatus" style="margin-left:auto; font-size:12px; color:var(--sub); white-space:nowrap;"></span>
       </div>
       <div id="docsLogList" style="display:flex; flex-direction:column; gap:8px; margin-top:12px; max-height:50vh; overflow-y:auto;"></div>
     </div>
@@ -590,7 +590,7 @@
       '<button type="button" class="ghost-btn sm" id="docsTidyToggle" style="margin-left:auto;">' + (DOCS_TIDY_.open ? '접기' : '자세히 ›') + '</button></div>';
     if (DOCS_TIDY_.open){
       var items = r.items || [], unsureShown = {};
-      html += '<div style="overflow-x:auto; margin-top:6px;"><table class="docs-tidy-table" style="border-collapse:collapse; width:100%; font-size:12.5px; white-space:nowrap;">' +
+      html += '<div style="overflow-x:auto; margin-top:6px;"><table class="docs-tidy-table" style="border-collapse:collapse; width:100%; font-size:12px; white-space:nowrap;">' +
         '<tr style="background:var(--soft,#f6f7fb);"><th style="text-align:left; padding:4px 6px;">언제</th><th style="text-align:left; padding:4px 6px;">한 일</th><th style="text-align:left; padding:4px 6px;">바뀐 것</th><th></th></tr>';
       items.forEach(function(x, i){
         var what = '';
@@ -925,11 +925,11 @@
       var got = entry.status === '확보됨';
       row.innerHTML =
         '<div class="log-date" style="color:' + (got ? 'var(--navy)' : 'var(--sub)') + ';">' + escapeHtml(entry.status || '') + '</div>' +
-        '<div class="log-text"><b>' + escapeHtml(entry.label || '') + '</b>' + (entry.제안 ? ' <span style="color:#7a5c14; font-size:11.5px; font-weight:700;" title="장부·규칙이 올린 제안 — 「요청으로 넣기」를 누르면 요청자료가 됩니다">제안(' + escapeHtml(entry.제안) + ')</span>' : '') +
-        (entry.받음 && !got ? ' <span style="color:#1F6B3F; background:#E7F5EC; border:1px solid #2E7D4F; border-radius:8px; padding:0 6px; font-size:11.5px; font-weight:700;" title="' + escapeHtml((entry.받음.via || '') + '으로 「' + (entry.받음.doc || '') + '」이 들어왔습니다 — 맞으면 「확보완료」를 누르세요') + '">받음(' + escapeHtml((entry.받음.via || '') + ' ' + String(entry.받음.at || '').slice(5)) + ')</span>' : '') + // [2026-12-01 이음챗 다2] 표시만 — 확보완료는 세무사님
+        '<div class="log-text"><b>' + escapeHtml(entry.label || '') + '</b>' + (entry.제안 ? ' <span style="color:#7a5c14; font-size:12px; font-weight:700;" title="장부·규칙이 올린 제안 — 「요청으로 넣기」를 누르면 요청자료가 됩니다">제안(' + escapeHtml(entry.제안) + ')</span>' : '') +
+        (entry.받음 && !got ? ' <span style="color:#1F6B3F; background:#E7F5EC; border:1px solid #2E7D4F; border-radius:8px; padding:0 6px; font-size:12px; font-weight:700;" title="' + escapeHtml((entry.받음.via || '') + '으로 「' + (entry.받음.doc || '') + '」이 들어왔습니다 — 맞으면 「확보완료」를 누르세요') + '">받음(' + escapeHtml((entry.받음.via || '') + ' ' + String(entry.받음.at || '').slice(5)) + ')</span>' : '') + // [2026-12-01 이음챗 다2] 표시만 — 확보완료는 세무사님
         // [2026-12-23 차례 4] 창구 「받을 서류」 — 고객 화면에 보이는 요청자료와 고객이 낸 날
-        ((entry.보임 || []).length ? ' <span style="color:#22386B; background:#EAF0FB; border:1px solid #8FA6D3; border-radius:8px; padding:0 6px; font-size:11.5px; font-weight:700;" title="이음챗 「서류요청」으로 보내신 항목이라 고객 화면 「받을 서류」에 보입니다 — 확보완료를 누르시면 고객에게 「확인함」, 지우시면 고객 화면에서도 사라집니다">고객에게 보임' + ((entry.고객냄 || []).length ? ' · 냄 ' + escapeHtml(String(entry.고객냄[entry.고객냄.length - 1].날 || '').slice(5).replace('-', '월 ') + '일') : '') + '</span>' : '') +
-        (entry.note ? '<br><span style="color:var(--sub); font-size:12.5px;">' + escapeHtml(entry.note) + '</span>' : '') +
+        ((entry.보임 || []).length ? ' <span style="color:#22386B; background:#EAF0FB; border:1px solid #8FA6D3; border-radius:8px; padding:0 6px; font-size:12px; font-weight:700;" title="이음챗 「서류요청」으로 보내신 항목이라 고객 화면 「받을 서류」에 보입니다 — 확보완료를 누르시면 고객에게 「확인함」, 지우시면 고객 화면에서도 사라집니다">고객에게 보임' + ((entry.고객냄 || []).length ? ' · 냄 ' + escapeHtml(String(entry.고객냄[entry.고객냄.length - 1].날 || '').slice(5).replace('-', '월 ') + '일') : '') + '</span>' : '') +
+        (entry.note ? '<br><span style="color:var(--sub); font-size:12px;">' + escapeHtml(entry.note) + '</span>' : '') +
         '</div>' +
         (source !== 'auto' ? '<button type="button" class="ghost-btn docsEvToggleBtn sm">' + (got ? '미확보로' : '확보완료') + '</button>' : '') +
         (source === 'requested' ? '<button type="button" class="ghost-btn docsEvRenameBtn sm">이름변경</button>' : '') +
@@ -987,7 +987,7 @@
     var lawdCd = (picked.admCd || '').slice(0, 5);
     box.innerHTML =
       '<div style="background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:8px 10px; margin-bottom:8px;">' +
-      '<div style="font-size:12.5px; margin-bottom:6px;"><b>' + escapeHtml(picked.roadAddr || picked.jibunAddr || '') + '</b></div>' +
+      '<div style="font-size:12px; margin-bottom:6px;"><b>' + escapeHtml(picked.roadAddr || picked.jibunAddr || '') + '</b></div>' +
       '<div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center; margin-bottom:6px;">' +
       '<button type="button" id="docsEvRealPriceBtn" class="ghost-btn sm">실거래가 조회(참고)</button>' +
       '</div>' +
@@ -1049,7 +1049,7 @@
     //  정작 사건 폴더 파일 목록이 네 줄짜리 작은 상자로 밀렸음. 한 건이라도 있으면 예전처럼 펼친 채로
     var evN_ = (c.증빙목록 || []).length;
     panel.innerHTML =
-      '<details id="docsEvBox"' + (evN_ ? ' open' : '') + '><summary style="font-size:12.5px; font-weight:700; color:var(--navy); margin-bottom:8px; cursor:pointer;">📋 ' + escapeHtml(c.사건명) + ' — 증빙' + (evN_ ? ' ' + evN_ + '건' : ' <span style="font-weight:400; color:var(--sub);">(자동확보·추가확보·요청자료 — 아직 없음, 눌러서 적기)</span>') + '</summary>' +
+      '<details id="docsEvBox"' + (evN_ ? ' open' : '') + '><summary style="font-size:12px; font-weight:700; color:var(--navy); margin-bottom:8px; cursor:pointer;">📋 ' + escapeHtml(c.사건명) + ' — 증빙' + (evN_ ? ' ' + evN_ + '건' : ' <span style="font-weight:400; color:var(--sub);">(자동확보·추가확보·요청자료 — 아직 없음, 눌러서 적기)</span>') + '</summary>' +
       '<div style="margin-bottom:14px;">' +
       '<div style="font-size:12px; font-weight:600; color:var(--sub); margin-bottom:6px;">자동확보</div>' +
       addrPickerHtml +
@@ -1342,7 +1342,7 @@
         '한글(HWP) 파일은 구글이 직접 미리보기를 지원하지 않습니다.<br><br>' +
         (f.url ? '<a href="' + escapeHtml(f.url) + '" target="_blank" class="save-btn" style="text-decoration:none; display:inline-block; margin:4px;">⬇ 다운로드</a>' : '') +
         '<a href="https://www.hancomdocs.com/" target="_blank" class="ghost-btn" style="text-decoration:none; display:inline-block; margin:4px;">🔗 한컴독스에서 열기</a>' +
-        '<div style="font-size:11.5px; margin-top:8px;">한컴독스는 새 탭에서 열리며, 다운로드한 파일을 직접 올려서 봐야 합니다.</div>' +
+        '<div style="font-size:12px; margin-top:8px;">한컴독스는 새 탭에서 열리며, 다운로드한 파일을 직접 올려서 봐야 합니다.</div>' +
         '</div>';
       return;
     }
@@ -1350,7 +1350,7 @@
     if (kind === 'gsheet'){
       var gsUrl = 'https://docs.google.com/spreadsheets/d/' + encodeURIComponent(f.id) + '/preview';
       bodyEl.innerHTML = '<iframe src="' + gsUrl + '" style="width:100%; height:65vh; border:1px solid var(--line); border-radius:8px;"></iframe>' +
-        '<div style="font-size:11.5px; margin-top:6px;"><a href="' + escapeHtml(f.url || ('https://docs.google.com/spreadsheets/d/' + f.id + '/edit')) + '" target="_blank" rel="noopener">↗ 구글시트에서 열기(고치기)</a></div>';
+        '<div style="font-size:12px; margin-top:6px;"><a href="' + escapeHtml(f.url || ('https://docs.google.com/spreadsheets/d/' + f.id + '/edit')) + '" target="_blank" rel="noopener">↗ 구글시트에서 열기(고치기)</a></div>';
       return;
     }
     if (kind === 'excel'){
@@ -1433,7 +1433,7 @@
         var statusEl = document.getElementById('docsTextSaveStatus');
 
         function enterEditMode(){
-          bodyEl.innerHTML = '<textarea id="docsTextEditArea" style="width:100%; box-sizing:border-box; min-height:50vh; font-family:Consolas,monospace; font-size:12.5px; line-height:1.6; padding:8px; border:1px solid var(--line); border-radius:8px;"></textarea>';
+          bodyEl.innerHTML = '<textarea id="docsTextEditArea" style="width:100%; box-sizing:border-box; min-height:50vh; font-family:Consolas,monospace; font-size:12px; line-height:1.6; padding:8px; border:1px solid var(--line); border-radius:8px;"></textarea>';
           document.getElementById('docsTextEditArea').value = originalContent;
           editBtn.style.display = 'none';
           saveBtn.style.display = '';
@@ -1622,7 +1622,7 @@
   document.getElementById('docsFab').addEventListener('click', function(e){
     e.stopPropagation();
     var r = e.target.getBoundingClientRect();
-    docsShowCtxMenu_(r.left - 150, r.top - 8, docsBuildEmptyCtxItems_());
+    docsShowCtxMenu_(r.left, r.bottom + 4, docsBuildEmptyCtxItems_());
   });
 
   // ---- 새 문서 ----
@@ -1958,7 +1958,7 @@
     if (docsPath.length) docsNavigate(docsPath.slice(0, -1));
   });
   document.getElementById('docsBtnNewFolder').addEventListener('click', function(){
-    nxPrompt_('새 폴더 이름을 입력하세요:').then(function(name){
+    nxPrompt_('새 폴더 이름을 입력하세요:', '', '새 폴더').then(function(name){
     if (!name || !name.trim()) return;
     var tid = docsTempRow_('folder', name.trim());
     callGas('createFolder', { path: docsPath, name: name.trim() }).then(function(res){
@@ -2171,7 +2171,7 @@
       // 서명 배치·회전은 원본 페이지 상태일 때만 의미가 있다 — 이미 그림으로 바뀐 페이지는
       // 다시 서명 위치를 잡거나 돌릴 필요가 없으므로 버튼 자체를 안 보여준다.
       var signBtn = !isImage ? '<button data-act="sign" title="이 페이지에 서명 정밀 배치">✍</button>' : '';
-      var rotateBtn = !isImage ? '<button data-act="rotate" title="90도 회전 — 원본이 옆으로/거꾸로 되어 있을 때">↻</button>' : '';
+      var rotateBtn = !isImage ? '<button data-act="rotate" title="90도 회전 — 원본이 옆으로/거꾸로 되어 있을 때">돌리기</button>' : '';
       row.innerHTML = '<label class="pdf-mgr-check"><input type="checkbox"' + (entry.checked ? ' checked' : '') + '></label>'
         + '<div class="scan-tray-grip"><span class="pdf-chip-icon">' + chipIcon + '</span>'
         + '<span class="name">' + escapeHtml(entry.sourceName) + ' - ' + (entry.pageIndex + 1) + '페이지' + rotLabel + signedLabel + '</span></div>'
@@ -2753,7 +2753,7 @@
       delBtn.type = 'button';
       delBtn.textContent = '✕';
       delBtn.title = '이 행 삭제';
-      delBtn.style.cssText = 'border:none; background:none; color:var(--sub); cursor:pointer; font-size:13px;';
+      delBtn.style.cssText = 'border:none; background:none; color:var(--sub); cursor:pointer; font-size:13.5px;';
       delBtn.addEventListener('click', function(){
         docsCalcRows_ = docsCalcRows_.filter(function(r){ return r.id !== row.id; });
         docsRenderCalcRows_();
@@ -3016,11 +3016,11 @@
     var code = document.getElementById('docsDiagramInput').value.trim();
     var preview = document.getElementById('docsDiagramPreview');
     if (!code){
-      preview.innerHTML = '<div style="color:var(--sub); font-size:12.5px;">왼쪽에 mermaid 문법으로 입력하면 여기에 그려집니다.</div>';
+      preview.innerHTML = '<div style="color:var(--sub); font-size:12px;">왼쪽에 mermaid 문법으로 입력하면 여기에 그려집니다.</div>';
       return;
     }
     if (!window.mermaid){
-      preview.innerHTML = '<div style="color:#b3261e; font-size:12.5px;">mermaid 라이브러리를 불러오지 못했습니다.</div>';
+      preview.innerHTML = '<div style="color:#b3261e; font-size:12px;">mermaid 라이브러리를 불러오지 못했습니다.</div>';
       return;
     }
     var id = 'docsDiagram' + (docsDiagramRenderSeq_++);
@@ -3034,7 +3034,7 @@
         ? DOMPurify.sanitize(res.svg, { USE_PROFILES: { svg: true, svgFilters: true }, ADD_TAGS: ['foreignObject'] })
         : res.svg;
     }).catch(function(err){
-      preview.innerHTML = '<div style="color:#b3261e; font-size:12.5px; white-space:pre-wrap;">문법 오류:\n' + escapeHtml(err && err.message ? err.message : String(err)) + '</div>';
+      preview.innerHTML = '<div style="color:#b3261e; font-size:12px; white-space:pre-wrap;">문법 오류:\n' + escapeHtml(err && err.message ? err.message : String(err)) + '</div>';
     });
   }
 
@@ -3127,7 +3127,7 @@
         var overdue = entry.dueDate < todayStr;
         var dueToday = entry.dueDate === todayStr;
         var badgeColor = overdue ? '#b3261e' : (dueToday ? '#7a5c14' : 'var(--sub)');
-        dueBadge = '<span style="display:inline-block; margin-top:2px; font-size:10.5px; color:' + badgeColor + ';">📌 ' + escapeHtml(fmtDateShort_(entry.dueDate)) + '</span>';
+        dueBadge = '<span style="display:inline-block; margin-top:2px; font-size:12px; color:' + badgeColor + ';">📌 ' + escapeHtml(fmtDateShort_(entry.dueDate)) + '</span>';
       }
       row.innerHTML = '<div class="log-date">' + escapeHtml(fmtDateShort_(entry.date)) + dueBadge + '</div>'
         + '<div class="log-text">' + escapeHtml(entry.text || '') + '</div>'

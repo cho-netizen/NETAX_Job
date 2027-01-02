@@ -9,13 +9,13 @@
   .fm-back{ position:fixed; inset:0; background:rgba(0,0,0,.35); z-index:9000; display:flex; align-items:flex-start; justify-content:center; padding:4vh 10px; overflow:auto; }
   .fm-box{ background:var(--bg, #fff); color:var(--text, #222); border-radius:10px; width:min(980px, 100%); max-width:100%; box-shadow:0 8px 30px rgba(0,0,0,.25); padding:14px 16px; box-sizing:border-box; }
   .fm-head{ display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-bottom:8px; }
-  .fm-head h3{ margin:0; font-size:16px; flex:1 1 auto; }
+  .fm-head h3{ margin:0; font-size:15px; flex:1 1 auto; }
   .fm-tabs{ display:flex; gap:4px; margin-bottom:8px; }
-  .fm-tabs button{ border:1px solid var(--line, #ddd); background:var(--panel, #f6f7f9); border-radius:6px; padding:4px 10px; font:inherit; font-size:13px; cursor:pointer; }
-  .fm-tabs button.on{ background:#1f6feb; color:#fff; border-color:#1f6feb; }
-  .fm-row{ display:flex; gap:6px; align-items:center; flex-wrap:wrap; margin:6px 0; font-size:13px; }
+  .fm-tabs button{ border:1px solid var(--line, #ddd); background:var(--panel, #f6f7f9); border-radius:6px; padding:4px 10px; font:inherit; font-size:13.5px; cursor:pointer; }
+  .fm-tabs button.on{ background:var(--navy); color:#fff; border-color:var(--navy); }
+  .fm-row{ display:flex; gap:6px; align-items:center; flex-wrap:wrap; margin:6px 0; font-size:13.5px; }
   .fm-grid-wrap{ overflow:auto; max-height:46vh; border:1px solid var(--line, #ddd); border-radius:8px; }
-  .fm-grid{ border-collapse:collapse; font-size:12.5px; width:100%; table-layout:fixed; min-width:560px; }
+  .fm-grid{ border-collapse:collapse; font-size:12px; width:100%; table-layout:fixed; min-width:560px; }
   .fm-grid th, .fm-grid td{ border-bottom:1px solid var(--line, #eee); padding:4px 6px; text-align:left; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   .fm-grid th{ position:sticky; top:0; background:var(--panel, #f6f7f9); font-weight:600; }
   .fm-grid td.num{ text-align:right; }
@@ -208,6 +208,7 @@
   function fmFormatsToSave(){
     return FM.formats.map(function(fm, k){ var box = document.querySelector('[data-fm-f="' + k + '"]'); var m = box ? fmCollect(box) : fm.짝; var changed = JSON.stringify(m) !== JSON.stringify(fm.짝); return (fm.출처 !== '첫 판' || changed) ? { id: fm.id, 기관: fm.기관, 제목: fm.제목, 머리글: fm.머리글, 짝: m } : null; }).filter(Boolean);
   }
+  document.addEventListener('keydown', function(e){ if (e.key !== 'Escape' || e.isComposing || e.defaultPrevented || $('fmBack').hidden || document.querySelector('#nxDialogOverlay')) return; e.preventDefault(); $('fmBack').hidden = true; }); // [2027-01-02]
   document.addEventListener('click', function(e){
     var t = e.target;
     if (!t || !t.closest) return;
