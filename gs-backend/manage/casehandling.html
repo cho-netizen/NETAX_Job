@@ -534,7 +534,7 @@
         var idx = Number(addrBtn.dataset.idx);
         if (typeof openAddressSearchModal_ !== 'function'){ showToast('주소 검색 기능을 불러오지 못했습니다.', 'error'); return; }
         openAddressSearchModal_(function(picked){
-          list[idx].assetLocation = picked.roadAddr || picked.jibunAddr || '';
+          chTyped_['*물건'] = 1; list[idx].assetLocation = picked.roadAddr || picked.jibunAddr || '';
           list[idx].assetDongList = picked.dongList || [];
           list[idx].assetDong = '';
           rerender();
@@ -663,7 +663,7 @@
         '<label style="font-size:12px; color:var(--sub); display:block; margin-bottom:3px;">처리대상<span class="tc-x" title="무엇을 처리하는지">(무엇을 처리하는지)</span></label>' +
         '<input title="예: OO아파트 매각건의 양도소득세 신고" type="text" id="chEditTarget" value="' + escapeHtml(c.처리대상 || '') + '" style="width:100%; max-width:600px; box-sizing:border-box;">';
     }
-    var overview = c._chOverviewWorking = Object.assign({}, c.사건개요 || {});
+    var overview = c._chOverviewWorking = JSON.parse(JSON.stringify(c.사건개요 || {})); // [2027-01-02] 물건 목록까지 따로 — 적는 중인 값이 저장 전 사건에 섞이지 않게
     // [2026.10.30] 불복 사건개요서가 생기면서 예전 「처리대상」 한 줄 칸이 화면에서 빠진다 — 이미 적어 둔 처리대상 글이 있고 쟁점 요지가 비어 있으면
     //  쟁점 요지 칸에 처음 한 번 옮겨 보여 준다(저장을 누르실 때 쟁점 요지로 저장됨). 원래 처리대상 값은 지우지 않는다.
     if (c.세목 === 'objection' && !String(overview.쟁점요지 || '').trim() && String(c.처리대상 || '').trim()) overview.쟁점요지 = String(c.처리대상).trim();
@@ -841,7 +841,7 @@
   function renderChBody_(){
     chStripPark_();
     if (chTypedCase_ !== chSelectedId){ chTyped_ = {}; chTypedCase_ = chSelectedId; } // 다른 사건으로 옮기면 적던 값은 버린다
-    if (!chBodyEl._chTypedWired){ chBodyEl._chTypedWired = true; chBodyEl.addEventListener('input', function(e){ var el = e.target; if (el && el.id && /^(chOv_|chEdit)/.test(el.id) && 'value' in el) chTyped_[el.id] = el.value; }); }
+    if (!chBodyEl._chTypedWired){ chBodyEl._chTypedWired = true; chBodyEl.addEventListener('input', function(e){ var el = e.target; if (el && el.id && /^(chOv_|chEdit)/.test(el.id) && 'value' in el) chTyped_[el.id] = el.value; else if (e.isTrusted && el && el.closest && el.closest('.chAssetCard, .chTransferGroupRow')) chTyped_['*물건'] = 1; }); } // 물건 칸은 번호가 없어 「적는 중」 표시만
     if (!chSelectedId){
       chBodyEl.innerHTML = '<div class="explorer-status nx-empty-pick">사건을 아직 고르지 않았습니다 — 위쪽 사건 칸에서 고르거나 <button type="button" class="ghost-btn sm" onclick="showView(\'workmanage\')">사건 목록에서 고르기</button></div>'; // [2026.11.01] 기본서(빈 화면) — 무엇을 하면 되는지와 그 단추
       return;
@@ -1021,7 +1021,7 @@
       } else {
         payload.처리대상 = document.getElementById('chEditTarget').value.trim();
       }
-      nxCaseSave_(payload).then(function(res){
+      nxCaseSave_(payload, { base: c }).then(function(res){
         // [2026.10.23 ㅅ16차 — 점검표 195] 충돌(그 사이 GAS 처리·세액계산 저장이 사건을 고침)이면 최신으로 다시 불러오되 적으신 값은 chTyped_로 되살려 [저장]만 다시 누르시면 되게 — 예전엔 입력이 통째로 날아가 0으로 보였다(가상증여8 세 번)
         if (res.conflict){ showToast('그 사이 사건이 다른 곳(GAS 처리·세액계산)에서 바뀌어 최신 내용으로 다시 불러왔습니다 — 적으신 값은 그대로 두었으니 [저장]을 다시 눌러 주세요.', 'warning'); loadChCases_(); return; }
         if (res.success === false){ showToast(res.message || '저장 실패', 'error'); return; }
@@ -1126,7 +1126,7 @@
   // 같은 객체 참조이므로, 성공 시에는 그 자리에서 필드만 갱신하고 로그 목록 영역만 다시
   // 그린다. 충돌(다른 곳에서 먼저 저장됨)일 때만 전체 새로고침이 안전하므로 그 경로는 유지.
   function chSaveLog_(c, newLog, onSuccess){
-    nxCaseSave_({ id: c.id, 작업일지: newLog, 기대수정일: c.수정일 }).then(function(res){
+    nxCaseSave_({ id: c.id, 작업일지: newLog, 기대수정일: c.수정일 }, { base: c }).then(function(res){
       if (res.conflict){ showToast(res.message || '충돌이 발생했습니다. 새로고침합니다.', 'warning'); loadChCases_(); return; }
       if (res.success === false){ showToast(res.message || '저장 실패', 'error'); return; }
       if (res.case) Object.assign(c, res.case); else c.작업일지 = newLog;
@@ -1211,9 +1211,11 @@
   // [2026.11.01 사실 입력 한 곳 5] 청구액은 사건마다 합계 한 칸(사건개요.청구액) — 미수 = 청구액 − 이 사건 수금 합계.
   //  청구액이 없으면 이 줄은 "빈 카드" 셈에서 빠진다(id가 …FormWrap) — 수금도 청구도 없는 사건은 수금 카드가 "없음" 줄로 접힌다.
   function chBillAmt_(c){ var v = String(((c && c.사건개요) || {}).청구액 || '').replace(/[^\d]/g, ''); return v ? Number(v) : 0; }
-  function chRenderBill_(c, paid){
+  function chRenderBill_(c, paid, done){
     var el = document.getElementById('chBillFormWrap') || document.getElementById('chBill');
     if (!el) return;
+    if (!done && el.dataset.cid === String(c.id) && el.querySelector('#chBillInput')) return; // 적는 중 — 수금이 다시 그려져도 그대로
+    el.dataset.cid = String(c.id);
     var bill = chBillAmt_(c), w = function(n){ return Number(n || 0).toLocaleString('ko-KR') + '원'; };
     el.id = bill ? 'chBill' : 'chBillFormWrap';
     el.innerHTML = bill
@@ -1225,7 +1227,7 @@
     el.onclick = function(ev){
       var b = ev.target.closest('[data-ch-bill]'); if (!b) return;
       var act = b.getAttribute('data-ch-bill');
-      if (act === 'cancel'){ chRenderBill_(c, paid); return; }
+      if (act === 'cancel'){ chRenderBill_(c, paid, true); return; }
       if (act === 'edit'){
         el.innerHTML = '<input type="number" id="chBillInput" placeholder="청구액(원)" min="0" style="width:140px;" value="' + (bill || '') + '">'
           + '<button type="button" class="save-btn" data-ch-bill="save">저장</button><button type="button" class="ghost-btn" data-ch-bill="cancel">취소</button>';
@@ -1236,12 +1238,12 @@
         var v = String((document.getElementById('chBillInput') || {}).value || '').replace(/[^\d]/g, '');
         var ov = Object.assign({}, c.사건개요 || {}); if (v) ov.청구액 = v; else delete ov.청구액;
         b.disabled = true;
-        nxCaseSave_({ id: c.id, 사건개요: ov, 기대수정일: c.수정일 }).then(function(res){
+        nxCaseSave_({ id: c.id, 사건개요: ov, 기대수정일: c.수정일 }, { base: c }).then(function(res){
           if (res && res.conflict){ showToast(res.message || '다른 곳에서 먼저 고쳤습니다. 사건을 다시 불러 주세요.', 'warning'); b.disabled = false; return; }
           if (!res || res.error || res.success === false){ showToast((res && (res.error || res.message)) || '저장하지 못했습니다.', 'error'); b.disabled = false; return; }
           c.사건개요 = ov; if (res.case && res.case.수정일) c.수정일 = res.case.수정일;
           showToast(v ? '청구액을 적었습니다.' : '청구액을 지웠습니다.', 'success');
-          chRenderBill_(c, paid);
+          if (el.isConnected) chRenderBill_(c, paid, true);
         }).catch(function(){ showToast('저장 중 오류가 발생했습니다.', 'error'); b.disabled = false; });
       }
     };
@@ -1249,7 +1251,8 @@
   function chRenderPayments_(c){
     var list = document.getElementById('chPaymentList');
     if (!list) return;
-    nxCacheFirstOnce_('client_get_consult_logs', { 사건ID: c.id }).then(function(res){ chPayDraw_(c, res.logs || []); }) /* [2026-12-02 여는 속도] 연 사건의 읽기는 지난 값 먼저 */.catch(function(){ list.innerHTML = '<div class="log-empty">불러오지 못했습니다.</div>'; });
+    list.dataset.cid = String(c.id); if (chPayShown_.caseId !== c.id) chPayShown_ = { caseId: c.id, payments: [] };
+    nxCacheFirstOnce_('client_get_consult_logs', { 사건ID: c.id }).then(function(res){ var now = document.getElementById('chPaymentList'); if (!now || now.dataset.cid !== String(c.id)) return; /* [2027-01-02] 늦게 온 앞 사건의 답을 지금 사건 칸에 그리지 않는다 */ chPayDraw_(c, res.logs || []); }) /* [2026-12-02 여는 속도] 연 사건의 읽기는 지난 값 먼저 */.catch(function(){ list.innerHTML = '<div class="log-empty">불러오지 못했습니다.</div>'; });
     chWirePaymentForm_(c);
   }
   // [2026.11.03 전수조사 다시] 수금 줄 — 화면 먼저. 마지막으로 그린 목록에 한 줄을 넣거나 빼 바로 다시 그리고, 서버엔 보낼 함으로 뒤에서.

@@ -269,7 +269,7 @@
   // 사건의 화면(DOM)이 통째로 다시 그려져 있으므로 건드리지 않는다.
   function lsSaveAttachments_(newList, targetCase){
     targetCase = targetCase || lsCurrentCase;
-    return nxCaseSave_({ id: targetCase.id, 법령예규판례: newList, 기대수정일: targetCase.수정일 }).then(function(res){
+    return nxCaseSave_({ id: targetCase.id, 법령예규판례: newList, 기대수정일: targetCase.수정일 }, { base: targetCase }).then(function(res){
       if (res.conflict){ showToast(res.message || '충돌이 발생했습니다. 새로고침합니다.', 'warning'); if (targetCase === lsCurrentCase && typeof loadLsCases_ === 'function') loadLsCases_(targetCase.id); return false; }
       if (res.success === false){ showToast(res.message || '저장 실패', 'error'); return false; }
       targetCase.법령예규판례 = newList;

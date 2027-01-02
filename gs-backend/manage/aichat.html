@@ -2781,7 +2781,7 @@
       if (view === 'ledger' && typeof goToLedger_ === 'function'){ goToLedger_(caseId); openSide(); return; } // [2026.10.31] 사실(장부) 탭
       if (view === 'lawsearch' && typeof goToLawSearch_ === 'function'){ goToLawSearch_(caseId); openSide(); return; }
       if (view === 'taxcalc' && typeof goToTaxCalc_ === 'function'){ goToTaxCalc_(caseId); openSide(); return; }
-      if (view === 'print' && typeof goToTaxCalc_ === 'function'){ goToTaxCalc_(caseId); setTimeout(function(){ goToView_('print'); openSide(); }, 600); return; }
+      if (view === 'print' && typeof goToTaxCalc_ === 'function'){ tcLeaveAsk_(caseId, function(){ goToTaxCalc_(caseId); setTimeout(function(){ goToView_('print'); openSide(); }, 600); }); return; }
       if (view === 'reportwriter' && typeof goToReportWriter_ === 'function'){ goToReportWriter_(caseId); openSide(); return; }
       if (view === 'workmanage' && typeof goToWorkManage_ === 'function'){ goToWorkManage_(caseId); openSide(); return; }
       if (view === 'docs'){

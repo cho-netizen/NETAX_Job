@@ -764,6 +764,7 @@
       Object.keys(r).forEach(function(k){
         if (k === 'id') return; var a = o[k] == null ? '' : o[k], b = r[k];
         if (String(a) === String(b) || typeof a === 'object' || String(b).length >= 200 || (b === '' && /\d{6}\s*-?\s*[1-8][\d*]{6}/.test(String(a)))) return;
+        if (k === '수정일' && list === 'cases' && !o._내용일) o._내용일 = a || b; // [2027-01-02] 빠른 사본엔 일지·개요가 없다 — 이 줄의 내용은 아직 이 시각 것
         o[k] = b; hit = true;
       });
       if (hit) out.changed.push(String(r.id));
@@ -790,6 +791,7 @@
   function nxMirFullDone_(mark, res){
     if (mark.ver === undefined && nxMir_.firstAt && nxMir_.firstAt - mark.at < 1500 && nxMir_.rowsAt[mark.list] - nxMir_.firstAt < 50) mark.ver = nxMir_.ver[mark.list];
     nxMir_.full[mark.list] = mark;
+    if (mark.list === 'cases' && res && Array.isArray(res.cases)) res.cases.forEach(function(c){ if (c) c._내용일 = ''; }); // 전부 받은 줄 — 내용도 새것
     if (nxMir_.rowsAt[mark.list] > mark.at && res && Array.isArray(res[mark.list])) nxMirMerge_(mark.list, res[mark.list], nxMir_.rows[mark.list]);
   }
   function nxMirSame_(action){
@@ -957,6 +959,11 @@
       if (mk.length){ var pj = ''; try { pj = JSON.stringify(payload); } catch (e) {}
         if (mk.some(function(m){ return pj.indexOf(m) !== -1; })) return Promise.reject(new Error('주민등록번호가 가려진 지난 값이 섞여 있어 저장하지 않았습니다 — 화면이 새 값으로 바뀐 뒤 다시 저장해 주세요.')); }
     }
+    // [2027-01-02] 보낼 함을 거치지 않는 사건 저장도 「내용을 받은 시각」으로 견준다 — 시각만 들은 채 저장하면 남이 적은 것을 덮는다
+    if (action === 'work_update_case' && payload && !payload._ob && !payload._cv && payload.기대수정일){
+      var cvC = nxFindCase_(payload.id);
+      return callGas(action, Object.assign({}, payload, { _cv: 1 }, cvC && cvC._내용일 ? { 기대수정일: cvC._내용일 } : {})).then(function(res){ if (res && res.case && res.case.id && res.case.수정일){ nxCaseFullNote_(res.case); nxListsApply_([{ list: 'cases', op: 'upsert', id: res.case.id, row: res.case }]); } return res; });
+    }
     // 보낼 함 저장(_ob)은 목록 기억을 지우지 않는다 — 화면이 먼저 넣은 값(patch)과 서버가 돌려준 줄로 기억을 고쳐 다음 화면이 목록을 다시 받느라 멈추지 않게
     if (payload && payload._ob) return callGasRaw_(action, payload);
     if (NX_LIST_OF_ACTION_[action]) return callGasRaw_(action, payload).then(function(res){ return nxOverlayPending_(action, res, payload); });
@@ -983,7 +990,7 @@
   function nxSaveLater_(action, payload, opt){
     opt = opt || {};
     var id = 'ob' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
-    var job = { id: id, action: action, payload: Object.assign({}, payload || {}, { _ob: id }), label: String(opt.label || '저장').slice(0, 60), at: Date.now(), state: 'sending', tries: 0, patch: opt.patch || null };
+    var job = { id: id, action: action, payload: Object.assign({}, payload || {}, { _ob: id }), label: String(opt.label || '저장').slice(0, 60), at: Date.now(), state: 'sending', tries: 0, patch: opt.patch || null, base: opt.mergeBase || null };
     var a = nxOutboxRead_(); a.push(job); nxOutboxWrite_(a);
     nxOutboxHooks_[id] = opt;
     if (opt.patch) nxListsApply_(opt.patch); // 화면 목록 사본(모든 화면)에 바로 넣는다 — 서버 답을 기다리지 않음
@@ -994,7 +1001,10 @@
   function nxOutboxSend_(job){
     // [2026.11.03 전수조사 다시] 같은 사건 저장이 줄지어 갈 때, 앞 저장이 서버에서 수정일을 바꾸면 뒤 저장의 기대수정일(화면이 그 전에 본 값)이
     //  안 맞아 「다른 화면이 먼저 저장」으로 막혔다. 이 기기가 마지막으로 받은 그 사건 수정일로 바꿔 보낸다(다른 기기가 고친 것은 여전히 잡힌다).
-    if (job.payload && job.payload.기대수정일 && job.payload.id && NX_CASE_STAMP_[job.payload.id]) job.payload.기대수정일 = NX_CASE_STAMP_[job.payload.id];
+    //  [2027-01-02] 「마지막으로 들은 수정일」로 바꾸면 남이 먼저 적은 일지를 알림 없이 덮었다(내용은 못 받고 시각만 들은 때) — 이 창이 전체를 받은 사건 위에 내가 고친 것만 얹어 보낸다.
+    var full_ = job.action === 'work_update_case' && job.base && job.payload.기대수정일 && NX_CASE_FULL_[job.payload.id];
+    if (full_ && new Date(full_.수정일).getTime() > new Date(job.payload.기대수정일).getTime() && !nxCaseMerge_(job.base, job.payload, full_).clash) nxCaseRebase_(job, full_);
+    else if (!job.base && job.payload && job.payload.기대수정일 && job.payload.id && NX_CASE_STAMP_[job.payload.id]) job.payload.기대수정일 = NX_CASE_STAMP_[job.payload.id];
     var t0 = Date.now(), hook = nxOutboxHooks_[job.id] || {};
     if (job.state === 'failed'){ // 다시 보내기 — 실패 때 되돌린 화면 바꿈을 다시 올린다
       if (job.patch) nxListsApply_(job.patch);
@@ -1003,8 +1013,15 @@
     nxOutboxPatch_(job.id, { state: 'sending', tries: (job.tries || 0) + 1, sentAt: Date.now(), payload: job.payload }); nxOutboxBar_();
     return callGas(job.action, job.payload).then(function(res){
       nxSaveTimeNote_(job.action, Date.now() - t0, job.label);
-      if (res && res.case && res.case.id && res.case.수정일) nxCaseStampNote_(res.case);
-      if (res && res.conflict && res.case) nxListsApply_([{ list: 'cases', op: 'upsert', id: res.case.id, row: res.case }]);
+      if (res && res.case && res.case.id && res.case.수정일) nxCaseFullNote_(res.case);
+      if (res && res.conflict && res.case){
+        nxListsApply_([{ list: 'cases', op: 'upsert', id: res.case.id, row: res.case }]);
+        var mg = job.base ? nxCaseRebase_(job, res.case) : null;
+        if (mg){ // 남이 먼저 적은 것 위에 내가 더하고 고친 것만 얹는다. 같은 칸을 둘 다 고쳤으면 저절로 보내지 않고 띠로 알린다
+          job.merged = (job.merged || 0) + 1;
+          if (!mg.clash && job.merged <= 3){ nxListsApply_(job.patch); return nxOutboxSend_(job).then(function(r2){ if (r2 && Object.keys(mg.out).length) toast('다른 곳에서 먼저 적은 것과 합쳐 저장했습니다 — ' + job.label); return r2; }); }
+        }
+      }
       if (!res || res.success === false || res.error){
         var why = (res && (res.message || res.error)) || '서버 답이 없습니다';
         nxOutboxPatch_(job.id, { state: 'failed', err: String(why).slice(0, 200) }); nxOutboxBar_();
@@ -1034,7 +1051,39 @@
   //  · 공유 목록 기억(사건·고객)과 화면마다 들고 있는 사건 목록 사본(작업관리·처리개요·장부·문서작성·세액계산·대시보드·넥스 창 등)을 한 번에 고친다.
   //  · 서버에서 목록을 새로 받아도(1분 기억이 끝나 다시 받거나 새로 열어도) 보낼 함에 남은 저장은 그 위에 다시 입힌다 — 내가 넣은 값이 사라졌다 돌아오지 않게.
   var NX_LIST_OF_ACTION_ = { work_get_cases: 'cases', client_get_clients: 'clients', client_get_consult_logs: 'logs' };
-  var NX_CASE_STAMP_ = {};
+  var NX_CASE_STAMP_ = {}, NX_CASE_FULL_ = {}; // FULL = 저장 답으로 받은 사건 전체
+  function nxJ_(v){ if (typeof v === 'string' && /^\s*[\[{]/.test(v)) { try { return JSON.parse(v); } catch (e) { return v; } } return v && typeof v === 'object' ? JSON.parse(JSON.stringify(v)) : v; }
+  function nxCaseRebase_(job, srv){
+    var mg = nxCaseMerge_(job.base, job.payload, srv);
+    job.payload = Object.assign({}, job.payload, mg.out, { 기대수정일: srv.수정일, _ob: 'ob' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7) });
+    Object.keys(job.base).forEach(function(k){ job.base[k] = nxJ_(srv[k]); });
+    (job.patch || []).forEach(function(p){ if (p.row) Object.keys(mg.out).forEach(function(k){ if (k in p.row) p.row[k] = nxJ_(mg.out[k]); }); });
+    nxOutboxPatch_(job.id, { payload: job.payload, base: job.base, patch: job.patch });
+    return mg;
+  }
+  function nxCaseFullNote_(c){ c._내용일 = ''; nxCaseStampNote_(c); NX_CASE_FULL_[c.id] = JSON.parse(JSON.stringify(c)); }
+  // 저장이 부딪혔을 때 합치기 — base(고치기 전 내가 본 값)와 내 값의 차이만 서버의 새 값 위에 얹는다. clash = 같은 칸을 둘 다 다르게 고침
+  function nxCaseMerge_(base, pay, srv){
+    var out = {}, clash = false, mine = 0, js = function(v){ return JSON.stringify(v == null ? '' : v); };
+    Object.keys(pay).forEach(function(k){
+      if (k === 'id' || k === '기대수정일' || k.charAt(0) === '_' || !(k in base)) return;
+      var b = nxJ_(base[k]), p = nxJ_(pay[k]), s = nxJ_(srv[k]), r = p;
+      if (js(p) !== js(b)) mine++;
+      if (js(s) === js(b) || js(s) === js(p)) return;
+      if (js(p) === js(b)){ out[k] = typeof pay[k] === 'string' && s && typeof s === 'object' ? JSON.stringify(s) : s; return; } // 내가 안 고친 칸 — 남이 고친 값을 살린다
+      if (Array.isArray(p)){
+        b = Array.isArray(b) ? b : []; s = Array.isArray(s) ? s : [];
+        var key = function(e){ return e && e.id != null && e.id !== '' ? 'i' + e.id : 'j' + js(e); }, map = function(a){ var m = {}; a.forEach(function(e){ m[key(e)] = e; }); return m; }, bm = map(b), pm = map(p), sm = map(s);
+        r = s.filter(function(e){ return !(key(e) in bm) || key(e) in pm; }).map(function(e){ var q = key(e); if (!(q in pm) || !(q in bm) || js(pm[q]) === js(bm[q])) return e; if (js(e) !== js(bm[q]) && js(e) !== js(pm[q])) clash = true; return pm[q]; });
+        p.forEach(function(e){ var q = key(e); if (q in sm) return; if (!(q in bm)) r.push(e); else if (js(e) !== js(bm[q])){ clash = true; r.push(e); } });
+      } else if (p && typeof p === 'object'){
+        b = b && typeof b === 'object' ? b : {}; r = Object.assign({}, s && typeof s === 'object' ? s : {});
+        Object.keys(Object.assign({}, b, p)).forEach(function(q){ if (js(p[q]) === js(b[q])) return; if (js(r[q]) !== js(b[q]) && js(r[q]) !== js(p[q])) clash = true; if (q in p) r[q] = p[q]; else delete r[q]; });
+      } else { clash = true; return; }
+      out[k] = typeof pay[k] === 'string' ? JSON.stringify(r) : r;
+    });
+    return { out: out, clash: clash || !mine };
+  }
   function nxCaseStampNote_(c){
     if (!c || !c.id || !c.수정일) return;
     var prev = NX_CASE_STAMP_[c.id];
@@ -1064,6 +1113,7 @@
       if (p.list !== 'cases') { try { document.dispatchEvent(new CustomEvent('nx-list-patch', { detail: p })); } catch (e) {} return; }
       NX_CASE_ARRAYS_.forEach(function(n){ try { var arr = window[n]; if (Array.isArray(arr)) nxPatchArr_(arr, Object.assign({}, p, { onlyIfFound: n !== 'workCases' && n !== 'chCases' })); } catch (e) {} });
       try { if (window.nxCc_ && Array.isArray(window.nxCc_.cases)) nxPatchArr_(window.nxCc_.cases, Object.assign({}, p, { onlyIfFound: true })); } catch (e) {}
+      try { if (p.op !== 'delete' && p.row) NX_CB_.cases.forEach(function(c){ if (c && String(c.id) === String(p.id)) Object.assign(c, nxJ_(p.row)); }); } catch (e) {}
       NX_CASE_ONE_.forEach(function(n){ try { var c = window[n]; if (c && String(c.id) === String(p.id) && p.op !== 'delete' && p.row) Object.assign(c, p.row); } catch (e) {} });
       try { document.dispatchEvent(new CustomEvent('nx-list-patch', { detail: p })); } catch (e) {}
     });
@@ -1072,7 +1122,7 @@
   function nxOverlayPending_(action, res, payload){
     var listName = NX_LIST_OF_ACTION_[action];
     if (!listName || !res || !Array.isArray(res[listName])) return res;
-    if (listName === 'cases') res.cases.forEach(nxCaseStampNote_);
+    if (listName === 'cases') res.cases.forEach(function(c, i){ nxCaseStampNote_(c); var f = c && c._내용일 && NX_CASE_FULL_[c.id]; if (f && new Date(f.수정일).getTime() >= new Date(c.수정일).getTime()) res.cases[i] = JSON.parse(JSON.stringify(f)); });
     // 상담·수금 기록은 고객마다 따로 받으므로, 다른 고객의 아직 안 보낸 기록이 이 고객 목록에 끼지 않게 고객ID로 거른다
     var wantClient = payload && payload.고객ID ? String(payload.고객ID) : '';
     nxOutboxRead_().forEach(function(j){ (j.patch || []).forEach(function(p){
@@ -1094,8 +1144,9 @@
     var base = opt.base || nxFindCase_(id) || { id: id };
     var row = {}; Object.keys(payload).forEach(function(k){ if (k !== '_log' && k !== '기대수정일' && k.charAt(0) !== '_') row[k] = payload[k]; });
     if (typeof row.사건개요 === 'string') { try { row.사건개요 = JSON.parse(row.사건개요); } catch (e) {} }
-    var local = Object.assign({}, base, row);
-    nxSaveLater_('work_update_case', payload, { key: 'case_' + id, label: opt.label || ((base.사건명 || '사건') + ' 저장'), patch: [{ list: 'cases', op: 'upsert', id: id, row: row }],
+    var local = Object.assign({}, base, row), mb = {}; Object.keys(row).forEach(function(k){ mb[k] = base[k] === undefined ? '' : nxJ_(base[k]); });
+    if (payload.기대수정일 && base._내용일) payload = Object.assign({}, payload, { 기대수정일: base._내용일 });
+    nxSaveLater_('work_update_case', payload, { key: 'case_' + id, mergeBase: payload.기대수정일 ? mb : null, label: opt.label || ((base.사건명 || '사건') + ' 저장'), patch: [{ list: 'cases', op: 'upsert', id: id, row: row }],
       onDone: function(res){ if (res && res.warning) toast(res.warning); if (typeof window.nxLedgerStripRefresh_ === 'function') window.nxLedgerStripRefresh_(id); /* [2026-11-13 3차 23] 개요·사건 저장이 서버에 닿으면 맨 위 장부 띠를 새로 읽음(예전엔 2분 기억값이 남음) */ if (opt.onDone) opt.onDone(res); },
       onFail: function(why){ if (opt.onFail) opt.onFail(why); }, redo: opt.redo });
     return Promise.resolve({ success: true, queued: true, case: local });
@@ -3274,7 +3325,7 @@
       }
     }
     if (view === 'taxcalc' && typeof goToTaxCalc_ === 'function'){ goToTaxCalc_(caseId); return; }
-    if (view === 'print' && typeof goToTaxCalc_ === 'function'){ goToTaxCalc_(caseId); setTimeout(function(){ goToView_('print'); }, 600); return; }
+    if (view === 'print' && typeof goToTaxCalc_ === 'function'){ tcLeaveAsk_(caseId, function(){ goToTaxCalc_(caseId); setTimeout(function(){ goToView_('print'); }, 600); }); return; }
     if (view === 'reportwriter' && typeof goToReportWriter_ === 'function'){ goToReportWriter_(caseId); return; }
     if (view === 'lawsearch' && typeof goToLawSearch_ === 'function'){ goToLawSearch_(caseId); return; }
     if (view === 'docs'){

@@ -132,10 +132,12 @@
   }
   function hwLeave_(){ return HW_.dirty ? nxConfirm_('저장하지 않은 고침이 있습니다. 버리고 넘어갈까요?') : Promise.resolve(true); }
   function hwOpen_(id, quiet){
-    if (!quiet) hw_('hwEmpty').textContent = '여는 중…';
-    return callGas('hpost_get', { id: id }).then(function(r){ if (!r || !r.success){ toast(hwErr_(r)); return; } if (quiet && (HW_.dirty || r.at === HW_.at)) return; hwShow_(r); });
+    if (!quiet){ hw_('hwEmpty').textContent = '여는 중…'; HW_.seq = (HW_.seq || 0) + 1; }
+    var n = HW_.seq;
+    return callGas('hpost_get', { id: id }).then(function(r){ if (n !== HW_.seq) return; if (!r || !r.success){ toast(hwErr_(r)); return; } if (quiet && (HW_.dirty || r.at === HW_.at)) return; hwShow_(r); });
   }
   function hwShow_(r){
+    HW_.seq = (HW_.seq || 0) + 1;
     HW_.id = r.id; HW_.p = r.post; HW_.at = r.at; HW_.outs = r.outsText || {}; HW_.dirty = false;
     var p = r.post; hw_('hwTitle').value = p.title; hw_('hwField').value = p.field; hw_('hwKind').value = p.kind; hw_('hwSlug').value = p.slug; hw_('hwSum').value = p.summary; hw_('hwBody').value = p.body;
     hw_('hwEmpty').hidden = true; hw_('hwForm').hidden = false; hw_('hwChk').hidden = true; hw_('hwTopic').hidden = true; hw_('hwTopicBtn').textContent = '글감 창고';
@@ -160,10 +162,12 @@
   function hwSave_(){
     if (HW_.id && !HW_.dirty) return Promise.resolve(true);
     var f = hwForm_(); if (!f.title){ toast('제목을 적어 주세요'); hwTab_('write'); hw_('hwTitle').focus(); return Promise.resolve(false); }
-    hwBusy_(true);
+    hwBusy_(true); var n = HW_.seq, was = JSON.stringify(f);
     return callGas('hpost_save', { id: HW_.id, at: HW_.at, title: f.title, field: f.field, kind: f.kind, slug: f.slug, summary: f.summary, body: f.body }).then(function(r){
-      hwBusy_(false); if (!r || !r.success){ hwSay_('<span class="bad">' + hpEsc_(hwErr_(r)) + '</span>'); return false; }
-      HW_.id = r.id; HW_.p = r.post; HW_.at = r.at; HW_.dirty = false; hw_('hwSlug').value = r.post.slug; hwBtns_(); hwLoad_(); return true;
+      hwBusy_(false); if (n !== HW_.seq){ toast(r && r.success ? '「' + f.title + '」을 저장했습니다' : '「' + f.title + '」을 저장하지 못했습니다 — ' + hwErr_(r)); hwLoad_(); return false; } // 저장하는 사이 다른 글로 옮기셨다
+      if (!r || !r.success){ hwSay_('<span class="bad">' + hpEsc_(hwErr_(r)) + '</span>'); return false; }
+      var more = JSON.stringify(hwForm_()) !== was; HW_.id = r.id; HW_.p = r.post; HW_.at = r.at; HW_.dirty = more; if (!more) hw_('hwSlug').value = r.post.slug; // 저장하는 사이 이어 적으신 것은 「저장 안 함」으로 남긴다
+      hwBtns_(); hwLoad_(); return true;
     }, function(e){ hwBusy_(false); hwSay_('<span class="bad">저장하지 못했습니다 — ' + hpEsc_(e && e.message || e) + '</span>'); return false; });
   }
   function hwItems_(r){

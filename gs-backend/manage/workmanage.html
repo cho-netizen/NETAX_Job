@@ -766,7 +766,7 @@
         if (!text) return;
         var entry = { id: 'log_' + Date.now(), date: nxLocalDateStr_(), text: text, dueDate: '' };
         btnLog.disabled = true;
-        nxCaseSave_({ id: c.id, 작업일지: (c.작업일지 || []).concat([entry]), 기대수정일: c.수정일 }).then(function(res){
+        nxCaseSave_({ id: c.id, 작업일지: (c.작업일지 || []).concat([entry]), 기대수정일: c.수정일 }, { base: c }).then(function(res){
           if (res && res.conflict){ toast(res.message || '그 사이 다른 곳에서 이 사건이 바뀌었습니다 — 새로 불러온 뒤 다시 적어 주세요.'); if (typeof loadWorkCases === 'function') loadWorkCases(); return; }
           if (res && res.success === false){ toast('작업일지 저장 실패: ' + (res.message || '')); return; }
           if (res && res.case) Object.assign(c, res.case); else c.작업일지 = (c.작업일지 || []).concat([entry]);

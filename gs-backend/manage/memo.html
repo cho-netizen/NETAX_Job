@@ -2394,7 +2394,7 @@
       var sum = memoSummaryLine_(content);
       if (sum && !String(r.case.개요 || '').trim()){ payload.개요 = sum; changed = true; }
       if (!changed) return r;
-      return nxCaseSave_(payload).then(function(res2){
+      return nxCaseSave_(payload, { base: r.case }).then(function(res2){
         if (res2 && res2.conflict) r.note = '그 사이 다른 곳에서 이 사건이 바뀌어 사건개요 빈 칸은 채우지 못했습니다';
         else if (res2 && res2.success === false) r.note = '사건개요 빈 칸 채우기 실패: ' + (res2.message || '');
         else { r.filled = Object.keys(add).length; if (typeof loadWorkCases === 'function') loadWorkCases(); }
