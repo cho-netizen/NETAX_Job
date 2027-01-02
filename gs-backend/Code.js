@@ -1120,7 +1120,10 @@ function job_lookup_(input, ctx) {
     return { success: true, 사건명: c.사건명, 요청자료: reqList.map(function (e) { return { 자료: String(e.label || ''), 상태: String(e.status || '미확보'), 제안: e.제안 ? String(e.제안) : '', 메모: String(e.note || ''), 받음: e.받음 ? (e.받음.via || '') + ' ' + (e.받음.at || '') + ' ' + (e.받음.doc || '') : '' }; }), // [2026-12-01 다2] 받음 = 이음챗으로 들어온 서류가 이 요청자료와 맞음(확보 표시는 세무사님)
       안내: '요청자료는 세무사님 쪽 목록이다(고객 화면에는 없다 — 고객에게는 세무사님이 이음챗으로 말씀하신다). 확보 표시는 세무사님이 서류 화면에서 한다.' };
   }
-  if (kind === 'memos') return job_trimList_(job_execAction_('listGeneralMemos', {}), 60);
+  if (kind === 'memos') { // [2027-01-02] 폴더 위치를 넘기지 않아 드라이브 맨 위부터 모든 파일을 열어 읽다가 서버가 끊겼다(지시-0061·0065)
+    const mp = handleGetNetaxRootPath({}); if (!mp || !Array.isArray(mp.path) || !mp.path.length) return { error: '「0 NETAX」 폴더 위치를 찾지 못해 메모를 읽지 못함' };
+    return job_trimList_(job_execAction_('listGeneralMemos', { path: mp.path.concat(['일반메모']) }), 60);
+  }
   if (kind === 'case_log') {
     const g = job_execAction_('getGlobalLog', {});
     const entries = (g && Array.isArray(g.entries)) ? g.entries.filter(function (e) { return !e.notCase; }) : g; // 개별 사건 것만(globalLog_markCases_)
@@ -3091,6 +3094,7 @@ function handleListFolder(body) {
 // 별도 색인 방식으로 바꿔야 함). notebooks는 조플린 노트북처럼 쓸 수 있는 하위폴더 목록(경로
 // 배열), files 각각의 notebookPath로 어느 노트북 소속인지 알 수 있다.
 function handleListGeneralMemos(body) {
+  if (!Array.isArray(body.path) || !body.path.length) return { error: '메모 폴더 위치가 없음 — 드라이브 전체를 읽지 않도록 멈춤' }; // [2027-01-02]
   let rootFolder;
   try {
     rootFolder = resolveFolderByPath(body.path);

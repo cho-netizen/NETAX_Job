@@ -236,7 +236,7 @@ function nxJob_applyRes_(job, res) {
   }
   // [2026-12-23 넥스 앱 Claude 수준 C] 끝내기 전 되짚기 — 사건 일에서 답 속 세액 숫자가 이 사건 계산 저장본에 없으면(암산) 한 번만 돌려보낸다
   try {
-    const ob = typeof or_back_ === 'function' ? or_back_(job) : ''; // [2026.12.30] 업무지시 — 보고 없이 끝내려 하면 한 번 돌려보냄
+    const ob = typeof or_back_ === 'function' ? or_back_(job, res) : ''; // [2026.12.30] 업무지시 — 보고 없이 끝내려 하면 한 번 돌려보냄
     const fc = ob ? '' : nxJob_finalCheck_(job, res);
     let rv = ''; if (!ob && !fc && res.reply && typeof cs_review_ === 'function') { try { rv = cs_review_(job); } catch (eR) { job.csr = { err: String(eR && eR.message || eR).slice(0, 80) }; } } // [2026-12-31 사건 담당자] 검토서는 심사를 거쳐야 끝난다
     let gr = ''; if (!ob && !fc && !rv && res.reply && job.csr && !job.csr.skip && !job.gdr && typeof gd_review_ === 'function') { try { gr = gd_review_(job); } catch (eG) { gd_note_(job, '검토서 반박을 청하지 못함(' + String(eG && eG.message || eG).slice(0, 80) + ')'); } } // [2027-01-01] 심사 뒤 제미나이 반박

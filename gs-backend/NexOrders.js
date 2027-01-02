@@ -382,7 +382,14 @@ function or_check_(o) {
 function or_reported_(job) {
   return ((job && job.messages) || []).some(function (m) { return m && m.role === 'assistant' && Array.isArray(m.content) && m.content.some(function (b) { return b && b.type === 'tool_use' && b.name === 'work_order' && b.input && b.input.do === 'report'; }); });
 }
-function or_back_(job) {
+function or_noReply_(s) { s = String(s || '').trim(); return !s || /^이번 요청에 답변을 (만들지|받지) 못했습니다/.test(s); }
+// 결과 칸의 글이 지난번 것인지 — 「다시」 시킨 뒤 시작했고 아직 보고를 받지 않았다
+function or_old_(o) {
+  var l = String(o.log || '').split('\n'), i = l.length - 1; while (i > 0 && !/시작(?:\(|$)/.test(l[i])) i--;
+  return i > 0 && /다시 시키심|말씀을 덧붙여 다시|정해 이어 함/.test(l[i - 1]) && !/보고 받음/.test(l.slice(i).join(' '));
+}
+function or_back_(job, res) {
+  if (job && job.kind === 'order' && job.orderBack === 1 && res && or_noReply_(res.reply) && (job.round || 0) + 1 < (job.maxRounds || 0) && !or_reported_(job)) { job.orderBack = 2; return '[업무지시 — GAS 자동] 빈 답이 왔다. 지금까지 본 것만으로 work_order do=report를 불러 result에 보고 전체를 적는다. 못 본 것은 「읽지 못함」이라고 적는다.'; } // [2027-01-02] 지시-0061
   if (!job || job.kind !== 'order' || job.orderBack || (job.round || 0) + 1 >= (job.maxRounds || 0) || or_reported_(job)) return '';
   job.orderBack = 1;
   return '[업무지시 — GAS 자동] 아직 보고하지 않았다. 하겠다고 한 일이 남았으면 지금 도구로 끝까지 하고, 다 했으면 work_order do=report에 result(결과 전체)를, 더 할 수 없으면 blocked(무엇이 없어서 못 하는지)를 넣어 부른다. 글로만 답하고 끝내지 않는다.';
@@ -397,7 +404,8 @@ function or_jobDone_(job) {
     if (o.status !== '하는 중') return false;
     if (o.team !== od.team || o.text !== od.text) { o.status = '받음'; o.job = ''; o.result = ''; o.files = ''; or_log_(o, '하시던 중 지시를 고치셔서 다시'); return; }
     if (job.status !== 'done') { o.status = '막힘'; o.why = o.why || ('일하다 멈췄습니다 — ' + String(job.error || job.status).slice(0, 200)); or_log_(o, '막힘(멈춤)'); return; }
-    if (!o.result && !o.why) { var raw = String((job.gate && job.gate.raw) || job.reply || ''); o.result = raw.slice(0, 20000); if (!o.files && /^파일/.test(o.out)) o.files = (raw.match(/https:\/\/\S*google\.com\/\S+/g) || []).join('\n'); o.result += '\n\n[알림] 팀이 보고 없이 끝냈습니다 — 덜 끝난 일일 수 있습니다.'; or_log_(o, '보고 없이 끝나 답을 결과로'); }
+    if (!o.why && (!o.result || or_old_(o))) { var raw = String((job.gate && job.gate.raw) || job.reply || ''); if ((o.result || raw.trim()) && or_noReply_(raw)) { o.why = '보고도 답도 쓰지 못하고 끝났습니다 — 다시 시켜 주세요'; raw = ''; } // [2027-01-02] 다시 시킨 일이 빈 답으로 끝나면 지난번 글이 결과로 남았다
+      o.result = raw.slice(0, 20000); if (!o.files && /^파일/.test(o.out)) o.files = (raw.match(/https:\/\/\S*google\.com\/\S+/g) || []).join('\n'); o.result += '\n\n[알림] 팀이 보고 없이 끝냈습니다 — 덜 끝난 일일 수 있습니다.'; or_log_(o, '보고 없이 끝나 답을 결과로'); }
     var gl = (od.gm ? [od.gm] : []).concat(job.gdl || []); if (gl.length && o.result) o.result += '\n\n[제미나이 자문] ' + gl.join(' · ');
     if (acts.length) o.result += '\n\n[누르지 않고 남은 것] ' + acts.join(' · ');
     if (!o.why && or_askNow_(o)) { o.status = '받음'; o.job = ''; or_log_(o, '부탁한 결과를 기다림'); return; }

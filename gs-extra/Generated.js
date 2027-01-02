@@ -130,6 +130,7 @@ function handleListFolder(body) {
 // 별도 색인 방식으로 바꿔야 함). notebooks는 조플린 노트북처럼 쓸 수 있는 하위폴더 목록(경로
 // 배열), files 각각의 notebookPath로 어느 노트북 소속인지 알 수 있다.
 function handleListGeneralMemos(body) {
+  if (!Array.isArray(body.path) || !body.path.length) return { error: '메모 폴더 위치가 없음 — 드라이브 전체를 읽지 않도록 멈춤' }; // [2027-01-02]
   let rootFolder;
   try {
     rootFolder = resolveFolderByPath(body.path);
