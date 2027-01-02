@@ -1634,6 +1634,17 @@ function envWatchLaws_(state, deadline, only) {
 }
 
 // ---------- 2) 예규·판례 신착(매주) ----------
+// 행정규칙(고시·훈령) 찾기 — 발령일이 늦은 것부터. 못 받으면 null
+function envAdmrulList_(kw) {
+  var oc = PropertiesService.getScriptProperties().getProperty('LAW_OC'); if (!oc) return null;
+  var r = envFetch_('https://www.law.go.kr/DRF/lawSearch.do?OC=' + encodeURIComponent(oc) + '&target=admrul&type=XML&display=50&sort=ddes&query=' + encodeURIComponent(kw));
+  if (r.code !== 200) return null;
+  try {
+    return XmlService.parse(r.text).getRootElement().getChildren('admrul').map(function (x) {
+      return { id: x.getChildText('행정규칙일련번호') || '', 제목: x.getChildText('행정규칙명') || '', 번호: x.getChildText('발령번호') || '', 날짜: String(x.getChildText('발령일자') || '').replace(/\D/g, '').slice(0, 8), 소관: x.getChildText('소관부처명') || '' };
+    });
+  } catch (e) { return null; }
+}
 var ENV_PREC_KEYWORDS_ = ['1세대1주택', '일시적 2주택', '자경농지', '부담부증여', '동거주택 상속공제', '금융재산 상속공제', '증여재산공제', '장기보유특별공제', '상생임대', '양도소득세 비과세', '상속세 과세가액', '증여세 과세가액'];
 var ENV_PREC_TARGETS_ = [
   { target: 'prec', tag: 'prec', id: '판례일련번호', title: '사건명', no: '사건번호', date: '선고일자', kind: '판례' },
@@ -1642,51 +1653,122 @@ var ENV_PREC_TARGETS_ = [
 ];
 // 국세청 고시·훈령(행정규칙) — 건물기준시가 고시·사무처리규정 개정 감지
 var ENV_ADMRUL_KEYWORDS_ = ['건물 기준시가', '오피스텔 및 상업용 건물 기준시가', '양도소득세 사무처리규정', '상속세 및 증여세 사무처리규정', '재산평가심의위원회', '경비율', '간이과세', '연금보험료 지원', '고용보험료의 지원', '건강보험료액의 상한과 하한', '기준소득월액', '사업종류별 산재보험료율', '최저임금']; // [2026-12-04 ㉪] '경비율' — 해마다 국세청 경비율 고시(종소 추계 표 gs-fin/BizRate.js) · '간이과세' — 반년마다 새로 나오는 「간이과세 배제기준」 등 국세청 고시(지침 부가_간이과세 8절·읽기용(md) 원문을 새 판으로)
+// [2027-01-02] 선고일·발령일이 「지난번 가장 늦은 날」보다 뒤인 것만 받아, 늦게 공개된 판례·재결·고시를 건너뛰었다 → 본 번호를 기억해 처음 보는 것은 날짜와 상관없이 모두 받는다.
+//  갈래·낱말마다 처음 보는 날은 묵은 글이 한꺼번에 걸리므로 60일 안 것만 알리고 나머지는 본 것으로만 적는다. 시간이 모자라거나 못 받은 낱말은 다음 밤에 먼저 본다(state.prec.left).
+var ENV_PREC_FIRST_DAYS_ = 60, ENV_PREC_KEEP_DAYS_ = 400;
+// 새 예규(국세청·재정경제부 해석) — 세목 낱말마다 등록 45일 안의 것을 받아 처음 보는 것만
+var ENV_RULING_WORDS_ = ['양도', '상속', '증여', '종합부동산세', '부가가치세', '법인세', '종합소득', '원천징수'];
+function envYmdAgo_(n) { return Utilities.formatDate(new Date(Date.now() - n * 86400000), 'Asia/Seoul', 'yyyyMMdd'); }
 function envWatchPrecedents_(state, deadline) {
   var oc = PropertiesService.getScriptProperties().getProperty('LAW_OC');
   if (!oc) return { error: 'LAW_OC 인증키 없음' };
-  state.prec = state.prec || {};
-  var since = state.prec.lastDate || Utilities.formatDate(new Date(Date.now() - 30 * 86400000), 'Asia/Seoul', 'yyyyMMdd');
-  var seen = state.prec.seen || {}, found = [], maxDate = since;
-  ENV_PREC_TARGETS_.forEach(function (t) {
-    ENV_PREC_KEYWORDS_.forEach(function (kw) {
-      if (Date.now() > deadline) return;
-      var r = envFetch_('https://www.law.go.kr/DRF/lawSearch.do?OC=' + encodeURIComponent(oc) + '&target=' + t.target + '&type=XML&display=20&sort=ddes&query=' + encodeURIComponent(kw));
-      if (r.code !== 200) return;
-      var list;
-      try { list = XmlService.parse(r.text).getRootElement().getChildren(t.tag); } catch (e) { return; }
-      list.forEach(function (x) {
-        var d = String(x.getChildText(t.date) || '').replace(/\D/g, '').slice(0, 8), id = x.getChildText(t.id);
-        if (!id || d <= since || seen[t.target + id]) return;
-        seen[t.target + id] = d;
-        if (d > maxDate) maxDate = d;
-        found.push({ 종류: t.kind, 쟁점: kw, 제목: String(x.getChildText(t.title) || '').slice(0, 120), 번호: x.getChildText(t.no) || '', 날짜: d, id: id, target: t.target });
-      });
+  var P = state.prec || {}, today = envToday_(), cutNew = envYmdAgo_(ENV_PREC_FIRST_DAYS_), seen = {}, base = P.base || {}, left = [], got = { 판례: [], 고시: [], 예규: [] };
+  Object.keys(P.seen || {}).forEach(function (k) { seen[k] = P.v === 2 ? P.seen[k] : today; }); // 옛 기억은 선고일이었다 — 이제는 마지막으로 본 날
+  var take = function (slot, kind, list) { // 한 낱말 몫 — list: [{ id, 날짜, … }]
+    var first = !base[slot];
+    list.forEach(function (x) {
+      if (!x.id) return;
+      var k = kind + x.id, isNew = !seen[k]; seen[k] = today;
+      if (isNew && (!first || x.날짜 >= cutNew)) { x.늦게공개 = !!(x.날짜 && x.날짜 < cutNew); got[x.칸].push(x); delete x.칸; }
+    });
+    base[slot] = base[slot] || today;
+  };
+  var jobs = [];
+  ENV_PREC_TARGETS_.forEach(function (t) { ENV_PREC_KEYWORDS_.forEach(function (kw) { jobs.push({ slot: t.target + '|' + kw, run: function () {
+    var r = envFetch_('https://www.law.go.kr/DRF/lawSearch.do?OC=' + encodeURIComponent(oc) + '&target=' + t.target + '&type=XML&display=100&sort=ddes&query=' + encodeURIComponent(kw));
+    if (r.code !== 200) return null;
+    return { kind: t.target, list: XmlService.parse(r.text).getRootElement().getChildren(t.tag).map(function (x) {
+      return { 칸: '판례', 종류: t.kind, 쟁점: kw, 제목: String(x.getChildText(t.title) || '').slice(0, 120), 번호: x.getChildText(t.no) || '', 날짜: String(x.getChildText(t.date) || '').replace(/\D/g, '').slice(0, 8), id: x.getChildText(t.id), target: t.target };
+    }) };
+  } }); }); });
+  ENV_ADMRUL_KEYWORDS_.forEach(function (kw) { jobs.push({ slot: 'admrul|' + kw, run: function () {
+    var l = envAdmrulList_(kw); return l && { kind: 'admrul', list: l.map(function (x) { return { 칸: '고시', 종류: '행정규칙(고시·훈령)', 쟁점: kw, 제목: x.제목, 번호: x.번호, 날짜: x.날짜, 소관: x.소관, id: x.id }; }) };
+  } }); });
+  ENV_RULING_WORDS_.forEach(function (kw) { jobs.push({ slot: 'ruling|' + kw, run: function () {
+    var r = ntfPull_(kw, 'ruling', { count: 100, from: envYmdAgo_(45), to: today });
+    return { kind: 'ruling', list: r.list.map(function (x) { return { 칸: '예규', 종류: x.종류 || '예규', 쟁점: kw, 제목: x.제목.slice(0, 120), 번호: x.번호, 날짜: x.날짜, 세목: x.세목, id: x.id }; }) };
+  } }); });
+  var was = P.left || []; jobs = jobs.filter(function (j) { return was.indexOf(j.slot) !== -1; }).concat(jobs.filter(function (j) { return was.indexOf(j.slot) === -1; }));
+  if (P.retry && was.length) jobs = jobs.filter(function (j) { return was.indexOf(j.slot) !== -1; });
+  var fails = {};
+  jobs.forEach(function (j) {
+    if (Date.now() > deadline) { left.push(j.slot); return; }
+    var r = null; try { r = j.run(); } catch (e) { fails[String(e && e.message || e).slice(0, 80)] = 1; }
+    if (!r) { left.push(j.slot); return; }
+    take(j.slot, r.kind, r.list);
+  });
+  var cut = envYmdAgo_(ENV_PREC_KEEP_DAYS_); Object.keys(seen).forEach(function (k) { if (seen[k] < cut) delete seen[k]; });
+  state.prec = { v: 2, seen: seen, base: base, left: left, at: today };
+  var byDay = function (a, b) { return b.날짜.localeCompare(a.날짜); };
+  let mntc = null; // [2026.12.25] 국세청이 새로 지운 예규(세법해석정비)와 우리 지침·보고서에 쓰인 곳(NtsFind.js)
+  if (!P.retry) try { mntc = ntsMntcRefresh_(typeof deadline === 'number' ? deadline : 0); } catch (e) { mntc = { error: String(e && e.message || e).slice(0, 120) }; }
+  return { at: today, items: got.판례.sort(byDay).slice(0, 200), admrul: got.고시.sort(byDay).slice(0, 60), rulings: got.예규.sort(byDay).slice(0, 200), 수: { 판례: got.판례.length, 고시: got.고시.length, 예규: got.예규.length },
+    못본말: left, 오류: Object.keys(fails), mntc: mntc,
+    note: '법제처 해석례·판례·조세심판 재결·행정규칙, 국세법령정보시스템의 새 예규, 국세청이 지운 예규(세법해석정비)를 모음' };
+}
+// 못 본 낱말만 다음 밤에 이어 받아 그 주 결과에 더한다
+function envPrecRetry_(state, prev, deadline) {
+  if (!state.prec || !(state.prec.left || []).length) return prev;
+  state.prec.retry = true; var r = envWatchPrecedents_(state, deadline), p = Object.assign({}, prev || {});
+  if (r.error) return prev;
+  ['items', 'admrul', 'rulings'].forEach(function (k) { p[k] = (r[k] || []).concat(p[k] || []); });
+  p.수 = { 판례: p.items.length, 고시: p.admrul.length, 예규: p.rulings.length }; p.못본말 = r.못본말; p.오류 = r.오류; return p;
+}
+
+// ---------- 2-2) 개정 예고·보도자료(날마다) ----------
+// [2027-01-02] 세무사님 「빈틈을 모두 메꿔라」 — 입법예고·행정예고·고시·보도자료를 정해진 곳에서 날마다 받는다(AI 0원, 바깥 호출 하루 4번).
+//  단계를 늘 함께 적는다: 예고(아직 법 아님) · 발표(보도자료, 법 아님) · 고시(확정). 예고·발표만 보고 계산기·지침을 고치지 않는다.
+var ENV_NEWS_LAW_RE_ = /세법|조세|국세|지방세|관세법|세무사법|과세|기준시가|부동산 ?가격공시|공시가격|주택법|민간임대주택|부동산 ?거래신고|농지법|국민연금|국민건강보험|고용보험|보험료징수|노인장기요양|최저임금|상속|증여|양도|종합부동산|토지거래|조정대상지역|투기과열/;
+var ENV_NEWS_PRESS_RE_ = /세법|세제|조세|세금|[가-힣]*(?:소득|상속|증여|양도|법인|부동산|부가가치|부가|취득|재산|원천)세|홈택스|연말정산|신고·?납부|납부기한|기준시가|공시가격|예규|공제|감면|경비율|현금영수증|세무조사|가업승계|시행령|개정안/;
+var ENV_NEWS_SOURCES_ = [
+  { id: 'moleg', 이름: '법제처 입법예고', 단계: '예고', url: 'https://www.moleg.go.kr/lawinfo/makingList.mo?mid=a10104010000&pageCnt=100&currentPage=1', re: ENV_NEWS_LAW_RE_, read: envNewsMoleg_ },
+  { id: 'nts_press', 이름: '국세청 보도자료', 단계: '발표', url: 'https://www.nts.go.kr/nts/na/ntt/selectNttList.do?mi=2201&bbsId=1028', re: ENV_NEWS_PRESS_RE_, read: envNewsNts_ },
+  { id: 'nts_notice', 이름: '국세청 고시·공고·행정예고', 단계: '고시', url: 'https://www.nts.go.kr/nts/na/ntt/selectNttList.do?mi=2205&bbsId=1120', re: null, read: envNewsNts_ },
+  { id: 'mofe', 이름: '재정경제부 보도자료', 단계: '발표', url: 'https://www.mofe.go.kr/com/detailRssTagService.do?bbsId=MOSFBBS_000000000028', re: ENV_NEWS_PRESS_RE_, read: envNewsRss_ }
+];
+var ENV_NEWS_DAYS_ = 45;
+function envNewsTxt_(s) { return envStripHtml_(String(s || '').replace(/<!\[CDATA\[|\]\]>/g, '')).replace(/&amp;/g, '&').replace(/&(?:#39|apos);/g, "'").replace(/&quot;/g, '"').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/\s+/g, ' ').trim(); }
+function envNewsMoleg_(t) {
+  var out = [];
+  t.split(/<tr[\s>]/).forEach(function (r) {
+    var m = r.match(/lawSeq=(\d+)[^"]*"\s+title="([^"]+)"/); if (!m) return;
+    var d = r.match(/20\d\d-\d\d-\d\d/g) || [], td = r.match(/<td>([^<]{2,40})<\/td>/);
+    out.push({ id: m[1], 제목: envNewsTxt_(m[2]), 날짜: d[0] || '', 의견마감: d[1] || '', 낸곳: td ? td[1].trim() : '', 주소: 'https://www.moleg.go.kr/lawinfo/makingInfo.mo?mid=a10104010000&lawSeq=' + m[1] + '&lawCd=0&lawType=TYPE5' });
+  });
+  return out;
+}
+function envNewsNts_(t, s) {
+  var out = [], q = s.url.match(/mi=(\d+)&bbsId=(\d+)/);
+  t.split(/<tr[\s>]/).forEach(function (r) {
+    var m = r.match(/data-id="(\d+)"\s+title="([^"]*)"\s+class="nttInfoBtn"/); if (!m) return;
+    var d = r.match(/data-table="date">\s*(20\d\d)\.(\d\d)\.(\d\d)/), no = r.match(/(?:국세청\s*)?(?:고시|공고|훈령)\s*제\s*[\d-]+\s*호/);
+    out.push({ id: m[1], 제목: envNewsTxt_(m[2]), 날짜: d ? d[1] + '-' + d[2] + '-' + d[3] : '', 번호: no ? no[0] : '', 주소: 'https://www.nts.go.kr/nts/na/ntt/selectNttInfo.do?mi=' + q[1] + '&bbsId=' + q[2] + '&nttSn=' + m[1] });
+  });
+  return out;
+}
+function envNewsRss_(t) {
+  return t.split(/<item[\s>]/).slice(1).map(function (r) {
+    var g = function (n) { return envNewsTxt_((r.match(new RegExp('<' + n + '[^>]*>([\\s\\S]*?)</' + n + '>')) || [])[1]); }, link = g('link'), p = g('pubDate') || g('dc:date'), d = p.match(/(20\d\d)-(\d\d)-(\d\d)/), day = d ? d[0] : '';
+    if (!day && p) { var x = new Date(p); if (!isNaN(x.getTime())) day = Utilities.formatDate(x, 'Asia/Seoul', 'yyyy-MM-dd'); }
+    return { id: (link.match(/(?:searchNttId|idxno)=([\w]+)/) || link.match(/\/(\d{6,})(?:\?|$)/) || [])[1] || link, 제목: g('title'), 날짜: day, 글쓴이: g('author'), 주소: link };
+  }).filter(function (x) { return x.제목 && x.주소; });
+}
+function envWatchNews_(state, deadline) {
+  var st = state.news = state.news || { seen: {}, list: [] }, today = envToday_(), fresh = [], broken = [], cut = envYmdAgo_(ENV_NEWS_DAYS_).replace(/(\d{4})(\d\d)(\d\d)/, '$1-$2-$3');
+  ENV_NEWS_SOURCES_.forEach(function (s) {
+    if (Date.now() > deadline) { broken.push({ 곳: s.이름, 까닭: '시간 부족 — 다음 밤' }); return; }
+    var r = envFetch_(s.url, { headers: { 'User-Agent': 'Mozilla/5.0 (compatible; tax-law-watch)' } }), rows = [];
+    try { rows = r.code === 200 ? s.read(r.text, s) : []; } catch (e) { rows = []; }
+    if (!rows.length) { broken.push({ 곳: s.이름, 까닭: r.code !== 200 ? '열기 실패(' + r.code + ')' : '목록 모양이 바뀐 듯' }); return; }
+    rows.forEach(function (x) {
+      var k = s.id + ':' + x.id, isNew = !st.seen[k]; st.seen[k] = today;
+      if (!isNew || (s.re && !s.re.test(x.제목)) || (x.날짜 && x.날짜 < cut)) return;
+      x.곳 = s.이름; x.단계 = /예고/.test(x.제목) ? '예고' : s.단계; x.본날 = today; delete x.id; delete x.글쓴이; fresh.push(x);
     });
   });
-  var admrul = [];
-  ENV_ADMRUL_KEYWORDS_.forEach(function (kw) {
-    if (Date.now() > deadline) return;
-    var r = envFetch_('https://www.law.go.kr/DRF/lawSearch.do?OC=' + encodeURIComponent(oc) + '&target=admrul&type=XML&display=10&sort=ddes&query=' + encodeURIComponent(kw));
-    if (r.code !== 200) return;
-    try {
-      XmlService.parse(r.text).getRootElement().getChildren('admrul').forEach(function (x) {
-        var d = String(x.getChildText('발령일자') || '').replace(/\D/g, '').slice(0, 8), id = x.getChildText('행정규칙일련번호');
-        if (!id || d <= since || seen['admrul' + id]) return;
-        seen['admrul' + id] = d;
-        admrul.push({ 종류: '행정규칙(고시·훈령)', 쟁점: kw, 제목: x.getChildText('행정규칙명') || '', 번호: x.getChildText('발령번호') || '', 날짜: d, 소관: x.getChildText('소관부처명') || '' });
-      });
-    } catch (e) {}
-  });
-  // 오래된 기억은 정리(180일)
-  var cut = Utilities.formatDate(new Date(Date.now() - 180 * 86400000), 'Asia/Seoul', 'yyyyMMdd');
-  Object.keys(seen).forEach(function (k) { if (seen[k] < cut) delete seen[k]; });
-  state.prec = { lastDate: maxDate, seen: seen, at: envToday_() };
-  found.sort(function (a, b) { return b.날짜.localeCompare(a.날짜); });
-  let mntc = null; // [2026.12.25] 국세청이 새로 지운 예규(세법해석정비)와 우리 지침·보고서에 쓰인 곳(NtsFind.js)
-  try { mntc = ntsMntcRefresh_(typeof deadline === 'number' ? deadline : 0); } catch (e) { mntc = { error: String(e && e.message || e).slice(0, 120) }; }
-  return { since: since, items: found.slice(0, 60), admrul: admrul.slice(0, 20), mntc: mntc,
-    note: '법제처 해석례·판례·조세심판 재결·국세청 행정규칙과 국세청이 지운 예규(세법해석정비)를 모음. 새 예규는 쟁점마다 find_tax_cases로 찾음' };
+  st.list = fresh.concat(st.list || []).filter(function (x) { return (x.날짜 || '9') >= cut || (x.의견마감 && x.의견마감.replace(/-/g, '') >= today); }).slice(0, 200);
+  var old = envYmdAgo_(ENV_PREC_KEEP_DAYS_); Object.keys(st.seen).forEach(function (k) { if (st.seen[k] < old) delete st.seen[k]; });
+  return { items: fresh, 최근: st.list, broken: broken, 알림: '예고·발표는 아직 법이 아님 — 공포된 법령으로 확인한 뒤에만 계산기·지침·조견표를 고친다' };
 }
 
 // ---------- 3) 연례 고시·개정 달력 ----------
@@ -2116,6 +2198,9 @@ function runEnvWatch_(opts) {
   try { res.refs = envWatchRefs_(state, deadline + 60000, lawItems); } catch (e) { res.refs = { error: String(e && e.message || e) }; }
   try { res.tech = envTechCheck_(); } catch (e) { res.tech = { error: String(e && e.message || e) }; }
   try { res.calendar = envCalendar_(); } catch (e) { res.calendar = []; }
+  // [2027-01-02] 개정 예고·보도자료, 바깥 글감(TopicBox.js) — 둘 다 AI 0원
+  try { res.news = envWatchNews_(state, started + 230000); } catch (e) { res.news = { error: String(e && e.message || e).slice(0, 200) }; }
+  try { res.topics = Date.now() < started + 240000 ? topic_collect_() : { 상태: '시간 부족 — 다음 밤' }; } catch (e) { res.topics = { error: String(e && e.message || e).slice(0, 200) }; }
   try { res.wehago = typeof envWatchWehago_ === 'function' ? envWatchWehago_(state) : null; } catch (e) { res.wehago = { error: String(e && e.message || e) }; } // [2026-12-05] 위하고 새 공지·업데이트(WehagoKb.js)
   var weeklyDue = opts.weekly || !state.weeklyAt || (Date.now() - new Date(state.weeklyAt).getTime()) > 6 * 86400000 ||
     Utilities.formatDate(new Date(), 'Asia/Seoul', 'u') === '7';
@@ -2127,7 +2212,9 @@ function runEnvWatch_(opts) {
     res.weeklyAt = res.at;
   } else {
     // 주간 결과는 다음 주간 실행 때까지 그대로 보여 준다
-    res.precedents = prev.precedents || null; res.weeklyAt = prev.weeklyAt || null;
+    res.precedents = prev.precedents || null;
+    try { if (Date.now() < deadline + 60000) res.precedents = envPrecRetry_(state, res.precedents, Date.now() + 60000); } catch (e) { console.error('예규·판례 이어 받기 실패: ' + (e && e.message)); }
+    res.weeklyAt = prev.weeklyAt || null;
   }
   try { res.lawVision = lawVisionRun_(Math.min(Date.now() + 60000, started + 310000)); } catch (e) { res.lawVision = { error: String(e && e.message || e) }; }
   res.secs = Math.round((Date.now() - started) / 1000);
@@ -2155,7 +2242,16 @@ function envWatchForReport_() {
   var techItems = r.tech && r.tech.items || [];
   techItems.filter(function (t) { return t.수준 === '경고'; }).forEach(function (t) { head.push('🔧 ' + t.항목); });
   (r.calendar || []).forEach(function (c) { if (c.코드확인) head.push('📅 ' + c.항목.split(' — ')[0] + ' — ' + c.코드확인); });
-  var pc = r.precedents && r.precedents.items ? r.precedents.items.length + (r.precedents.admrul || []).length : 0;
+  var pc = r.precedents && r.precedents.items ? r.precedents.items.length + (r.precedents.admrul || []).length : 0, ru = (r.precedents && r.precedents.rulings) || [];
+  if (ru.length) head.push('📜 새 예규 ' + ru.length + '건(주간) — ' + ru.slice(0, 6).map(function (x) { return x.번호 + ' ' + String(x.제목).slice(0, 30); }).join(' / ') + (ru.length > 6 ? ' …' : ''));
+  if (r.precedents && (r.precedents.못본말 || []).length) head.push('🔧 예규·판례 못 본 낱말 ' + r.precedents.못본말.length + '개 — 다음 밤에 이어 봄' + ((r.precedents.오류 || []).length ? '(' + r.precedents.오류[0] + ')' : ''));
+  var nw = (r.news && r.news.items) || [];
+  ['예고', '고시', '발표'].forEach(function (g) { var L = nw.filter(function (x) { return x.단계 === g; }); if (L.length) head.push('📰 ' + (g === '예고' ? '개정 예고(아직 법 아님) ' : g === '고시' ? '새 고시·공고 ' : '보도자료 ') + L.length + '건 — ' + L.slice(0, 5).map(function (x) { return x.제목.slice(0, 40) + (x.의견마감 ? '(의견 ' + x.의견마감.slice(5) + '까지)' : ''); }).join(' / ') + (L.length > 5 ? ' …' : '')); });
+  if (r.news && r.news.error) head.push('🔧 개정 예고·보도자료 못 모음 — ' + r.news.error);
+  ((r.news && r.news.broken) || []).forEach(function (b) { head.push('🔧 「' + b.곳 + '」 못 읽음 — ' + b.까닭); });
+  if (r.topics && r.topics.새것) head.push('✍️ 바깥 글감 새것 ' + r.topics.새것 + '건(좋은 후보 ' + (r.topics.좋은후보 || 0) + ') — 「홈페이지 글」의 「글감 창고」');
+  if (r.topics && r.topics.error) head.push('🔧 바깥 글감 못 모음 — ' + r.topics.error);
+  ((r.topics && r.topics.못읽음) || []).forEach(function (n) { head.push('🔧 글감 출처 「' + n + '」 못 읽음'); });
   ((r.precedents && r.precedents.mntc && r.precedents.mntc.쓰인곳) || []).forEach(function (u) { head.push('⛔ 지워진 예규 ' + (u.번호 || '') + ' — ' + (u.파일 || '') + '에 인용됨' + (u.대신 && u.대신.length ? ', 대신 ' + [].concat(u.대신).slice(0, 2).join(', ') : '')); });
   // [2026-12-29 S-0080] 건수만 적으면 한 주 뒤 무엇이었는지 알 수 없었다 — 번호와 제목을 함께 남긴다(공개된 재결·판례 이름)
   if (pc) head.push('📜 예규·판례·고시 신착 ' + pc + '건(주간) — ' + (r.precedents.items || []).concat(r.precedents.admrul || []).slice(0, 6).map(function (x) { return (x.번호 || x.id || '') + ' ' + String(x.제목 || '').slice(0, 24); }).join(' / ') + (pc > 6 ? ' …' : ''));
@@ -2166,8 +2262,8 @@ function envWatchForReport_() {
   if (r.wehago && r.wehago.faqNew >= 10) head.push('📒 위하고 고객센터 새 FAQ ' + r.wehago.faqNew + '개 — 도우미 자료 다시 만들기(node tools/build-wehago-kb.js → app 올리기)');
   // [2026.10.31] 세무사님 "개선후보가 245건이라니 맞는 것인가?" → "권장안대로": 셈에는 고칠 거리만 — 그림 판독 진행 줄(진척 숫자)과
   //  바깥 서버 일시 장애(5xx 응답·연결 끊김, 다음 밤에 저절로 풀림)는 보여 주기만 하고 세지 않는다
-  var notWork = head.filter(function (h) { return /^👁 /.test(h) || (/^🔧 /.test(h) && /응답 (5\d\d|없음)|Bad Gateway|Service Unavailable|timed? ?out|시간 초과/i.test(h) && !/고장\(\d+일째\)/.test(h)); }).length; // [2026.12.23] 사흘 넘은 고장은 셈
-  return { at: r.at, head: head, laws: r.laws, forms: r.forms, refs: r.refs, lawVision: r.lawVision, precedents: r.precedents, calendar: r.calendar, tech: r.tech,
+  var notWork = head.filter(function (h) { return /^(👁|📰|✍️) /.test(h) || (/^🔧 /.test(h) && /응답 (5\d\d|없음)|Bad Gateway|Service Unavailable|timed? ?out|시간 초과/i.test(h) && !/고장\(\d+일째\)/.test(h)); }).length; // [2026.12.23] 사흘 넘은 고장은 셈
+  return { at: r.at, head: head, laws: r.laws, forms: r.forms, refs: r.refs, lawVision: r.lawVision, precedents: r.precedents, news: r.news, topics: r.topics, calendar: r.calendar, tech: r.tech,
     count: head.length - notWork };
 }
 // 새벽 4시 전용 실행(시간 트리거) — 감시 후 개선 후보 보고서를 다시 만든다(2시 묶음이 만든 보고서에 이 결과를 덧붙이려고)
@@ -2221,12 +2317,15 @@ function envWatchForms_(state, deadline, lawItems, weekly) {
       if (r.code !== 200) { out.push({ 법령: law, 오류: '법령 받기 실패(' + r.code + ')' }); return; }
       r.text.replace(/<별표단위[^>]*>([\s\S]*?)<\/별표단위>/g, function (m, u) {
         var g = function (t) { var mm = u.match(new RegExp('<' + t + '>(?:<!\\[CDATA\\[)?([^<\\]]*)')); return mm ? mm[1] : ''; };
-        cur[g('별표번호') + g('별표가지번호')] = { pdf: (g('별표서식PDF파일링크').match(/flSeq=(\d+)/) || [])[1] || '', 시행: g('별표시행일자') }; return '';
+        // [2027-01-02] 파일 번호(flSeq)는 시행규칙 판이 새로 나오면 안 바뀐 서식까지 모두 달라져(상증칙 64개 가운데 63개) 글 지문으로 본다. 별표 1과 별지 1호가 섞이지 않게 구분도 붙인다
+        var tx = (u.match(/<별표내용>([\s\S]*?)<\/별표내용>/) || [])[1] || '';
+        cur[g('별표구분') + g('별표번호') + g('별표가지번호')] = { 지문: tx ? envHash_(tx.replace(/<!\[CDATA\[|\]\]>|\s/g, '')) : '', 시행: g('별표시행일자') }; return '';
       });
+      if (!Object.keys(cur).length) { out.push({ 법령: law, 오류: '별지 서식을 하나도 못 읽음' }); return; }
       byLaw[law].forEach(function (x) {
         var c = cur[String(x.확인.별표번호 || '')], s = st[x.id] || {}, prev = s.값 || String(x.기준값 || '');
         if (!c) { s.없음 = envToday_(); }
-        else { if (prev && c.pdf && c.pdf !== prev) { s.전 = prev; s.바뀐날 = envToday_(); s.서식시행 = c.시행; } s.값 = c.pdf; delete s.없음; }
+        else if (c.지문) { if (prev && c.지문 !== prev) { s.전 = prev; s.바뀐날 = envToday_(); s.서식시행 = c.시행; } s.값 = c.지문; delete s.없음; }
         s.확인일 = envToday_(); st[x.id] = s;
       });
     }
@@ -2250,8 +2349,26 @@ function envWatchRefs_(state, deadline, lawItems) {
   list.forEach(function (x) {
     var c = x.확인 || {}, s = st[x.id] || {}, last = s.확인일 || String(x.기준일 || '').replace(/-/g, '');
     if (c.방법 === '법제처법령') {
-      var li = (lawItems || []).filter(function (i) { return i.법령 === c.관련법령; })[0];
-      if (li && li.새로시행) s.바뀐날 = today;
+      // [2027-01-02] 표 하나가 법 여럿을 근거로 쓴다 — 관련법령: { 법: [조…] }. 그 조문이 바뀌었을 때만 알린다(조를 모르면 그 법이 바뀔 때마다)
+      var want = typeof c.관련법령 === 'string' ? {} : (c.관련법령 || {}), why = [];
+      if (typeof c.관련법령 === 'string') want[c.관련법령] = [];
+      (lawItems || []).forEach(function (i) {
+        if (!i.새로시행 || !want[i.법령]) return;
+        var js = (i.바뀐조문 || []).map(function (a) { return String(a.조 || a); }), hit = want[i.법령].length ? want[i.법령].filter(function (n) { return js.indexOf(String(n)) !== -1; }) : js.slice(0, 5);
+        if (hit.length || (!js.length && !want[i.법령].length)) why.push(i.법령 + ' ' + hit.map(function (n) { return '§' + n; }).join('·'));
+      });
+      if (why.length) { s.바뀐날 = today; s.값 = why.join(' / ').slice(0, 300); delete s.전; }
+    } else if (c.방법 === '행정규칙') {
+      if (envDue_(x.주기, last, today) && Date.now() < deadline) {
+        var ar = envAdmrulList_(c.찾을말), nm = new RegExp(c.이름꼴 || '.'), top = ar && ar.filter(function (a) { return nm.test(a.제목); })[0];
+        if (!ar) s.오류 = '고시 찾기 실패'; // 확인일을 적지 않아 다음 밤에 다시 본다
+        else {
+          s.확인일 = today; delete s.오류;
+          var nv = top ? top.번호 + '(' + top.날짜 + ') ' + top.제목 : '', pv = s.값 || String(x.기준값 || '');
+          if (!top) s.오류 = '고시가 찾아지지 않음(이름이 바뀌었나)';
+          else { if (pv && nv !== pv) { s.전 = pv; s.바뀐날 = today; } s.값 = nv; }
+        }
+      }
     } else if (envDue_(x.주기, last, today) && Date.now() < deadline) {
       s.확인일 = today;
       if (c.방법 === '사람확인' || !c.주소) s.알림 = today;
@@ -3269,7 +3386,33 @@ function si_write_(sh, rows) {
 function si_nextId_(rows) { var m = 0; rows.forEach(function (o) { var x = /^S-(\d+)$/.exec(o.id); if (x) m = Math.max(m, +x[1]); }); return 'S-' + ('000' + (m + 1)).slice(-4); }
 
 // ---- 급함 기준표(GAS, 0원) — 1 급함: 세액·신고 결과·배포 직후 점검·긴급 건의 · 2 보통 · 3 나중(화면 속도·글 다듬기) ----
-// ---- 누가: Claude 고칠 것 / 세무사님 정하실 것 / 지침(세무사님) / 바깥 탓(기다림) ----
+// ---- 누가 [2027-01-02 고침] — 일마다 맡은 자리 하나(업무분장표). 전에는 「Claude」로만 적혀 담당이 없었다 ----
+//  「세무사님」 = 정하실 것, 「바깥 · 자리」 = 바깥 탓이라 그 자리가 지켜보며 기다림, 그 밖은 자리 이름. 이름은 이름표에서 읽는다(OrgSeat.js)
+//  잘못 갈린 줄은 밤 작업(혁신실 몫)이 준비 파일 ledger의 do:'담당'으로 옮긴다 — 옮긴 것은 다시 바꾸지 않는다
+function si_teamId_(o) {
+  var fp = String(o.fp || ''), t = String(o.text || '');
+  if (/^(audit|knh):/.test(fp)) return 'law';
+  if (/^tpl:/.test(fp)) return 'report';
+  if (/^env:/.test(fp)) return /열쇠|API 키|키 만료/.test(t) ? 'security' : /모델 ID|새 모델|AI 모델/.test(t) ? 'hr' : /^(🔧|🛰️)/.test(t) ? 'maint' : 'taxlaw';
+  if (/^(sv:word|nxgate:)/.test(fp)) return 'innov';
+  if (/^(perf:|sv:hb:perf|paid:|cxrule:|cxrev:|corr:|leadrule:|leadstall|leadgap:|gap:|grp:docrule|man:gasify:)/.test(fp)) return 'perf';
+  if (/^req:/.test(fp)) return /세법 ?개정|법령 ?개정|개정(된|법|안|세법)|부칙|조견표|세율표/.test(t) ? 'taxlaw' : /로그인|비밀번호|권한|개인정보|백업/.test(t) ? 'security' : /지침|예규|판례/.test(t) ? 'law' : /새 기능|기능을? ?(추가|만들)|만들어 ?(줘|주|라|달)|추가(해|하)|신설|빠르게/.test(t) ? 'perf' : 'maint';
+  return 'maint';
+}
+function si_team_(o) { var n = typeof og_nm_ === 'function' ? og_nm_(si_teamId_(o)) : ''; return !n || n === OG_NONAME_ ? 'Claude' : n; } // 이름표를 못 읽은 밤에는 옛 표시로 두고 다음 밤에 바꾼다
+function si_isOut_(w) { return /^바깥/.test(String(w || '')); }
+function si_who_(o) { return o.who === '세무사님' ? '세무사님' : si_isOut_(o.who) ? (si_team_(o) === 'Claude' ? '바깥' : '바깥 · ' + si_team_(o)) : si_team_(o); }
+// 옛 표시(Claude·지침·바깥·빈칸)와 바뀐 팀 이름을 지금 자리로 — 끝난 줄은 그때 기록 그대로
+function si_owners_(rows) {
+  var n = 0;
+  rows.forEach(function (o) {
+    if (o.status === '닫음' || o.status === '넘김' || o.status === '효과 확인') return;
+    var w = String(o.who || ''), v = /^(Claude|지침|바깥|)$/.test(w) ? si_who_(o) : typeof og_now_ === 'function' ? (/^바깥 · /.test(w) ? '바깥 · ' + og_now_(w.slice(5)) : og_now_(w)) : w;
+    if (v !== w) { o.who = v; n++; }
+  });
+  return n;
+}
+function si_manual_(who) { return /^(Claude|세무사님|)$/.test(who) || si_isOut_(who) ? '' : '넥스_팀매뉴얼_' + who + '.md'; }
 var SI_OUTSIDE_RE_ = /\b5\d\d\b|unavailable|timed? ?out|시간 초과|한도|quota|Service invoked too many|브이월드|vworld|일시적|점검 중입니다/i;
 // 보고서(가린 판) → 장부 후보 줄
 function si_cands_(rep) {
@@ -3340,7 +3483,7 @@ function si_cands_(rep) {
   // [2026-12-08 넥스 답 검문] 사흘 내리 30% 넘게 걸리면 한 줄(NexGate.js)
   try { if (typeof nxGate_siCand_ === 'function') add(nxGate_siCand_()); } catch (e) {}
   // 같은 지문 두 번 들어오면 앞 것(요청 열린 줄이 확인 대기 줄보다 먼저)
-  var seen = {}; return si_group_(out).filter(function (o) { if (seen[o.fp]) return false; seen[o.fp] = 1; return true; });
+  var seen = {}; return si_group_(out).filter(function (o) { if (seen[o.fp]) return false; seen[o.fp] = 1; o.who = si_who_(o); return true; });
 }
 // [2026-12-23 조치 흐름 — 세무사님 「무조건 쌓이지 않는 것이 좋은 것이 아니라 적절히 조치가 되는 것이 중요하다」]
 //  알림 줄을 장부에서 빼지 않는다(말씀 대장·주간 소식도 할 일의 신호). 쌓임은 ② 원인 묶기로만 줄이고, 조치는 아래 「기한 넘김」 알림이 끌고 간다.
@@ -3444,12 +3587,12 @@ function si_proved_(o) { return o.status === '효과 확인' && (/효과 잼:/.t
 function si_skipMap_() { try { return JSON.parse(PropertiesService.getScriptProperties().getProperty('SELFIMP_SKIP') || '{}') || {}; } catch (e) { return {}; } }
 function si_work_(rows, today) {
   var skip = si_skipMap_();
-  return rows.filter(function (o) { return SI_OPEN_[o.status] && o.who === 'Claude' && !/^sv:(word|loop):|^sv:hb:pc$/.test(o.fp) && !(skip[o.id] && skip[o.id] > today); })
+  return rows.filter(function (o) { return SI_OPEN_[o.status] && o.who !== '세무사님' && !si_isOut_(o.who) && !/^sv:(word|loop):|^sv:hb:pc$|^(audit|knh):/.test(o.fp) && !(skip[o.id] && skip[o.id] > today); })
     .sort(function (a, b) { return (+a.pri - +b.pri) || ((b.status === '다시 생김') - (a.status === '다시 생김')) || ((+b.seen || 0) - (+a.seen || 0)) || (a.id < b.id ? -1 : 1); })
-    .slice(0, 10).map(function (o) { return { id: o.id, pri: +o.pri, status: o.status, src: o.src, text: String(o.text).slice(0, 140), why: String(o.why || '').slice(0, 80), days: si_days_(o.first, today), seen: +o.seen || 0 }; });
+    .slice(0, 10).map(function (o) { return { id: o.id, team: o.who, manual: si_manual_(o.who), pri: +o.pri, status: o.status, src: o.src, text: String(o.text).slice(0, 140), why: String(o.why || '').slice(0, 80), days: si_days_(o.first, today), seen: +o.seen || 0 }; });
 }
 // 밤 작업이 준비 파일 ledger에 적은 처리 — 건너뛴 줄을 누구 몫으로 넘기고, 반영 7일 뒤 다시 잰 값을 받는다(sv_tick_이 부름)
-//  { sid, do:'세무사님'|'바깥'|'미룸'|'닫음'|'효과', why, before, after, up } — 건의·급함 1은 닫지 못하고, 효과는 전·후 숫자가 있어야 한다
+//  { sid, do:'담당'|'세무사님'|'바깥'|'미룸'|'닫음'|'효과', team, why, before, after, up } — 건의·급함 1은 닫지 못하고, 효과는 전·후 숫자가 있어야 한다
 function si_night_(entries) {
   entries = (entries || []).filter(function (e) { return e && /^S-\d+$/.test(String(e.sid || '')); }).slice(0, 30);
   if (!entries.length) return { n: 0, refused: [] };
@@ -3470,7 +3613,10 @@ function si_night_(entries) {
       }
       if (!SI_OPEN_[o.status]) return no('열린 줄이 아님');
       if (why.length < 8) return no('까닭 없음');
-      if (e.do === '세무사님' || e.do === '바깥') { o.who = e.do; o.why = '밤 작업: ' + why; o.changed = today; n++; }
+      if (e.do === '담당') { // [2027-01-02] 잘못 갈린 줄을 맞는 팀으로 — 이름표에 있는 자리만
+        var tid = typeof og_idOf_ === 'function' ? og_idOf_(String(e.team || '').trim()) : ''; if (!tid) return no('모르는 팀');
+        o.who = og_nm_(tid); o.why = '담당 옮김: ' + why; o.changed = today; n++;
+      } else if (e.do === '세무사님' || e.do === '바깥') { o.who = e.do; o.who = si_who_(o); o.why = '밤 작업: ' + why; o.changed = today; n++; }
       else if (e.do === '미룸') { var d = new Date(today + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + 7); skip[o.id] = d.toISOString().slice(0, 10); o.why = '미룸(' + skip[o.id] + '까지): ' + why; n++; }
       else if (e.do === '닫음') {
         if (/^req:/.test(o.fp) || +o.pri === 1) return no('건의·급함 1은 밤 작업이 닫지 못함');
@@ -3502,6 +3648,7 @@ function si_sync_(rep, opt) {
   var newest = {}; cands.forEach(function (c) { if (c.seenAt && (!newest[c.fp] || c.seenAt > newest[c.fp])) newest[c.fp] = c.seenAt; });
   var set = function (o, st, why) { if (o.status === st) return; o.status = st; o.changed = today; if (why !== undefined) o.why = why; };
   var newIds = [];
+  si_owners_(rows);
   cands.forEach(function (c) {
     seenFp[c.fp] = 1;
     var o = byFp[c.fp];
@@ -3648,19 +3795,20 @@ function si_summarize_(rows, today, url, newIds) {
   var loopMonth = loops.filter(function (o) { return String(o.confirmed).slice(0, 7) === month; }).length;
   var effectN = rows.filter(function (o) { return si_proved_(o) && si_days_(o.confirmed, today) <= 7; }).length;
   var effectDue = rows.filter(function (o) { return o.status === '반영됨' && !/^(man|req):/.test(o.fp) && o.shipped && si_days_(o.shipped, today) > SI_EFFECT_DAYS_ + 3; }).length;
-  var top = open.filter(function (o) { return o.who === 'Claude'; }).slice(0, 3).map(function (o) { return { id: o.id, pri: +o.pri, status: o.status, src: o.src, text: String(o.text).slice(0, 120), days: si_days_(o.first, today) }; });
+  var top = open.filter(function (o) { return o.who !== '세무사님' && !si_isOut_(o.who) && !/^(audit|knh):/.test(o.fp); }).slice(0, 3).map(function (o) { return { id: o.id, team: o.who, pri: +o.pri, status: o.status, src: o.src, text: String(o.text).slice(0, 120), days: si_days_(o.first, today) }; });
   // [2026-12-22 고리 고침] 고리 한 바퀴 점검(SelfInnov.js sv_loop_)용 — 반영 뒤 21일 넘게 「반영됨」에 머문 줄·마지막 효과 확인 날
   // [2026.12.29 S-0231] 개선요구(req:) 줄은 세무사님이 「잘 됨 — 끝」을 누르셔야 닫힌다 — 고리가 막힌 것으로 세지 않고 따로 센다(reqWait)
   var over21 = rows.filter(function (o) { return o.status === '반영됨' && !/^man:/.test(o.fp) && o.shipped && si_days_(o.shipped, today) > 21; });
   var reqWait = over21.filter(function (o) { return /^req:/.test(o.fp); }).length, stuckShip = over21.length - reqWait;
   var lastConfirm = rows.reduce(function (m, o) { return o.confirmed && o.confirmed > m ? o.confirmed : m; }, '');
-  // [2026-12-23 조치 흐름] 고칠 것(누가 Claude·바깥)이 정해진 날 안에 움직이지 않으면 「기한 넘김」 — 급함 1은 3일, 2는 7일, 그 밖은 14일(처음 본 날 또는 다시 생긴 날부터)
+  // [2026-12-23 조치 흐름] 고칠 것(누가 = 팀·바깥)이 정해진 날 안에 움직이지 않으면 「기한 넘김」 — 급함 1은 3일, 2는 7일, 그 밖은 14일(처음 본 날 또는 다시 생긴 날부터)
   var due = function (o) { return +o.pri === 1 ? SI_URGENT_DAYS_ : +o.pri === 2 ? 7 : 14; };
-  var overdue = open.filter(function (o) { return o.who !== '세무사님' && si_days_(o.status === '다시 생김' ? o.changed : o.first, today) > due(o); }).map(function (o) { return o.id + ' ' + String(o.text).slice(0, 60); });
+  var overdue = open.filter(function (o) { return o.who !== '세무사님' && si_days_(o.status === '다시 생김' ? o.changed : o.first, today) > due(o); }).map(function (o) { return o.id + ' ' + o.who + ' — ' + String(o.text).slice(0, 60); });
+  var teams = {}; open.forEach(function (o) { var k = o.who || '담당 없음'; teams[k] = (teams[k] || 0) + 1; }); // 자리마다 열린 것
   var mine = open.filter(function (o) { return o.who === '세무사님'; }).length;
-  var newUrgent = rows.filter(function (o) { return (newIds || []).indexOf(o.id) !== -1 && +o.pri === 1; }).map(function (o) { return o.id + ' ' + String(o.text).slice(0, 60); });
+  var newUrgent = rows.filter(function (o) { return (newIds || []).indexOf(o.id) !== -1 && +o.pri === 1; }).map(function (o) { return o.id + ' ' + o.who + ' — ' + String(o.text).slice(0, 60); });
   return { at: Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyy-MM-dd HH:mm'), url: url || '', count: cnt, open: open.length, urgent: urgent.length, again: cnt['다시 생김'] || 0,
-    oldest: oldest, okMonth: okMonth, top: top, newUrgent: newUrgent, total: rows.length, stuckShip: stuckShip, lastConfirm: lastConfirm, overdue: overdue, mine: mine,
+    oldest: oldest, okMonth: okMonth, top: top, newUrgent: newUrgent, total: rows.length, stuckShip: stuckShip, lastConfirm: lastConfirm, overdue: overdue, mine: mine, teams: teams,
     work: si_work_(rows, today), loopMonth: loopMonth, loopLast: loops.slice(0, 3).map(function (o) { return o.id; }), effectN: effectN, effectDue: effectDue, reqWait: reqWait };
 }
 function si_summary_() { try { return JSON.parse(PropertiesService.getScriptProperties().getProperty('SELFIMP_SUM') || 'null'); } catch (e) { return null; } }
@@ -4528,11 +4676,12 @@ function sv_tick_(force) {
   asks.forEach(function (it) {
     var age = sent['i:' + it.key] ? sv_days_(sent['i:' + it.key], now) || 0 : 0;
     if (age < SV_LOOP_WAIT_D_ || sent['f:' + it.key] || typeof followupChange_ !== 'function') return;
-    var f = followupChange_({ section: '결정할 것', text: '**셀프혁신 고침 「' + String(it.title || it.key).slice(0, 80) + '」 반영할지** — ' + age + '일째 답 없음. 텔레그램 [반영]/[보류] 단추로 답하시면 다음 밤 작업이 올립니다' + (it.sid ? ' (장부 ' + it.sid + ')' : '') + '.' }, 'add');
+    var f = followupChange_({ section: '결정할 것', text: '**셀프혁신 고침 「' + String(it.title || it.key).slice(0, 80) + '」 반영할지** — ' + age + '일째 답 없음. 텔레그램 [반영]/[보류] 단추로 답하시면 이 PC가 바로 올립니다' + (it.sid ? ' (장부 ' + it.sid + ')' : '') + '.' }, 'add');
     if (f && !f.error) sent['f:' + it.key] = sv_now_();
   });
   // 올린 것 — 새로 올라간 것을 한 통에. 세무사님이 직접 시키신 것은 빼되 장부 번호는 잇는다
-  var fresh = (r.j.applied || []).filter(function (a) { return a && a.key && !sent['a:' + a.key]; });
+  var tk = function (a) { return 'a:' + a.key + (a.hand && !a.ok ? ':x' : ''); }; // [2027-01-02] 낮에 바로 올리다 못 올린 것을 밤 작업이 올리면 그것도 알리게
+  var fresh = (r.j.applied || []).filter(function (a) { return a && a.key && !sent[tk(a)]; });
   fresh.forEach(function (a) { // [2026-12-22 고리 고침] 반영된 고침의 장부 번호 → 「반영됨」(커밋 제목 [개선#S-]를 놓쳐도 장부가 안다)
     if (!a.ok) return;
     try { var it2 = (r.j.items || []).filter(function (x) { return x && x.key === a.key; })[0], sid = a.sid || (it2 && it2.sid); if (sid && typeof si_markIds_ === 'function') si_markIds_([sid], a.sha || (it2 && it2.sha) || '', !sv_byHand_(a)); } catch (e) {}
@@ -4543,7 +4692,7 @@ function sv_tick_(force) {
     var s4 = tg_send_((okA.length ? '✅ 셀프혁신 반영 ' + okA.length + '건' + okA.map(function (a) { return '\n· ' + ttl(a) + (a.auto ? '(저절로)' : ''); }).join('') : '') + (badA.length ? (okA.length ? '\n' : '') + '⚠ 셀프혁신 반영 못 함 ' + badA.length + '건' + badA.map(function (a) { return '\n· ' + ttl(a) + (a.note ? ' — ' + String(a.note).slice(0, 60) : ''); }).join('') : ''), { topic: 'sys', silent: !badA.length, alert: { lines: 10, chars: 600 } });
     told = !!(s4 && s4.ok !== false); if (told) n++;
   }
-  if (told) fresh.forEach(function (a) { sent['a:' + a.key] = sv_now_(); });
+  if (told) fresh.forEach(function (a) { sent[tk(a)] = sv_now_(); });
   // [2026-12-17 봇 글 줄이기 ⑬] 밤 작업 문제(메모리 부족·밤 작업 안 돎)는 알기만 하면 되는 것 — 봇으로 보내지 않고 아침 6시 브리핑 셀프혁신 줄에(sv_briefLine_)
   if (r.j.problem && !sent['p:' + r.j.at]) { p.setProperty('SV_PROBLEM', JSON.stringify({ at: sv_now_(), t: String(r.j.problem).slice(0, 200) })); sent['p:' + r.j.at] = sv_now_(); }
   var ks = Object.keys(sent); if (ks.length > 300) ks.sort(function (a, b) { return sent[a] < sent[b] ? -1 : 1; }).slice(0, ks.length - 300).forEach(function (k) { delete sent[k]; });
@@ -4572,7 +4721,7 @@ function sv_tgButton_(parts, cq, chat) {
     if (!hitLine) txt += '\n' + mark.trim();
     tg_api_('editMessageText', { chat_id: chat, message_id: cq.message.message_id, text: tg_filter_(txt), reply_markup: { inline_keyboard: left } });
   } catch (e) {}
-  return { ok: true, text: what + ' — 적었습니다' + (what === '반영' ? '. 다음 밤 작업이 올립니다' : '') };
+  return { ok: true, text: what + ' — 적었습니다' + (what === '반영' ? '. 이 PC가 켜져 있으면 바로 올리기 시작합니다(시험까지 10분 안팎). 끝나면 알려 드립니다' : '') };
 }
 
 // ---- ④ 성적표 한 줄(5시 맞추기 뒤) ----
@@ -4929,6 +5078,7 @@ function commSeamList_() {
     { 길: '지급명세서·간이지급명세서 모음 — job 쪽(넥스 biz_pay_collect)', fn: function () { /* [2026-12-10 기장 서버 나누기] job 쪽 몫 */ return chatTools().indexOf('biz_pay_collect') === -1 ? '대화창 도구에 biz_pay_collect 없음' : ''; } },
     { 길: '연말정산 계산 — 화면 세액계산(연말정산)·넥스 biz_ye_calc → 금융 서버 엔진(BizYe.js — 별지 제24호(1) 원천징수영수증 ㉑~⑧⓪) → 진행판 지급명세서 줄·기간 폴더', fn: function () { if (chatTools().indexOf('biz_ye_calc') === -1) return '대화창 도구에 biz_ye_calc 없음'; if (typeof bkye_nexCalc_ !== 'function') return '받칠 서버 함수 bkye_nexCalc_(BizVatJob.js)가 없음'; var r = finProxyCall_('fin_biz_ye', { input: { 연도: 2026, 직원: [{ 이름: '점검', 급여: { 주현: { 급여: 90000000 } }, 기납부: { 소득세: 11000005 } }] } }); if (!r || r.error) return '금융 서버 엔진 부르기 실패: ' + String(r && r.error || '응답 없음').slice(0, 80); return r.요약 && r.요약.낼세액 === 429990 ? '' : '엔진 답이 다름(총급여 9천만·기납부 11,000,005 → 표준세액공제 결정 11,430,000·차감 429,990 기대, 받은 ' + (r.요약 && r.요약.낼세액) + ')'; } },
     { 길: '홈페이지 글 — 화면·넥스(screen_action hpost_*) 같은 서버 함수(HomePost.js), 올리기는 세무사님 [실행]', fn: function () { if (typeof hpost_ !== 'function') return '받칠 서버 함수(HomePost.js)가 없음'; if (nexScreenSpec_('hpost_publish')[0] !== 'c' || nexScreenSpec_('hpost_key')[0] !== 'o') return '올리기·열쇠가 넥스에게 바로 열려 있음'; var r = hpost_({ action: 'hpost_check', md: '# 시험\n\n업계 1위, 무조건 환급 보장' }); return r && r.success && !r.ok ? '' : '검문이 광고 금지 말을 막지 못함'; } },
+    { 길: '글감 창고 — 밤 감시가 모으고(EnvWatch.js) 화면 「홈페이지 글」·넥스(screen_action topic_*)가 같은 서버 함수(TopicBox.js)를 씀', fn: function () { if (typeof topic_ !== 'function' || typeof topic_collect_ !== 'function') return '받칠 서버 함수(TopicBox.js)가 없음'; var r = topic_({ action: 'topic_fix', targetKind: '조견표', target: '점검', text: '점검', state: '근거 확인됨', basis: '블로그 글' }); return r && !r.success && /근거/.test(r.error || '') ? '' : '원문 근거 없이 「근거 확인됨」이 됨'; } },
     { 길: '구글 할 일·달력·메일 첨부 ↔ 사건 — 설정 「구글 잇기」·넥스(screen_action gl_*)·1분 틱·텔레그램 단추가 같은 함수(GoogleLink.js)', fn: function () { if (typeof gl_ !== 'function' || typeof googleLinkTick_ !== 'function' || typeof gl_tgButton_ !== 'function') return '받칠 서버 함수(GoogleLink.js)가 없음'; if (nexScreenSpec_('gl_set')[0] !== 'c') return '켜고 끄기가 넥스에게 바로 열려 있음'; var r = gl_({ action: 'gl_status' }); if (!r || !r.success) return (r && r.message) || '상태를 읽지 못함'; var bad = r.kinds.filter(function (k) { return k.on && k.last && k.last.error; }); return bad.length ? bad.map(function (k) { return k.name + ': ' + k.last.error; }).join(' / ') : ''; } },
     { 길: '업무지시 — 말씀 → 팀 → 결과 → 「오늘」 카드 「봤음」(NexOrders.js)', fn: function () { // [2026-12-25 업무지시]
       if (typeof or_ !== 'function' || typeof or_tool_ !== 'function') return '받칠 서버 함수(NexOrders.js)가 없음';
@@ -6749,6 +6899,7 @@ return {
   "dg_web_": dg_web_,
   "dg_write_": dg_write_,
   "dg_ymd_": dg_ymd_,
+  "envAdmrulList_": envAdmrulList_,
   "envCalendar_": envCalendar_,
   "envCfTry_": envCfTry_,
   "envDbJson_": envDbJson_,
@@ -6772,7 +6923,12 @@ return {
   "envLawGaps_": envLawGaps_,
   "envLawVersions_": envLawVersions_,
   "envMoreSoon_": envMoreSoon_,
+  "envNewsMoleg_": envNewsMoleg_,
+  "envNewsNts_": envNewsNts_,
+  "envNewsRss_": envNewsRss_,
+  "envNewsTxt_": envNewsTxt_,
   "envOutageMark_": envOutageMark_,
+  "envPrecRetry_": envPrecRetry_,
   "envReadJson_": envReadJson_,
   "envRecent_": envRecent_,
   "envScrubKeys_": envScrubKeys_,
@@ -6788,9 +6944,11 @@ return {
   "envWatchLast_": envWatchLast_,
   "envWatchLaws_": envWatchLaws_,
   "envWatchList_": envWatchList_,
+  "envWatchNews_": envWatchNews_,
   "envWatchPrecedents_": envWatchPrecedents_,
   "envWatchRefs_": envWatchRefs_,
   "envWriteJson_": envWriteJson_,
+  "envYmdAgo_": envYmdAgo_,
   "jt_ask_": jt_ask_,
   "jt_bad_": jt_bad_,
   "jt_corpus_": jt_corpus_,
@@ -6953,6 +7111,8 @@ return {
   "si_effectWhy_": si_effectWhy_,
   "si_get_": si_get_,
   "si_group_": si_group_,
+  "si_isOut_": si_isOut_,
+  "si_manual_": si_manual_,
   "si_markIds_": si_markIds_,
   "si_markShipped_": si_markShipped_,
   "si_measured_": si_measured_,
@@ -6960,6 +7120,7 @@ return {
   "si_night_": si_night_,
   "si_norm_": si_norm_,
   "si_num_": si_num_,
+  "si_owners_": si_owners_,
   "si_proved_": si_proved_,
   "si_read_": si_read_,
   "si_seedRows_": si_seedRows_,
@@ -6969,8 +7130,11 @@ return {
   "si_summarize_": si_summarize_,
   "si_summary_": si_summary_,
   "si_sync_": si_sync_,
+  "si_teamId_": si_teamId_,
+  "si_team_": si_team_,
   "si_today_": si_today_,
   "si_urgentTg_": si_urgentTg_,
+  "si_who_": si_who_,
   "si_work_": si_work_,
   "si_writeTop_": si_writeTop_,
   "si_write_": si_write_,

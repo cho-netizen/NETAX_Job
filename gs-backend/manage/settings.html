@@ -829,7 +829,7 @@
       <div style="display:flex; flex-wrap:wrap; gap:6px; margin-bottom:8px; align-items:center;">
         <select id="siFView" title="보기"><option value="open">열린 것</option><option value="shipped">반영됨(효과 확인 기다림)</option><option value="done" title="효과 확인·넘김·닫음·안 보임">끝난 것</option><option value="all">전체</option></select>
         <select id="siFSrc" title="출처"><option value="">출처 모두</option></select>
-        <select id="siFWho" title="누가"><option value="">누가 모두</option><option>Claude</option><option>세무사님</option><option>지침</option><option>바깥</option></select>
+        <select id="siFWho" title="누가"><option value="">누가 모두</option></select>
         <select id="siFPri" title="급함"><option value="">급함 모두</option><option value="1">1 급함</option><option value="2">2 보통</option><option value="3">3 나중</option></select>
         <button type="button" class="ghost-btn" id="siBtnRefresh" title="최근 7일 오류·유료 AI·자가점검·건의 등을 다시 모아 장부를 맞춥니다(매일 밤 자동으로도 돔, AI 비용 0)">다시 맞추기</button>
         <a id="siSheetLink" href="#" target="_blank" rel="noopener" style="font-size:13px; display:none;">시트로 열기</a>
@@ -863,7 +863,7 @@
       cyDays.style.display = p.mode === 'week' ? 'inline-flex' : 'none';
       cySave.disabled = !dirty || none;
       cyNote.textContent = none ? '고침을 만들 요일을 하나 이상 골라 주세요.' : dirty ? '아직 저장하지 않았습니다.' : cyNow.mode === 'off' ? '새 고침 만들기를 쉽니다 — 🚨 긴급 건의를 고치는 것과, [반영] 누르신 고침을 올리는 것은 그대로 합니다.'
-        : cyNow.label + ' 새벽 2시쯤 이 PC의 밤 작업이 장부에서 골라 고치고 시험까지 한 뒤 텔레그램 [반영] 단추로 여쭙니다. 누르신 것은 다음 밤에 올립니다 · 다음 ' + String(cyNow.next).slice(5) + '(' + cyNow.nextDay + ')' + (cyNow.mode === 'week' ? ' · 다른 밤에는 🚨 긴급 건의만 고칩니다' : '') + ' · 업무지시로 시키신 일과 🚨 긴급 건의는 이 주기와 상관없이 바로 시작합니다';
+        : cyNow.label + ' 새벽 2시쯤 이 PC의 밤 작업이 장부에서 골라 고치고 시험까지 한 뒤 텔레그램 [반영] 단추로 여쭙니다. 누르신 것은 바로 올립니다 · 다음 ' + String(cyNow.next).slice(5) + '(' + cyNow.nextDay + ')' + (cyNow.mode === 'week' ? ' · 다른 밤에는 🚨 긴급 건의만 고칩니다' : '') + ' · 업무지시로 시키신 일과 🚨 긴급 건의는 이 주기와 상관없이 바로 시작합니다';
       if (cyNight) { var ln = cyNote.appendChild(document.createElement('div')); ln.textContent = nightText(cyNight); if (cyNight.missing || cyNight.problem) ln.style.color = '#b3261e'; }
     }
     // 마지막 밤 작업이 무엇을 했나 — 이 PC의 밤 작업이 남긴 기록(Federation.js commNightRun_)
@@ -897,6 +897,8 @@
     }
     function fillSrc(){
       var have = {}, cur = fSrc.value; rows.forEach(function(o){ have[o.src] = 1; });
+      var hw = {}, cw = fWho.value; rows.forEach(function(o){ if (o.who) hw[o.who] = 1; }); // [2027-01-02] 누가 = 맡은 팀 — 장부에 있는 이름 그대로
+      fWho.innerHTML = '<option value="">누가 모두</option>' + Object.keys(hw).sort().map(function(k){ return '<option' + (k === cw ? ' selected' : '') + '>' + esc(k) + '</option>'; }).join('');
       fSrc.innerHTML = '<option value="">출처 모두</option>' + Object.keys(have).sort().map(function(k){ return '<option' + (k === cur ? ' selected' : '') + '>' + esc(k) + '</option>'; }).join('');
     }
     function pass(o){
@@ -1156,7 +1158,7 @@
       <div id="stDeployInfo" class="settings-tool-desc" style="margin:0 0 8px; padding:6px 8px; border:1px solid var(--line); border-radius:6px;">운영 버전 확인 중…</div>
       <div style="display:flex; flex-wrap:wrap; gap:6px; margin-bottom:8px;">
         <button type="button" class="ghost-btn" id="stBtnGhPrs" title="깃허브에 따로 올라와 있는 수정안을 여기서 보고 ✅ 승인·반영 또는 ✖ 반려합니다 — 깃허브 사이트에 가지 않아도 됩니다">수정안</button>
-        <button type="button" class="ghost-btn" id="stBtnGhDeploy" title="깃허브에 합쳐졌는데 아직 운영에 안 올라간 수정을 job에 반영합니다. 밤 작업의 고침은 [반영]을 누르시면 밤 작업이 올리므로 이 단추가 필요 없습니다">수정 반영</button>
+        <button type="button" class="ghost-btn" id="stBtnGhDeploy" title="깃허브에 합쳐졌는데 아직 운영에 안 올라간 수정을 job에 반영합니다. 밤 작업의 고침은 [반영]을 누르시면 이 PC가 바로 올리므로 이 단추가 필요 없습니다">수정 반영</button>
         <button type="button" class="ghost-btn" id="stBtnRollback" title="방금 반영한 수정 때문에 job이 이상하면, 바로 앞 버전으로 되돌립니다(주소는 그대로). 되돌린 뒤 자동으로 점검합니다">되돌리기</button>
       </div>
       <div class="st-out-slot"></div>

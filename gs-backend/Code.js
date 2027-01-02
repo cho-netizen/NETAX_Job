@@ -8345,7 +8345,7 @@ function callClaude(body, model, cfg, effort, maxTokens, systemPrompt, apiKey) {
       if (block.name === 'get_building_price_index_tables') {
         // [2026-12-16 양코 포섭] year(2001~2025)를 주면 그 해 고시 표(엔진 BLDG_HIST_ — 조견표 2부-08)
         const yr_ = Number((block.input || {}).year) || 0;
-        if (yr_ && yr_ < 2026) { let t_; try { t_ = getUiCalcEngine_().listBuildingPriceTablesByYearJS(yr_); } catch (e) { t_ = { error: '그 해 표를 못 읽음: ' + e.message }; } return { type: 'tool_result', tool_use_id: block.id, content: JSON.stringify(t_) }; }
+        if (yr_ && yr_ !== 2026) { let t_; try { t_ = getUiCalcEngine_().listBuildingPriceTablesByYearJS(yr_); } catch (e) { t_ = { error: '그 해 표를 못 읽음: ' + e.message }; } return { type: 'tool_result', tool_use_id: block.id, content: JSON.stringify(t_) }; }
         return { type: 'tool_result', tool_use_id: block.id, content: JSON.stringify(toolGetBuildingPriceIndexTables()) };
       }
 
@@ -8358,10 +8358,10 @@ function callClaude(body, model, cfg, effort, maxTokens, systemPrompt, apiKey) {
           const eng_ = getUiCalcEngine_();
           // [2026-12-16 양코 포섭] baseDate가 2026년 전이면 그 해 고시(2001~2025)·2000년 이전은 2001 고시 × 기준율(시행령 §164⑤)
           const bd_ = String(input.baseDate || '').slice(0, 10);
-          if (block.name === 'calculate_building_standard_price' && /^\d{4}-\d{2}-\d{2}$/.test(bd_) && Number(bd_.slice(0, 4)) < 2026) resultObj = eng_.calculateBuildingStandardPriceByDateJS(input);
+          if (block.name === 'calculate_building_standard_price' && /^\d{4}-\d{2}-\d{2}$/.test(bd_)) resultObj = eng_.calculateBuildingStandardPriceByDateJS(input);
           else resultObj = block.name === 'calculate_building_standard_price'
             ? eng_.calculateBuildingStandardPriceJS(input.structureName, input.useNo, input.officialLandPricePerSqm, input.builtYear, input.floorAreaSqm, input.taxType, input.adjustmentNos)
-            : eng_.calculateBuildingStandardPriceMultiJS(input.rows, input.officialLandPricePerSqm, input.taxType);
+            : eng_.calculateBuildingStandardPriceMultiJS(input.rows, input.officialLandPricePerSqm, input.taxType, bd_);
           if (resultObj && resultObj.error && /구조명|용도번호/.test(resultObj.error)) resultObj.error += ' — get_building_price_index_tables로 정확한 구조명·용도번호를 먼저 확인하세요.';
         } catch (e) {
           resultObj = block.name === 'calculate_building_standard_price'
@@ -10583,47 +10583,47 @@ function improveReportRebuildSoon() {
  */
 var NX_NIGHT_T0_ = 0; // [2026.11.13 5차 재점검 C] 새벽 2시 묶음이 시작한 때 — 맨 끝 단계(장부 건강표)가 구글 실행 한도 6분 안에서만 돌게
 function runNightlyChiefManager() {
-  NX_NIGHT_T0_ = Date.now(); const uwT0 = NX_NIGHT_T0_; try { PropertiesService.getScriptProperties().setProperty('SV_START_밤 점검(2시)', Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyyMMdd')); } catch (e) {} // [2026-12-24] 시작 표시 — 끝 기록이 없으면 도중에 끊긴 것(SelfInnov.js sv_beats_)
+  OG_NIGHT_BAD_ = []; og_nightSave_(); NX_NIGHT_T0_ = Date.now(); const uwT0 = NX_NIGHT_T0_; try { PropertiesService.getScriptProperties().setProperty('SV_START_밤 점검(2시)', Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyyMMdd')); } catch (e) {} // [2026-12-24] 시작 표시 — 끝 기록이 없으면 도중에 끊긴 것(SelfInnov.js sv_beats_)
   // [2026-12-01 무료 몫] 걸린 시간은 끝에서 하루 합에(배포 점검이 이 본문 글자를 읽어 감싸지 않음)
-  try { runNightlySystemAudit(); } catch (err) { console.error('야간 점검 실패: ' + err.message); }
-  try { processImprovementRequests(); } catch (err) { console.error('개선요구사항 처리 실패: ' + err.message); }
+  try { runNightlySystemAudit(); } catch (err) { og_nightFail_('야간 점검', err); }
+  try { processImprovementRequests(); } catch (err) { og_nightFail_('개선요구사항 처리', err); }
   // [2026.10.09] 템플릿 점검(Sonnet)은 야간 자동 실행을 멈추고 "템플릿다듬기" 화면 버튼으로만 돈다 —
   // 세무사님 결정(시스템 루틴은 토큰 0). 함수·버튼은 그대로 있다.
   // [2026.10.20] 세무사님 "중복이면 정리하자" — '오늘의 요약.md'(기본 작업폴더) 새벽 생성을 멈춘다. 내용(경과지 마감 현황·어젯밤
   // 자기점검 한 줄·은퇴한 admin 안내)이 대시보드 "📋 사건 경과·마감 현황" 카드·"시스템 자기점검" 줄과 겹쳤다.
   // [2026.09 신규] 사건 폴더 안의 현금영수증 파일을 매일 밤 훑어 자문내역에 자동 기록.
-  try { runCashReceiptScan_(); } catch (err) { console.error('현금영수증 자동 인식 실패: ' + err.message); }
-  try { booking_nightlyLinkReview_(); } catch (err) { console.error('예약 연결 후보 점검 실패: ' + err.message); } // [2026.10.30] 사건에 안 이은 확정 예약 ↔ 같은 고객 새 사건 짝(토큰 0)
-  try { ensureDailyReminderTrigger_(); } catch (err) { console.error('아침 알림 트리거 확인 실패: ' + err.message); } // [2026.10.22]
+  try { runCashReceiptScan_(); } catch (err) { og_nightFail_('현금영수증 자동 인식', err); }
+  try { booking_nightlyLinkReview_(); } catch (err) { og_nightFail_('예약 연결 후보 점검', err); } // [2026.10.30] 사건에 안 이은 확정 예약 ↔ 같은 고객 새 사건 짝(토큰 0)
+  try { ensureDailyReminderTrigger_(); } catch (err) { og_nightFail_('아침 알림 트리거 확인', err); } // [2026.10.22]
   // [2026.10.09] 토큰 0 자가점검 — 세무사님이 버그로 AI와 씨름하지 않도록 job이 매일 밤 스스로 확인
-  try { runSelfCheck_(); } catch (err) { console.error('자가점검 실패: ' + err.message); }
+  try { runSelfCheck_(); } catch (err) { og_nightFail_('자가점검', err); }
   // [2026.10.13] 서류 정리 회귀시험(토큰 0) — 밤마다 8건씩, 7일에 표본 한 바퀴
-  try { docRegressRunNightly_(false); } catch (err) { console.error('서류 회귀시험 실패: ' + err.message); }
+  try { docRegressRunNightly_(false); } catch (err) { og_nightFail_('서류 회귀시험', err); }
   // [2026.10.09] 개선 후보 보고서(토큰 0) — 자가점검 다음에 만들어야 그 결과까지 담긴다
   // [2026.10.13] 환경 감시(토큰 0)는 오래 걸릴 수 있어(법령 11개·주간 정찰) 이 묶음(6분 제한) 안에서 돌리지 않고 새벽 4시 따로 돈다 —
   // 여기서는 그 시간 트리거가 있는지만 확인해 없으면 만든다. 감시가 끝나면 개선 후보 보고서를 다시 만들어 결과를 싣는다.
-  try { envEnsureTrigger_(); } catch (err) { console.error('환경 감시 트리거 확인 실패: ' + err.message); }
-  try { cpPrereadEnsureTrigger_(); } catch (err) { console.error('서류 미리 읽기 트리거 확인 실패: ' + err.message); } // [2026.10.23 속도 S4]
+  try { envEnsureTrigger_(); } catch (err) { og_nightFail_('환경 감시 트리거 확인', err); }
+  try { cpPrereadEnsureTrigger_(); } catch (err) { og_nightFail_('서류 미리 읽기 트리거 확인', err); } // [2026.10.23 속도 S4]
   // [2026.10.13] AI 회의 위원 API 점검은 새벽 5시 별도 트리거(Federation.js aiFederationNightly) — 있는지만 확인
-  try { aiFedEnsureTrigger_(); } catch (err) { console.error('AI 회의 트리거 확인 실패: ' + err.message); }
+  try { aiFedEnsureTrigger_(); } catch (err) { og_nightFail_('AI 회의 트리거 확인', err); }
   // [2026.10.20] 지침 무료 AI 점검(제미니, 바뀐 지침만)은 새벽 3시 별도 트리거(SysAudit.js runSysAuditAiNightly) — 있는지만 확인
-  try { sysAuditEnsureTrigger_(); } catch (err) { console.error('지침 AI 점검 트리거 확인 실패: ' + err.message); }
+  try { sysAuditEnsureTrigger_(); } catch (err) { og_nightFail_('지침 AI 점검 트리거 확인', err); }
   // [2026.10.20] 지침·템플릿 정비 판정(KnowHow.js, 토큰 0) — 자기점검 다음·개선 후보 보고서 앞(보고서에 판정이 실리게)
-  try { if (typeof knhNightly_ === 'function') knhNightly_(); } catch (err) { console.error('지침·템플릿 정비 판정 실패: ' + err.message); }
+  try { if (typeof knhNightly_ === 'function') knhNightly_(); } catch (err) { og_nightFail_('지침·템플릿 정비 판정', err); }
   // [2026.10.21] 노하우 폴더 목록 색인(_색인.json)을 실제 파일 목록과 맞춘다(KnowHow.js, 토큰 0 — 바뀐 파일만 읽음)
-  try { if (typeof knhIdxNightly_ === 'function') knhIdxNightly_({ budgetMs: 40000 }); } catch (err) { console.error('노하우 색인 맞추기 실패: ' + err.message); }
+  try { if (typeof knhIdxNightly_ === 'function') knhIdxNightly_({ budgetMs: 40000 }); } catch (err) { og_nightFail_('노하우 색인 맞추기', err); }
   // [2026-12-24 RSI 고침] 보고서(운영 213초)를 여기서 만들면 묶음이 구글 6분 한도에 걸려 뒤쪽 일과 끝 기록이 빠졌다 — 뒤에서 따로 한 번(자기 6분)
-  try { bgEnqueue_('improve_report', {}, 'improve_report', '밤 점검 뒤 보고서'); } catch (err) { console.error('개선 후보 보고서 예약 실패: ' + err.message); }
+  try { bgEnqueue_('improve_report', {}, 'improve_report', '밤 점검 뒤 보고서'); } catch (err) { og_nightFail_('개선 후보 보고서 예약', err); }
   // [2026.09.15 신규] 홈택스 매출내역 엑셀(0_NX_0 폴더)도 매일 밤 같이 확인 — 세무사님이
   // 새 파일을 올려두면 다음날 밤 자동으로 반영된다(수동 버튼도 별도로 있음).
-  try { receipt_importHometaxExports_(); } catch (err) { console.error('홈택스 수금 가져오기 실패: ' + err.message); }
+  try { receipt_importHometaxExports_(); } catch (err) { og_nightFail_('홈택스 수금 가져오기', err); }
   // [2026.09.16 신규] 보고서 모음(모아보기)이 매번 실시간 재스캔하지 않고 인덱스 파일만 읽도록
   // 바꿨다 — 저장/발행 시점에 그 건만 즉시 반영되지만, 혹시 놓친 변경(수동 삭제 등)이 있어도
   // 매일 밤 전체를 다시 훑어 인덱스를 바로잡는 안전망.
-  try { rh_rebuildReportIndexFull_(); } catch (err) { console.error('보고서 인덱스 재구성 실패: ' + err.message); }
+  try { rh_rebuildReportIndexFull_(); } catch (err) { og_nightFail_('보고서 인덱스 재구성', err); }
   // [2026.11.04 혼자 도는 ③④⑤⑥] 법정기한 모으기·미수·멈춘 사건·완료 사건 공유 정리 — AutoWatch.js, 결과는 대시보드 「답하실 것」
   // [2026-12-10 기장 서버 나누기] 기장 거래처 사업자 상태(밤)는 기장 서버 자기 예약(새벽 2시)으로 옮김 — gs-backend/BookkeepRoutes.js bkNight_
-  try { if (typeof awNightly_ === 'function') awNightly_(); } catch (err) { console.error('혼자 도는 점검 실패: ' + err.message); }
+  try { if (typeof awNightly_ === 'function') awNightly_(); } catch (err) { og_nightFail_('혼자 도는 점검', err); }
   try { if (typeof uwAddRun_ === 'function') uwAddRun_('밤 점검(2시)', Date.now() - uwT0); } catch (e) {}
 }
 
@@ -10762,6 +10762,9 @@ function handleGetNightlyStatus(body) {
 
   // [2026.10.20] '오늘의 요약' 줄 제거 — 새벽 생성을 멈췄다(runNightlyChiefManager 참고). 마감은 대시보드 "⏰ 마감임박 작업"(사건 기록 법정일)에서 본다 — 같은 날 "📋 사건 경과·마감 현황" 카드도 낡은 경과지 자료라 뺐다.
 
+  // [2027-01-02] 줄마다 결과를 볼 자리(OrgSeat.js) — 이상이 나오면 누가 처리하는지 화면과 아침 브리핑에 함께 보인다
+  try { const nf = og_nightItem_(); if (nf) items.push(nf); } catch (e) {}
+  items.forEach(function (i) { if (!i.team && !/^밤 일 실패/.test(i.label)) i.team = og_nightRow_(i.label); });
   return { items: items, allOk: items.every(function (i) { return i.ok; }) };
 }
 
@@ -14352,7 +14355,7 @@ function tplStatsMarkdown_(tp) {
   });
   if ((tp.새문단후보 || []).length) L.push('### 새 쟁점 문단 후보(자주 나오는데 문단 라이브러리에 없음)', tp.새문단후보.map(function (x) { return x.낱말 + '(' + x.사본 + '건)'; }).join(', '), '');
   if ((tp.문단사용 || []).length) L.push('### 쟁점 문단 사용 횟수', tp.문단사용.map(function (x) { return x.문단.replace(/\.md$/, '') + ' ' + x.사용 + '회'; }).join(', '), '');
-  L.push('_매주 월요일 밤 작업이 이 통계로 템플릿 고침을 만듭니다 → 텔레그램 [반영] → 다음 밤 올릴 때 드라이브 템플릿 갱신(드라이브에서 직접 고친 파일은 덮지 않음)._');
+  L.push('_매주 월요일 밤 작업이 이 통계로 템플릿 고침을 만듭니다 → 텔레그램 [반영] → 바로 올리면서 드라이브 템플릿 갱신(드라이브에서 직접 고친 파일은 덮지 않음)._');
   return L.join('\n');
 }
 function handleGetLatestTemplateReview(body) {
@@ -33569,9 +33572,20 @@ function tplFolders_() {
 // [2026.12.25 개선#S-0230] 템플릿 300여 장을 밤마다 모두 내려받느라 이 묶음만 297초(전체 318초)가 걸려 보고서가 4분 예산을 넘겼다.
 //  읽은 원문을 보고서 옆 파일에 기억해 두고, 읽은 뒤로 안 바뀐 파일은 다시 내려받지 않는다.
 //  (보고서 속 「현재원문」은 고객 낱말이 가려진 글이라 견주는 데 쓰면 제목이 달라 보여 따로 둔다 — 템플릿 글만 있고 고객 자료는 없다)
-function tplMemoFile_() {
-  var folder = improve_reportFile_().getParents().next(), it = folder.getFilesByName('_템플릿원문기억.json');
-  return it.hasNext() ? it.next() : folder.createFile('_템플릿원문기억.json', '{}', MimeType.PLAIN_TEXT);
+function tplMemoFile_(name) {
+  name = name || '_템플릿원문기억.json';
+  var folder = improve_reportFile_().getParents().next(), it = folder.getFilesByName(name);
+  return it.hasNext() ? it.next() : folder.createFile(name, '{}', MimeType.PLAIN_TEXT);
+}
+// [2027-01-02] 세무사님 「밤 보고서서 사본 다시 내려받지 않게 고쳐라」 — 사본 60장도 안 바뀌었으면 다시 내려받지 않는다.
+//  사본에는 고객 글이 있으므로 원문은 남기지 않고 통계가 묻는 답(판 줄·제목·칸이 비었나·낱말이 있나)만 기억한다.
+//  물음(템플릿의 칸·문단 제목·쟁점 낱말)이 바뀌면 sig가 달라져 그날만 다시 읽는다.
+function tplCopyFacts_(text, labels, words) {
+  var heads = [], 칸 = {}, 낱말 = {};
+  tplHeads_(text).forEach(function (h) { if (heads.indexOf(h) === -1) heads.push(h); });
+  labels.forEach(function (lb) { var m = new RegExp('^-\\s*' + lb.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ':\\s*(.*)$', 'm').exec(text); if (m) 칸[lb] = m[1].trim() ? 1 : 0; });
+  words.forEach(function (w) { if (text.indexOf(w) !== -1) 낱말[w] = 1; });
+  return { stamp: typeof knhTplParseStamp_ === 'function' ? knhTplParseStamp_(text) : null, heads: heads, 칸: 칸, 낱말: 낱말 }; // [2026.10.21] stamp = 바탕 템플릿 판 줄
 }
 // 폴더 하나 읽기 — 시간(until)이 차면 남은 파일은 out.덜읽음으로 세고 넘어간다(다음 밤에 이어 읽음)
 function tplReadFolder_(folder, memo, until) {
@@ -33592,6 +33606,9 @@ function tplReadFolder_(folder, memo, until) {
   return out;
 }
 function tplNormHead_(h) { return String(h || '').replace(/^#+\s*/, '').replace(/[✅⚠️ℹ️📌🔎①-⑳\d.()\[\]\s·:—–-]+/gu, ' ').replace(/\s+/g, ' ').trim(); }
+function tplHeads_(t) { return (String(t).match(/^#{2,3}\s.+$/gm) || []).map(tplNormHead_).filter(function (h) { return h.length >= 2; }); }
+function tplLabels_(t) { return (t.match(/^-\s*([^:\n]{1,20}):\s*$/gm) || []).map(function (x) { return x.replace(/^-\s*|:\s*$/g, ''); }); }
+function tplParaHead_(t) { return (t.match(/^##\s.+$/m) || [''])[0].replace(/^##\s*/, '').trim(); }
 function tplBuildUsageStats_() {
   var F = tplFolders_(), templates = {}, folderIds = [], late = 0, until = Date.now() + 100000, memo = {}, next = {};
   try { memo = JSON.parse(tplMemoFile_().getBlob().getDataAsString('UTF-8') || '{}') || {}; } catch (e) { memo = {}; }
@@ -33608,28 +33625,43 @@ function tplBuildUsageStats_() {
     return { skipped: true, 덜읽음: late };
   }
   until = Date.now() + 60000; // 사본 읽기 몫  // 사건 당사자 이름(통계 제목에서 빼려고) — 작업관리 고객명·납세자
-  var names = [];
+  var names = [], longNames = [];
   try {
     var sh = work_getSheet_(), vals = sh.getDataRange().getValues(), col = work_colMap_(vals[0]);
-    vals.slice(1).forEach(function (r) { [r[col.고객명], r[col.납세자]].forEach(function (v) { String(v || '').split(/[,()\s]+/).forEach(function (n) { if (n.length >= 2 && n.length <= 4) names.push(n); }); }); });
+    vals.slice(1).forEach(function (r) { [r[col.고객명], r[col.납세자]].forEach(function (v) { String(v || '').split(/[,()\s]+/).forEach(function (n) { if (n.length >= 2 && n.length <= 4) names.push(n); else if (n.length > 4 && tplNormHead_(n).length >= 2) longNames.push(tplNormHead_(n)); }); }); });
   } catch (e) {}
   var hasName = function (s) { return names.some(function (n) { return s.indexOf(n) !== -1; }); };
   // 최근 40일 사본 — 보고서·의뢰서 이름이 든 .md(템플릿 폴더 자체는 제외)
   var cutoff = Utilities.formatDate(new Date(Date.now() - 40 * 86400000), 'Asia/Seoul', "yyyy-MM-dd'T'HH:mm:ss");
-  var copies = [];
+  var copies = [], labelsAll = [], words = TPL_ISSUE_WORDS_.slice(), cmemo = {}, cnext = {}, fresh = 0;
+  templates.보고서.concat(templates.의뢰서).forEach(function (tp) { tplLabels_(tp.text).forEach(function (lb) { if (labelsAll.indexOf(lb) === -1) labelsAll.push(lb); }); });
+  templates.문단.forEach(function (p) { var h = tplParaHead_(p.text); if (h && words.indexOf(h) === -1) words.push(h); });
+  var sig = tplMd5_('1|' + JSON.stringify([labelsAll.slice().sort(), words.slice().sort()]));
+  try { var was2 = JSON.parse(tplMemoFile_('_템플릿사본기억.json').getBlob().getDataAsString('UTF-8') || '{}') || {}; if (was2.sig === sig) cmemo = was2.사본 || {}; } catch (e) { cmemo = {}; }
   try {
     var res = Drive.Files.list({ q: "name contains '.md' and trashed = false and modifiedTime > '" + cutoff + "' and (name contains '검토서' or name contains '보고서' or name contains '의뢰서' or name contains '청구서')",
       fields: 'files(id,name,parents,modifiedTime)', pageSize: 80, orderBy: 'modifiedTime desc' });
     (res.files || []).forEach(function (f) {
       if ((f.parents || []).some(function (p) { return folderIds.indexOf(p) !== -1; })) return;
-      if (copies.length >= 60 || Date.now() > until) return;
+      if (copies.length >= 60) return;
       try {
-        var ctext = DriveApp.getFileById(f.id).getBlob().getDataAsString('UTF-8');
-        copies.push({ name: f.name, text: ctext, stamp: typeof knhTplParseStamp_ === 'function' ? knhTplParseStamp_(ctext) : null }); // [2026.10.21] 바탕 템플릿 판 줄
+        var upd = new Date(f.modifiedTime).getTime(), old = cmemo[f.id], fact;
+        if (old && old.수정 === upd && old.읽은때 > upd) { fact = old.답; cnext[f.id] = old; }
+        else {
+          if (Date.now() > until) return;
+          var at = Date.now();
+          fact = tplCopyFacts_(DriveApp.getFileById(f.id).getBlob().getDataAsString('UTF-8'), labelsAll, words);
+          fresh++;
+          // 당사자 이름이 든 제목은 남기지 않는다. 이름 목록을 못 읽은 밤과 긴 상호가 제목에 든 사본은 아예 기억하지 않는다(다음 밤에 다시 읽음)
+          if (names.length && !fact.heads.some(function (h) { return longNames.some(function (n) { return h.indexOf(n) !== -1; }); })) {
+            cnext[f.id] = { 수정: upd, 읽은때: at, 답: { stamp: fact.stamp, heads: fact.heads.filter(function (h) { return !hasName(h); }), 칸: fact.칸, 낱말: fact.낱말 } };
+          }
+        }
+        copies.push({ name: f.name, stamp: fact.stamp, heads: fact.heads, 칸: fact.칸, 낱말: fact.낱말 });
       } catch (e) {}
     });
+    if (fresh || Object.keys(cnext).length !== Object.keys(cmemo).length) tplMemoFile_('_템플릿사본기억.json').setContent(JSON.stringify({ sig: sig, 사본: cnext }));
   } catch (e) {}
-  var heads = function (t) { return (String(t).match(/^#{2,3}\s.+$/gm) || []).map(tplNormHead_).filter(function (h) { return h.length >= 2; }); };
   var perTemplate = [];
   ['보고서', '의뢰서'].forEach(function (k) {
     templates[k].forEach(function (tp) {
@@ -33639,12 +33671,11 @@ function tplBuildUsageStats_() {
       if (!mine.length) return;
       var verCnt = {}, oldVer = 0;
       mine.forEach(function (c) { if (!c.stamp) return; verCnt[c.stamp.ver] = (verCnt[c.stamp.ver] || 0) + 1; if (tp.판 && c.stamp.ver < tp.판) oldVer++; });
-      var orig = heads(tp.text), added = {}, emptyCnt = {}, presentCnt = {}, labels = (tp.text.match(/^-\s*([^:\n]{1,20}):\s*$/gm) || []).map(function (x) { return x.replace(/^-\s*|:\s*$/g, ''); });
+      var orig = tplHeads_(tp.text), added = {}, emptyCnt = {}, presentCnt = {}, labels = tplLabels_(tp.text);
       mine.forEach(function (c) {
-        var seen = {};
-        heads(c.text).forEach(function (h) { if (orig.indexOf(h) === -1 && !seen[h] && !hasName(h)) { seen[h] = 1; added[h] = (added[h] || 0) + 1; } });
+        c.heads.forEach(function (h) { if (orig.indexOf(h) === -1 && !hasName(h)) added[h] = (added[h] || 0) + 1; });
         // 칸 줄 자체가 없으면(머리말을 새로 쓴 사본) 세지 않는다 — 그 줄이 있는 사본 중에서 비어 있는 비율만 본다
-        labels.forEach(function (lb) { var m = new RegExp('^-\\s*' + lb.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ':\\s*(.*)$', 'm').exec(c.text); if (!m) return; presentCnt[lb] = (presentCnt[lb] || 0) + 1; if (!m[1].trim()) emptyCnt[lb] = (emptyCnt[lb] || 0) + 1; });
+        labels.forEach(function (lb) { if (!(lb in c.칸)) return; presentCnt[lb] = (presentCnt[lb] || 0) + 1; if (!c.칸[lb]) emptyCnt[lb] = (emptyCnt[lb] || 0) + 1; });
       });
       var need = Math.max(2, Math.ceil(mine.length * 0.3));
       perTemplate.push({ 종류: k, 템플릿: tp.name, 사본수: mine.length, 지금판: tp.판, 사본판별: verCnt, 옛판사본: oldVer,
@@ -33654,15 +33685,15 @@ function tplBuildUsageStats_() {
   });
   // 문단 라이브러리 사용 횟수 — 문단 첫 제목 줄이 사본에 그대로 들어 있으면 1회
   var paraUse = templates.문단.filter(function (p) { return !/^_/.test(p.name); }).map(function (p) {
-    var h = (p.text.match(/^##\s.+$/m) || [''])[0].replace(/^##\s*/, '').trim();
-    return { 문단: p.name, 사용: h ? copies.filter(function (c) { return c.text.indexOf(h) !== -1; }).length : 0 };
+    var h = tplParaHead_(p.text);
+    return { 문단: p.name, 사용: h ? copies.filter(function (c) { return c.낱말[h]; }).length : 0 };
   });
   // 자주 나오는 쟁점 낱말 — 사본 3건 이상에 나오는데 어느 문단 제목·추천어에도 없는 것 = 새 문단 후보
   var paraWords = templates.문단.map(function (p) { return p.text.slice(0, 400); }).join(' ');
-  var issue = TPL_ISSUE_WORDS_.map(function (w) { return { 낱말: w, 사본: copies.filter(function (c) { return c.text.indexOf(w) !== -1; }).length }; })
+  var issue = TPL_ISSUE_WORDS_.map(function (w) { return { 낱말: w, 사본: copies.filter(function (c) { return c.낱말[w]; }).length }; })
     .filter(function (x) { return x.사본 >= 3; }).sort(function (a, b) { return b.사본 - a.사본; });
   var newIssue = issue.filter(function (x) { return paraWords.indexOf(x.낱말) === -1; }).slice(0, 15);
-  return { 기간: '최근 40일', 사본수: copies.length, 템플릿별: perTemplate, 문단사용: paraUse, 자주나온쟁점: issue.slice(0, 20), 새문단후보: newIssue, 현재원문: templates };
+  return { 기간: '최근 40일', 사본수: copies.length, 사본새로읽음: fresh, 템플릿별: perTemplate, 문단사용: paraUse, 자주나온쟁점: issue.slice(0, 20), 새문단후보: newIssue, 현재원문: templates };
 }
 // 「수정 반영」 때 템플릿 동기화 — 저장소 gs-backend/templates/_index.txt(경로·PR 기준본 MD5) 목록대로 받아 드라이브와 비교.
 // 덮어쓰는 조건: 드라이브 파일 MD5가 PR 기준본(_index.txt) 또는 지난 동기화 때 기록한 값(TPL_SYNC_BASE)과 같을 때만.

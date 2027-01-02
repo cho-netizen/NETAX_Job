@@ -1642,7 +1642,7 @@
         var badge = it.ok ? '<span style="color:var(--success); font-weight:700;">✅ 정상</span>' : '<span style="color:#b3261e; font-weight:700;">⚠ ' + esc(it.failLabel || '실행 안 됨') + '</span>';
         html += '<div style="padding:8px 0; border-bottom:1px solid var(--line);">'
           + '<div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">'
-          + '<span class="nx-l3" style="margin:0;">' + esc(dashNoLeadIcon_(it.label)) + '</span>' + badge
+          + '<span class="nx-l3" style="margin:0;">' + esc(dashNoLeadIcon_(it.label)) + (it.team ? ' <span style="font-size:12px; font-weight:400; color:var(--sub);">' + esc(it.team) + '</span>' : '') + '</span>' + badge
           + '</div>'
           // [2026.10.31] 세무사님 "야간 자동점검 상태도 하위항목에 대한 표시가 일관되지 않는다" — 제목 앞 아이콘을 떼고 3단계 묶음, 아랫줄은 ▪ 글머리(→ 안내 줄은 글머리 없이)
           + '<div style="font-size:12px; color:var(--ink); margin-top:5px; line-height:1.55;">' + dashListHtml_(it.message, esc) + '</div>'

@@ -23,6 +23,27 @@ for (const s of w.BUILDING_STRUCTURE_TABLE) for (const u of [1, 2, 29, 41, 48, 5
 }
 ok(same === tot, '2026 표 경로 ≠ 2026 함수: ' + (tot - same) + '/' + tot);
 
+// ①-2 [2027-01-02] 2027.1.1. 이후는 2027 고시(국세청고시 제2026-40호) — 손셈 값과 맞대고, 표 경로와도 모든 경우가 같아야 한다
+{
+  const f = (s, u, L, by, tt, d, adj) => { const r = w.calculateBuildingStandardPriceJS(s, u, L, by, 100, tt || 'transfer', adj || [], d); return r.error || r['㎡당_금액']; };
+  // 철근콘크리트 근생(41번 100) · 공시지가 650만원(27번 132) · 2017 신축(0.820): 890,000 × 1 × 1 × 1.32 × 0.82 = 963,336 → 963,000
+  ok(f('철근콘크리트조', 41, 6500000, 2017, 'transfer', '2027-01-01') === 963000, '2027 근생 손셈 다름: ' + f('철근콘크리트조', 41, 6500000, 2017, 'transfer', '2027-01-01'));
+  // 같은 건물 2026.12.31. 양도: 860,000 × 1 × 0.95 × 1.30 × 0.838 = 890,039.8 → 890,000
+  ok(f('철근콘크리트조', 41, 6500000, 2017, 'transfer', '2026-12-31') === 890000, '2026 근생 손셈 다름: ' + f('철근콘크리트조', 41, 6500000, 2017, 'transfer', '2026-12-31'));
+  // 시멘트벽돌조(93) 주택(2번 100) · 90,000원(5번 87) · 1987 신축(Ⅱ 0.100): 890,000 × 0.93 × 1 × 0.87 × 0.1 = 72,009.9 → 72,000
+  ok(f('시멘트벽돌조', 2, 90000, 1987, 'transfer', '2027-06-01') === 72000, '2027 시멘트벽돌 손셈 다름: ' + f('시멘트벽돌조', 2, 90000, 1987, 'transfer', '2027-06-01'));
+  // 상속: 조정률 4번(5층 이하 90) — 890,000 × 1.32 × 0.82 × 0.9 = 867,002.4 → 867,000
+  ok(f('철근콘크리트조', 41, 6500000, 2017, 'inheritance_gift', '2027-03-01', [4]) === 867000, '2027 상속 조정률 손셈 다름: ' + f('철근콘크리트조', 41, 6500000, 2017, 'inheritance_gift', '2027-03-01', [4]));
+  ok(f('철근콘크리트조', 41, 6500000, 2017, 'transfer', '2028-01-05') === 963000, '아직 고시가 없는 해는 가장 새 고시여야 함');
+  let a2 = 0, t2 = 0;
+  for (const s of w.BUILDING_STRUCTURE_TABLE) for (const u of [1, 2, 29, 41, 53]) for (const L of lands.concat([6500000, 7500000, 8500000])) for (const by of [2027, 2026, 2017, 1987, 1977, 1960]) {
+    const a = w.calculateBuildingStandardPriceJS(s.name, u, L, by, 100, 'transfer', [], '2027-05-01'), b = w.calculateBuildingStandardPriceByDateJS({ baseDate: '2027-05-01', structureName: s.name, useNo: u, officialLandPricePerSqm: L, builtYear: by, floorAreaSqm: 100, taxType: 'transfer', _viaTable: 1 });
+    t2++; if (!a.error && a.건물기준시가 === b.건물기준시가) a2++;
+  }
+  ok(a2 === t2, '2027 표 경로 ≠ 2027 함수: ' + (t2 - a2) + '/' + t2);
+  ok(w.listBuildingPriceTablesByYearJS(2027).신축가격기준액 === 890000, '2027 표 목록');
+}
+
 // ②
 for (let y = 2001; y <= 2025; y++) {
   const r = w.calculateBuildingStandardPriceByDateJS({ baseDate: y + '-06-30', structureName: '철근콘크리트조', useNo: ((w.listBuildingPriceTablesByYearJS(y).용도 || []).find((x) => /단독주택/.test(x.대상)) || { 번호: 1 }).번호, officialLandPricePerSqm: 800000, builtYear: 1999, floorAreaSqm: 100 });

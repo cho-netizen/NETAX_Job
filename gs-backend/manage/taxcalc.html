@@ -3023,10 +3023,10 @@ function openBuildingStandardPriceModal_(onApply, baseDate){
         const cleanRows = rows.map(function(row){
           return { label: row.label, structureName: row.structureName, useNo: numVal(row.useNo) || 0, builtYear: numVal(row.builtYear) || 0, floorAreaSqm: numVal(row.floorAreaSqm) || 0 };
         });
-        const rr = calculateBuildingStandardPriceMultiJS(cleanRows, landPrice, 'transfer');
+        const rr = calculateBuildingStandardPriceMultiJS(cleanRows, landPrice, 'transfer', bspDate);
         r = rr && !rr.error ? { value: rr.건물기준시가_합계, error: null } : { value: 0, error: (rr && rr.error) || '계산할 수 없습니다.' };
       } else {
-        const rr = calculateBuildingStandardPriceJS(rows[0].structureName, numVal(rows[0].useNo), landPrice, numVal(rows[0].builtYear), numVal(rows[0].floorAreaSqm), 'transfer', []);
+        const rr = calculateBuildingStandardPriceJS(rows[0].structureName, numVal(rows[0].useNo), landPrice, numVal(rows[0].builtYear), numVal(rows[0].floorAreaSqm), 'transfer', [], bspDate);
         r = rr && !rr.error ? { value: rr.건물기준시가, error: null } : { value: 0, error: (rr && rr.error) || '계산할 수 없습니다.' };
       }
       const resultBox = body.querySelector('#bspResult');
@@ -4620,6 +4620,12 @@ function buildPnu_(a){
   const slno = ('0000' + (a.assetLnbrSlno || '0')).slice(-4);
   return a.assetAdmCd + san + mnnm + slno;
 }
+// [2027-01-02] 건물 기준시가는 평가기준일이 속한 해의 고시로 — 상속 자산은 상속개시일, 그 밖은 증여일
+function bspValuationDate_(a){
+  const v = function(id){ const e = document.getElementById(id); return e ? e.value : ''; };
+  const inh = typeof inheritanceValuationAssets_ === 'function' && (inheritanceValuationAssets_() || []).indexOf(a) >= 0;
+  return inh ? v('ihDeathDate') : (v('giftDate') || v('ihDeathDate'));
+}
 function computeValuationAssetValue(a){
   let value;
   switch (a.method){
@@ -4634,11 +4640,11 @@ function computeValuationAssetValue(a){
         const rows = (Array.isArray(a.buildingFloorRows) ? a.buildingFloorRows : []).map(function(r){
           return { label: r.label, structureName: r.structureName, useNo: numVal(r.useNo) || 0, builtYear: numVal(r.builtYear) || 0, floorAreaSqm: numVal(r.floorAreaSqm) || 0 };
         });
-        const rr = calculateBuildingStandardPriceMultiJS(rows, numVal(a.landPriceForBuilding), 'inheritance_gift');
+        const rr = calculateBuildingStandardPriceMultiJS(rows, numVal(a.landPriceForBuilding), 'inheritance_gift', bspValuationDate_(a));
         value = (rr && !rr.error) ? rr.건물기준시가_합계 : 0;
       } else {
         const adjustmentNos = String(a.buildingAdjustmentNos || '').split(',').map(function(s){ return parseInt(s.trim(), 10); }).filter(function(n){ return Number.isFinite(n); });
-        const r = calculateBuildingStandardPriceJS(a.buildingStructure, numVal(a.buildingUse), a.landPriceForBuilding, numVal(a.builtYear), numVal(a.buildingArea), 'inheritance_gift', adjustmentNos);
+        const r = calculateBuildingStandardPriceJS(a.buildingStructure, numVal(a.buildingUse), a.landPriceForBuilding, numVal(a.builtYear), numVal(a.buildingArea), 'inheritance_gift', adjustmentNos, bspValuationDate_(a));
         value = (r && !r.error) ? r.건물기준시가 : 0;
       }
       break;
@@ -5632,7 +5638,7 @@ function computeAllocationRowStandardPrice_(a, timing){
   if (type === 'building'){
     const price = numVal(a['buildingLandPricePerSqm' + timing]);
     if (!a.buildingStructure || !a.buildingUse || !price || !a.builtYear || !a.buildingArea) return 0;
-    const r = calculateBuildingStandardPriceJS(a.buildingStructure, numVal(a.buildingUse), price, numVal(a.builtYear), numVal(a.buildingArea), 'transfer', []);
+    const r = calculateBuildingStandardPriceJS(a.buildingStructure, numVal(a.buildingUse), price, numVal(a.builtYear), numVal(a.buildingArea), 'transfer', [], a[timing === 'Transfer' ? 'transferDate' : 'acquisitionDate']);
     return (r && !r.error) ? r.건물기준시가 : 0;
   }
   return numVal(a['standardPrice' + timing]);
@@ -5675,11 +5681,11 @@ function computePropertyStandardPriceForAllocation_(a, timing){
         return { label: r.label, structureName: r.structureName, useNo: numVal(r.useNo) || 0, builtYear: numVal(r.builtYear) || 0, floorAreaSqm: numVal(r.floorAreaSqm) || 0 };
       }).filter(function(r){ return r.structureName && r.useNo && r.builtYear && r.floorAreaSqm; });
       if (!rows.length) return 0;
-      const r = calculateBuildingStandardPriceMultiJS(rows, price, 'transfer');
+      const r = calculateBuildingStandardPriceMultiJS(rows, price, 'transfer', a[timing === 'Transfer' ? 'transferDate' : 'acquisitionDate']);
       return (r && !r.error) ? r.건물기준시가_합계 : 0;
     }
     if (!a.buildingStructure || !a.buildingUse || !a.builtYear || !area) return 0;
-    const r = calculateBuildingStandardPriceJS(a.buildingStructure, numVal(a.buildingUse), price, numVal(a.builtYear), area, 'transfer', []);
+    const r = calculateBuildingStandardPriceJS(a.buildingStructure, numVal(a.buildingUse), price, numVal(a.builtYear), area, 'transfer', [], a[timing === 'Transfer' ? 'transferDate' : 'acquisitionDate']);
     return (r && !r.error) ? r.건물기준시가 : 0;
   }
   if (kind === 'other') return numVal(a['standardPrice' + timing]);
@@ -8437,7 +8443,7 @@ function renderGiftInheritanceSharedPane_(){
         '<div class="taxcalc-field"><label>[07만] 영농상속받은 재산가액(서식 ㉕)</label><input type="number" id="sdFarmInherited" placeholder="원"></div>' +
         '<div class="taxcalc-field"><label>공제받은 금액(비우면 상속세 탭 계산값)</label><input type="number" id="sdDeduction" placeholder="원"><span class="taxcalc-field-help">당초 결정된 가업·영농상속공제가 계산값과 다를 때만</span></div>' +
         '<div class="taxcalc-field"><label>추징율 계산 기간(년, 비우면 상속개시일~사유 발생일)</label><input type="number" id="sdPeriodYears" placeholder="년"><span class="taxcalc-field-help">2022년 전 고용 유지 위반의 옛 기간별추징율만 — 기준을 채운 가장 긴 기간</span></div>' +
-        '<div class="taxcalc-field"><label>이월과세 양도소득세 상당액(§18의2⑩)</label><input type="number" id="sdTransferTaxEq" placeholder="원"><span class="taxcalc-field-help">없으면 비움 — 시행령 §15㉑</span></div>' +
+        '<div class="taxcalc-field"><label>이월과세 양도소득세·의제배당 소득세 상당액(§18의2⑩)</label><input type="number" id="sdTransferTaxEq" placeholder="원"><span class="taxcalc-field-help">없으면 비움 — 시행령 §15㉑. 의제배당 소득세(소득세법 §17⑤2호)는 2027.1.1. 이후 상속세를 부과하는 것부터</span></div>' +
         '<div class="taxcalc-field"><label>부과(신고)일 — 이자율 기준</label><input type="date" id="sdAssessDate" min="1900-01-01" max="2099-12-31"><span class="taxcalc-field-help">비우면 오늘</span></div>' +
       '</div>' +
       '<button type="button" class="taxcalc-run-btn" data-action="run-succession-clawback">추징 상속세 계산하기</button>' +
@@ -9344,7 +9350,7 @@ function renderSuccessionClawbackResult_(r){
   html += taxCalcResultRow('과세가액 산입액', won(r.산입액));
   html += taxCalcResultRow('과세표준(당초 → 다시 계산)', won(r.당초_과세표준) + ' → ' + won(r.재계산_과세표준));
   html += taxCalcResultRow('산출세액(당초 → 다시 계산)', won(r.당초_산출세액) + ' → ' + won(r.재계산_산출세액));
-  if (r.양도소득세상당액공제) html += taxCalcResultRow('양도소득세 상당액 공제(§18의2⑩)', '-' + won(r.양도소득세상당액공제));
+  if (r.양도소득세상당액공제) html += taxCalcResultRow('양도소득세 등 상당액 공제(§18의2⑩)', '-' + won(r.양도소득세상당액공제));
   html += taxCalcResultRow('결정 상속세액(서식 ㉗·㉘)', won(r.결정상속세액));
   html += taxCalcResultRow('이자상당액(' + r.이자기산일 + ' ~ ' + r.사유발생일 + ')', won(r.이자상당액));
   html += taxCalcResultRow('납부할 세액', won(r.납부할세액), { total: true });

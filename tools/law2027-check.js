@@ -50,6 +50,14 @@ eq('종부 1세대1주택 2027 거주', jong(2027, one('거주', 15)), 1649359);
 eq('종부 1세대1주택 2027 비거주', jong(2027, one('비거주', 0)), 3472925);
 eq('종부 1세대1주택 2028 거주', jong(2028, one('거주', 15)), 2246793);
 eq('종부 1세대1주택 2028 비거주', jong(2028, one('비거주', 0)), 6133586);
+// [2027-01-02] §7① 납세의무 기준금액 — 1세대 1주택 14억원·그 밖의 개인 9억원 이하면 0원(공제금액이 더 적어도), 1원이라도 넘으면 과세
+{ const d = (y, p, x) => { const r = vm.runInContext('bjMain_', fin)(Object.assign({ 연도: y, 납세자: '개인', 주택공정비율: 100, 주택: [{ 공시가격: p }] }, x || {})); return r.ok ? r.합계.결정세액 : r.error; };
+  eq('종부 §7① 비거주 1주택 14억', d(2027, 14e8, { 일세대일주택: true, 거주: '비거주' }), 0);
+  eq('종부 §7① 그 밖 9억', d(2027, 9e8), 0);
+  eq('종부 §7① 비거주 1주택 14억 넘음', d(2027, 15e8, { 일세대일주택: true, 거주: '비거주' }) > 0, true);
+  eq('종부 §7① 그 밖 9억 넘음', d(2027, 10e8) > 0, true);
+  eq('종부 §7① 2026년엔 기준 없음(13억 1주택 과세)', d(2026, 13e8, { 일세대일주택: true }) > 0, true);
+  eq('종부 §7① 법인은 0원 기준', d(2027, 5e8, { 납세자: '법인단일' }) > 0, true); }
 
 // ── 5. 가업상속공제(상증법 §18의2, 부칙 §2②·§17) — 상속개시 2027.7.1. 앞뒤, 경영 연수 갈래
 const inh = (d, y) => W.calculateInheritanceTaxJS({ dateOfDeath: d, taxableEstateAmount: 1900 * uk, totalAssetValue: 2000 * uk, businessInheritanceIndividualNetAssetValue: 1500 * uk, businessOwnershipYears: y, childrenCount: 1 }).가업상속공제;
