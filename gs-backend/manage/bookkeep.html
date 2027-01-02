@@ -46,6 +46,9 @@
   .bk-out li{ margin:2px 0; }
   .bk-bgrid td.late{ color:#c62828; font-weight:700; }
   .bk-bgrid select, .bk-bgrid input{ width:100%; box-sizing:border-box; font:inherit; font-size:12.5px; padding:3px 4px; border:1px solid var(--line); border-radius:5px; background:var(--panel); color:inherit; }
+  .bk-more{ position:relative; }
+  .bk-more summary{ list-style:none; cursor:pointer; }
+  .bk-more > div{ position:absolute; z-index:30; top:calc(100% + 4px); left:0; display:flex; flex-direction:column; gap:4px; padding:8px; border:1px solid var(--line); border-radius:8px; background:var(--panel); box-shadow:0 6px 18px rgba(0,0,0,.16); white-space:nowrap; }
   .bk-bgrid tr.done td{ color:var(--sub); }
   .bk-bgrid .bk-acts{ display:flex; gap:4px; }
   .bk-draft textarea{ width:100%; box-sizing:border-box; min-height:150px; font:inherit; font-size:13px; padding:6px 8px; border:1px solid var(--line); border-radius:6px; background:var(--panel); color:inherit; }
@@ -60,9 +63,11 @@
       <button type="button" class="save-btn sm" id="bkbMake" title="진행 중인 거래처 칸(사업자 종류·과세유형·원천세 주기·직원 수·종소세 신고유형·결산월)으로 그 해에 기한이 오는 신고를 만듭니다 — 이미 있는 줄은 그대로">이 해 일정 만들기</button>
       <button type="button" class="ghost-btn sm" id="bkbAddBtn" title="정기 기한 말고 그때그때 생기는 일을 한 줄로 — 민원증명(대출·보증·입찰 제출용)·세무서 자료요구·창업·휴업·폐업·등록사항 변경·기장 인수(선임)·인계(해임)">일 더하기</button>
       <button type="button" class="ghost-btn sm" id="bkbFeeBtn" title="그 해 거래처마다 받을 기장료·조정료를 고객관리 수금 기록(현금영수증·홈택스 매출·손으로 적은 수금)과 맞대어 미수를 봅니다 — CMS·통장으로 받은 것은 여기서 적습니다">기장료</button>
+      <details class="bk-more"><summary class="ghost-btn sm">위하고 더 보기</summary><div>
       <button type="button" class="ghost-btn sm" id="bkbWkbBtn" title="위하고 쓰다 막힐 때 — 오류 문구나 메뉴 이름을 넣으면 위하고 T 고객센터의 공식 답(FAQ·가이드 1,700여 개)을 넥스 화면 안에서 찾아 줍니다(0원)">위하고 도우미</button>
       <button type="button" class="ghost-btn sm" id="bkbWhBtn" title="크롬에 켜 둔 위하고에서 수임처 목록과 자동전표 미처리 건수(통장·계산서·카드·현금)를 읽어 거래처 대장에 적고, 수임처마다 회계·급여·조정 창을 엽니다 — 넥스 도구 「위하고」와 같은 도구(NX 커넥터 1.9.0, 읽기만·0원)">위하고 읽기</button>
       <button type="button" class="ghost-btn sm" id="bkbWhDashBtn" title="위하고 메인 대시보드의 「신고현황」(신고마다 완료 수임처 수)과 「오늘할일」을 읽어 옵니다 — 아침 브리핑에도 한 줄 들어갑니다(NX 커넥터 1.9.0, 읽기만·0원)">위하고 신고현황</button>
+      </div></details>
       <select id="bkbRange" title="어느 기한까지 볼지"><option value="30">앞으로 30일</option><option value="90">앞으로 90일</option><option value="year">그 해 전체</option><option value="late">기한 지났는데 안 끝난 것</option></select>
       <select id="bkbClient" title="거래처로 거르기"><option value="">모든 거래처</option></select>
       <label title="단계가 「끝」·「해당 없음」인 줄을 숨깁니다"><input type="checkbox" id="bkbOpen" checked> 끝난 것 숨기기</label>
@@ -198,6 +203,7 @@
       ['bkbRange', 'bkbClient', 'bkbOpen'].forEach(function(id){ document.getElementById(id).addEventListener('change', bkbLoad_); });
       document.getElementById('bkbYear').addEventListener('change', bkbLoad_);
       document.getElementById('bkbReload').addEventListener('click', bkbLoad_);
+      document.addEventListener('click', function(e){ var m = document.querySelector('.bk-more[open]'); if (m && !e.target.closest('.bk-more summary')) setTimeout(function(){ m.open = false; }, 0); });
       document.getElementById('bkbWkbBtn').addEventListener('click', function(){ wkbOpen_(''); });
       document.getElementById('bkbWhBtn').addEventListener('click', function(){ bkbWhRead_(this); }); // [2026-12-08 위하고 도구 1단계]
       document.getElementById('bkbWhDashBtn').addEventListener('click', function(){ bkbWhDash_(this); }); // [2026-12-09 1.9.0]

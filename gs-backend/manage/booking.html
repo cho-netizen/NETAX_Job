@@ -150,6 +150,7 @@
       btn.textContent = m === 'todo' ? '처리할 것 ' + todoN : (m === 'past' ? '지난 기록 ' + (all.length - todoN) : '전체 ' + all.length);
       btn.classList.toggle('active', m === mode); // [2026.10.31] 지금 고른 것은 남색 칠(설정 탭과 같은 모양, style.html)
     });
+    window._bookingShown = list; var one_ = window.frBkOne_ ? window.frBkOne_(list) : null; if (one_) list = [one_]; // [2027-01-02] 공통 틀 — 왼쪽 목록에서 고른 신청 하나만 가운데에(framedesk.html)
     if (!list.length){
       box.innerHTML = '<div class="empty-row">' + (mode === 'todo' ? '처리할 예약이 없습니다. 지난 기록은 위 "지난 기록"에서 볼 수 있습니다.' : '신청 내역이 없습니다.') + '</div>';
       window._bookingCache = list;
@@ -195,6 +196,7 @@
       // [2026-12-09] 상담확인서 — 그 예약 고객 이름·연락처를 채워 보고서 탭에 바로 연다(사건이 이어져 있으면 그 사건으로). 세무사님 「어제 여의치 않아서 그냥 백지에 자필로 받았다」 → 계획서 마 「권커푸배」
       if (b.status === '확정') caseCell = (caseCell === '-' ? '' : caseCell + ' ') + '<button type="button" class="ghost-btn" style="white-space:nowrap;" title="이 고객의 상담확인서를 보고서 탭에 엽니다 — 1세대 1주택 비과세 상담이면 다른 주택·세대·보유와 거주를 체크로 받는 칸이 들어가고, 마주 앉아 그 화면에서 바로 서명을 받습니다" onclick="bookingConsultDoc_(' + b._rowIndex + ')">상담확인서</button>';
       // [2026.09.16 버그수정(2차)] 각 <td>에 실제 폭(px)을 직접 못박는다(colgroup과 별개인 이중 안전장치).
+      if (one_){ html = window.frBkCard_(b, badge, actions, caseCell); return; }
       var td = function(px, extra){ return 'style="max-width:' + px + 'px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;' + (extra || '') + '"'; };
       html += '<tr data-bk-row="' + b._rowIndex + '">' +
         '<td ' + td(140) + '>' + (b.reservedDate ? esc(b.reservedDate) + ' ' + esc(b.reservedTime) : '<span class="muted">검토 뒤 정함</span>') + '</td>' +
@@ -208,7 +210,7 @@
         '<td style="white-space:nowrap;">' + caseCell + '</td>' +
         '</tr>';
     });
-    html += '</table></div>';
+    if (!one_) html += '</table></div>';
     box.innerHTML = html;
     window._bookingCache = list;
     // [2026.10.18 탭연결 4번] 대시보드 '대기중인 상담신청'에서 눌러 왔으면 그 줄로 스크롤하고 잠깐 강조한다(bookingFocusRow_)

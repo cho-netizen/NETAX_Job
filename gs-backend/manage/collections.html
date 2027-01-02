@@ -407,7 +407,7 @@
       : caseName
       ? '<span class="col-goto-case" style="cursor:pointer; text-decoration:underline dotted; text-underline-offset:2px;" title="' + escapeHtml(caseName) + ' — 클릭하면 사건 목록·개요로 이동">' + escapeHtml(caseName) + '</span>'
       : (unlinked ? '' : '<span class="col-link-case" style="cursor:pointer; color:var(--sub); text-decoration:underline dotted; text-underline-offset:2px;" title="클릭해서 사건 연결">사건 미연결</span>');
-    row.style.borderColor = unlinked ? '#e3b3b3' : '';
+    row._log = l; row.style.borderColor = unlinked ? '#e3b3b3' : '';
     row.innerHTML =
       '<div class="log-date">' + escapeHtml(fmtDateShort_(l.날짜)) + '</div>' +
       // [2026.10.31] 세무사님 "수금내역을 … 표처럼 필드별로 세로정렬, 데이타길이에 맞도록 필드길이" — 고객·금액·증빙·사건·비고를 칸마다 따로(.col-c, style.html 수금 목록 칸)

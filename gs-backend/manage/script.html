@@ -2188,6 +2188,7 @@
         var fromCase = fromAct ? nxScreenCaseIdOf_(fromAct.getAttribute('data-view')) : '';
         if (fromCase) nxLastCaseId_ = fromCase;
         nxCbSetLawFree_(view === 'lawsearch' || view === 'taxplan'); // [2026.11.01] 자료 › 법령·서식은 사건 머리줄 없이
+        if (view === 'workmanage' && window.cdDesk_ && window.cdDesk_()) view = 'casedesk'; // [2027-01-02] 메뉴 「사건」은 곧바로 새 사건창으로(정보 고치기·새 사건은 목록 아래 단추)
         showView(view);
         if (view === 'eumchat' && NX_SPLIT_ && NX_SPLIT_.on) return; // [2026-12-22] 나눈 화면 — 이음챗은 아래 칸을 크게만, 메뉴 불은 위 칸 화면 그대로
         items.forEach(function(i){ i.classList.remove('active'); });
@@ -2549,8 +2550,8 @@
   }
   window.nxSplitLayout_ = nxSplitLayout_;
   // 이음챗(eumchat.html)이 「이 사건은 방이 없다」를 알릴 때 — 아래 칸 회색 한 줄(까닭)
-  window.nxSplitEumNone_ = function(why, cid){ if (nxDeskOn_()) return window.cdEumNone_(why, cid); if (!NX_SPLIT_.on) return false; NX_SPLIT_.eumNoneCase = String(cid || ''); NX_SPLIT_.eumNone = String(why || '이 사건 고객은 이음챗 방이 없습니다'); nxSplitLayout_(); return true; };
-  window.nxSplitEumOk_ = function(){ if (nxDeskOn_()) window.cdEumOk_(); if (NX_SPLIT_.eumNone){ NX_SPLIT_.eumNone = ''; nxSplitLayout_(); } };
+  window.nxSplitEumNone_ = function(why, cid){ if (nxDeskOn_() || (window.cdFrame_ && window.cdFrame_())) return window.cdEumNone_(why, cid); if (!NX_SPLIT_.on) return false; NX_SPLIT_.eumNoneCase = String(cid || ''); NX_SPLIT_.eumNone = String(why || '이 사건 고객은 이음챗 방이 없습니다'); nxSplitLayout_(); return true; };
+  window.nxSplitEumOk_ = function(){ if (nxDeskOn_() || (window.cdFrame_ && window.cdFrame_())) window.cdEumOk_(); if (NX_SPLIT_.eumNone){ NX_SPLIT_.eumNone = ''; nxSplitLayout_(); } };
   // 사건 목록 카드로 — ㉠ 넥스·이음챗 어디서 고르든 위 칸은 그 사건의 사건 목록 카드만
   function nxSplitShowCaseCard_(cid){
     cid = String(cid || ''); if (!cid) return;
@@ -2564,7 +2565,7 @@
   }
   // 이음챗에서 방을 고르셨을 때(eumchat.html이 부름) — 방의 사건 → 위 칸 사건 목록 카드 / 사건 없는 방 → 위 칸 회색 한 줄(넥스는 사람 대화)
   window.nxSplitFromRoom_ = function(){
-    if (nxDeskOn_()){ window.cdFromRoom_(); return; }
+    if (nxDeskOn_() || (window.cdFrame_ && window.cdFrame_())){ window.cdFromRoom_(); return; }
     NX_SPLIT_.eumConn = true; if (!NX_SPLIT_.on) nxSplitApply_(); // [2026-12-22] 이음챗 방을 고르셨다 = 이음챗에 연결
     if (!NX_SPLIT_.on || typeof window.ecScreenCaseId_ !== 'function') return;
     var cid = window.ecScreenCaseId_(); if (cid === null) return;
@@ -3806,7 +3807,7 @@
           var v = m.getAttribute('data-view');
           if (v === 'ai' || v === 'manual') return;
           // [2026-12-11 셀프혁신] 기장대행 진행판·급여 메뉴는 따로 화면 틀 없이 「기장대행」 화면(#view-bookkeep)의 탭으로 열린다(nxBkAlias_) — 그 틀로 본다(헛 「화면 틀 없음」 6번)
-          var vv = ({ 'bookkeep-board': 'bookkeep', 'bookkeep-pay': 'bookkeep' })[v] || v;
+          var vv = ({ 'bookkeep-board': 'bookkeep', 'bookkeep-pay': 'bookkeep', 'reporthub-content': 'reporthub', 'reporthub-shorts': 'reporthub' })[v] || v;
           if (!document.getElementById('view-' + vv)) missing.push('화면 틀 없음: ' + v);
           var fn = INIT_BY_VIEW_[v];
           if (fn && typeof window[fn] !== 'function') missing.push('여는 함수 없음: ' + v + '(' + fn + ')');

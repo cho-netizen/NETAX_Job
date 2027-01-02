@@ -1,0 +1,397 @@
+<!-- [2027-01-02] 모든 화면 같은 틀 — 세무사님 「모든 화면을 바꾸는 것을 검토해야지」 → 「권장대로」(넥스_모든화면_배치검토서_20270102.html)
+     · 왼쪽 = 고르는 목록 · 가운데 = 지금 하는 일 · 오른쪽 위 = 넥스창 · 오른쪽 아래 = 이음창. 배치 자체(폭·접기·끌기)는 사건창과 같은 것(casedesk.html)을 쓴다.
+     · 화면마다 다른 것은 아래 FR_ 표 하나: 목록에 무엇을 보이고(items), 누르면 무엇을 여는가(go). 여는 일·저장하는 일은 모두 원래 화면의 길을 그대로 부른다.
+     · 고른 사람(frWho_)은 화면을 옮겨도 따라간다(take). 이름만 같은 사람이 둘이면 따라가지 않는다.
+     · 화면마다 「예전 모양으로」로 되돌린다(이 기기에 기억, nxFrOff_화면). 폰·태블릿은 처음부터 예전 모양. 이 파일은 AI를 부르지 않는다. -->
+<style>
+  #cdLStrip, #frWho, #frPane, #frEumHome{ display:none; }
+  body.cd3.cd-fr:not(.fr-cases) #cdList, body.cd3:not(.cd-fr) #frList, body.cd3.fr-cases #frList{ display:none !important; }
+  body.cd3.cd-fr.cd-lfold:not(.fr-nolist) #cdLStrip{ display:flex; align-items:center; gap:10px; writing-mode:vertical-rl; flex:0 0 28px; width:28px; box-sizing:border-box; border:0; border-right:1px solid var(--line); background:#dbe3f0; color:var(--navy); font:inherit; font-size:13px; padding:12px 0; cursor:pointer; }
+  #frListFoot{ border-top:1px solid var(--line); padding:6px 8px; display:flex; flex-wrap:wrap; gap:4px; }
+  #frListFoot .old{ border:0; background:none; font:inherit; font-size:12px; color:var(--sub); padding:3px 2px; cursor:pointer; text-decoration:underline; margin-left:auto; }
+  #frList .cdl-seg{ flex-wrap:wrap; }
+  #frList .cdl-top{ position:relative; }
+  #frList .cdl-top input{ width:calc(100% - 26px); }
+  #frList .cdl-seg .fold{ position:absolute; right:6px; top:10px; }
+  #frList .cdl-seg:has(> :only-child){ margin:0; }
+  .frl-g{ padding:8px 10px 3px; font-size:12px; font-weight:700; color:var(--sub); border-bottom:1px solid var(--line); }
+  .fr-new{ margin-left:8px; }
+  body.cd3.cd-noeum:not(.cd-mid) #centerWork > #view-eumchat{ display:none !important; }
+  body.cd3.cd-fr.cd-doc #cdDoc .cdd-grip{ display:none; }
+  body.cd3.cd-fr.cd-doc:not(.cd-docr) #centerWork > .view:not(#view-eumchat){ right:0; }
+
+  /* 원래 화면의 목록·찾기 칸은 왼쪽 목록이 대신한다 */
+  body.cd-fr #view-workmanage .manage-split-list, body.cd-fr #view-clientmanage .manage-split-list, body.cd-fr :is(#view-workmanage, #view-clientmanage) :is(.ms-modes, .ms-nav),
+  body.cd-fr #view-workmanage :is([for=workCaseFilterStatus], #workCaseFilterStatus, #workCaseSearchInput), body.cd-fr #clientSearchInput,
+  body.cd-fr #bkModeBar, body.cd-fr :is(#colSearchInput, #colSourceFilter), body.cd-fr #view-bookkeep .bk-list, body.cd-fr #view-bookkeep .bk-tabs [data-bk-tab=list], body.cd-fr #bkbClient,
+  body.cd-fr #view-taxplan .tpi-list, body.cd-fr #view-taxgap .tg-list, body.cd-fr #view-homepost .hw-grid-wrap:has(> table > #hwRows), body.cd-fr #view-settings #stTabs, body.cd-fr #help-toc,
+  body.cd-fr #memoTopBar .memo-search-wrap, body.cd-fr #rhSearchInput, body.cd-fr #view-lawsearch .lsi-tabs{ display:none !important; }
+  body.cd-fr :is(#view-workmanage, #view-clientmanage) .manage-split-detail{ flex:1 1 auto; max-width:none; width:auto; }
+  body.cd-fr #view-taxplan .tpi-wrap{ grid-template-columns:minmax(0, 1fr); }
+  body.cd-fr #view-homepost .hw-list{ flex:1 1 100%; width:auto; max-width:none; }
+  body.cd-fr #view-homepost .hw-wrap{ flex-wrap:wrap; }
+  body.cd-fr #view-homepost .hw-one{ flex:1 1 100%; }
+  body.cd-fr #view-clientmanage .cc-board > .cc-col:last-child{ order:-1; }   /* 사건·흐름·돈 먼저, 전화·주소는 그다음 */
+  body.cd-fr #view-clientmanage .cc-board > .cc-col:first-child > .ch-col-h:first-child{ cursor:pointer; display:flex; }
+  body.cd-fr #view-clientmanage .cc-board > .cc-col:first-child > .ch-col-h:first-child::after{ content:'접기'; margin-left:auto; font-weight:400; font-size:12px; }
+  body.cd-fr:not(.fr-ccopen) #view-clientmanage .cc-board > .cc-col:first-child > .ch-col-h:first-child::after{ content:'전화·주소·메모 펴기'; }
+  body.cd-fr:not(.fr-ccopen) #view-clientmanage .cc-board > .cc-col:first-child > :not(.ch-col-h:first-child){ display:none !important; }
+  body.fr-bkone #view-bookkeep #bkPaneBoard{ display:block !important; }
+  body.fr-bkone #view-bookkeep .bk-board-bar{ display:none; }
+  #view-settings .fr-hide{ display:none !important; }
+  body.cd-fr #colList .log-entry.fr-on{ background:#e7edf7; box-shadow:inset 3px 0 0 var(--navy); }
+
+  /* 목록 아래 단추·왼쪽 갈래와 겹치는 것 */
+  body.cd-fr:not(.cd-lfold) :is(#bkWalk, #bkAdminToggle, #btnColNew, #btnClientNew, #bkNewBtn, #tgNewBtn, #hwNew, #hwTopicBtn, #memoBtnNew, #ecOpenBtn, #ecWalk),
+  body.cd-fr #view-taxplan :is(#tpModes, #tpiQuery), body.cd-fr #view-taxplan .nx-tabbar:has([data-tpi-g]), body.cd-fr :is(#view-reporthub, #view-taxgap) > .nx-tabbar, body.nx-lawfree #view-lawsearch .card:has(> .ls-att-h), body.nx-lawfree #view-lawsearch :has(> .ls-att-h){ display:none !important; }
+
+  /* 이음챗 — 대화가 가운데, 오른쪽 아래는 그 사람의 사건·예약·받을 서류 */
+  body.cd-mid #view-eumchat :is(.ec-rooms, .ec-head, #ecModes, .ec-back){ display:none !important; }
+  body.cd3.cd-mid #centerWork > #view-eumchat.active{ position:absolute; inset:0 !important; width:auto; height:auto; border-left:0; z-index:auto; visibility:visible; }
+  body.cd-mid #cdEumBar, body.cd-mid #cdNoRoom{ display:none !important; }
+  body.cd-mid #view-eumchat .ec-wrap, body.cd3.cd-mid #view-eumchat.cd-many .ec-wrap{ top:0 !important; }
+  body.cd-mid #view-eumchat .ec-conv{ display:flex !important; }
+  body.cd-mid #view-eumchat #ecTop{ padding-left:12px !important; padding-right:12px !important; }
+  body.cd-mid #view-eumchat.fr-home #frEumHome{ display:block; position:absolute; inset:0; z-index:8; background:var(--panel); overflow-y:auto; padding:14px 16px; }
+  body.cd3.cd-mid #frWho{ display:block; position:fixed; right:0; bottom:0; width:var(--cd-w, 420px); height:var(--cd-eh, 420px); box-sizing:border-box; border-left:1px solid var(--line); border-top:3px solid #7a8aa6; background:var(--panel); color:var(--ink); overflow-y:auto; padding:10px 12px 72px; font-size:13.5px; z-index:22; }
+  body.cd3.cd-rfold #frWho{ display:none; }
+  .fr-box h3{ margin:0 0 6px; padding-bottom:4px; font-size:14px; color:var(--navy); border-bottom:1px solid var(--line); }
+  .fr-box h3 + *{ margin-top:0; }
+  .fr-box section{ margin-bottom:16px; }
+  .fr-row{ display:flex; gap:8px; align-items:center; padding:6px 0; border-bottom:1px solid var(--line); }
+  .fr-row > :first-child{ flex:1 1 auto; min-width:0; overflow-wrap:anywhere; }
+  .fr-row > button{ flex:none; }
+  .fr-sub{ color:var(--sub); font-size:13px; }
+  .fr-kv{ display:grid; grid-template-columns:90px minmax(0, 1fr); gap:6px 10px; margin:10px 0; font-size:14px; }
+  .fr-kv dt{ color:var(--sub); } .fr-kv dd{ margin:0; white-space:pre-wrap; overflow-wrap:anywhere; }
+  .fr-acts{ display:flex; flex-wrap:wrap; gap:6px; margin:10px 0; }
+  #view-dashboard.fr-one{ background:var(--panel); }
+  #view-dashboard.fr-one > .view-body{ display:none; }
+  #view-dashboard.fr-one > #frPane{ display:block; flex:1 1 auto; min-height:0; overflow-y:auto; background:var(--panel); padding:14px 18px 72px; font-size:14px; line-height:1.55; }
+  #view-lawsearch.fr-law #lsiPane-law > :not(#frLawDoc){ display:none !important; }
+  body.cd-fr #view-lawsearch > .tb-row:has(#lsCaseSelect){ display:none !important; }
+  #frLawDoc select{ max-width:220px; font:inherit; font-size:13px; padding:4px 6px; }
+  #frLawDoc .fr-t{ white-space:pre-wrap; }
+  #frLawDoc{ padding:12px 14px; border:1px solid var(--line); border-radius:8px; background:var(--panel); line-height:1.65; margin-bottom:12px; }
+  @media print{ #frList, #cdLStrip, #frWho{ display:none !important; } }
+</style>
+<script>
+(function(){
+  var $ = function(id){ return document.getElementById(id); }, esc = function(s){ return escapeHtml(String(s == null ? '' : s)); };
+  var arr = function(a){ return Array.isArray(a) ? a : []; }, kit = function(){ return window.cdKit_; };
+  var S = { v: '', q: {}, seg: {}, sel: {}, take: null, tries: 0, sig: '', bk: null };
+  var sq = function(s){ return String(s == null ? '' : s).replace(/\s+/g, ''); };
+  var digits = function(s){ return String(s || '').replace(/\D/g, ''); };
+  var rooms = function(){ return typeof EC_ !== 'undefined' && EC_ && Array.isArray(EC_.rooms) ? EC_.rooms : []; };
+  var rows = function(sel){ return Array.prototype.slice.call(document.querySelectorAll(sel)); };
+  var txt = function(el){ return el ? String(el.textContent || '').replace(/\s+/g, ' ').trim() : ''; };
+  var closed = function(c){ return /완료|종결|취소|보류/.test(String(c.상태 || '')); };
+  var cases = function(){ return arr(NX_CB_.cases); };
+  var caseOf = function(id){ return cases().filter(function(c){ return String(c.id) === String(id); })[0] || null; };
+  var fire = function(el, t){ if (el) el.dispatchEvent(new Event(t, { bubbles: true })); };
+  var only = function(a){ return a.length === 1 ? a[0] : null; }; // 하나로 정해질 때만(동명이인이면 따라가지 않음)
+  var table = function(sel, attr, n, m){ // 이미 그려진 표 줄을 목록으로
+    return rows(sel).map(function(tr){ var td = tr.children; return { k: tr.getAttribute(attr), nm: txt(td[n || 0]), mt: esc((m || []).map(function(i){ return txt(td[i]); }).filter(Boolean).join(' · ')), on: tr.classList.contains('on'), el: tr }; });
+  };
+  var press = function(x){ if (x && x.el) (x.el.tagName === 'TR' ? x.el.children[0] : x.el).click(); };
+
+  // ── 고른 사람 ─────────────────────────────────────────
+  window.frWho_ = null;
+  function who_(w, quiet){
+    var K = kit().K; w = Object.assign({ name: '', phone: '', cid: '', pid: '', clientId: '', bk: '' }, w || {});
+    if (w.cid && !w.name){ var c = caseOf(w.cid); if (c){ w.name = c.고객명 || c.사건명 || ''; w.clientId = w.clientId || c.고객ID || ''; } }
+    if (!w.pid && w.cid && w.name){ var mine_ = only(kit().roomsOf(w.cid).filter(function(x){ return sq(x.name) === sq(w.name); })); if (mine_) w.pid = mine_.pid; }
+    if (!w.pid && !w.cid){
+      var r = null;
+      if (w.clientId){ var mine = cases().filter(function(x){ return String(x.고객ID || '') === String(w.clientId); }), ids = mine.map(function(x){ return String(x.id); });
+        r = only(rooms().filter(function(x){ return arr(x.cases).some(function(y){ return ids.indexOf(String(y.id)) !== -1; }) && sq(x.name) === sq(w.name); }));
+        var live = mine.filter(function(x){ return !closed(x); }); if (live.length === 1) w.cid = String(live[0].id); }
+      if (!r && w.bk) r = rooms().filter(function(x){ return x.bk && sq(x.bk) === sq(w.bk); })[0];
+      if (!r && w.name) r = only(rooms().filter(function(x){ return sq(x.name) === sq(w.name); }));
+      if (r) w.pid = r.pid;
+    }
+    if (!w.cid && w.pid){ var rr = rooms().filter(function(x){ return x.pid === w.pid; })[0], cs = rr ? arr(rr.cases) : []; if (cs.length === 1) w.cid = String(cs[0].id); }
+    window.frWho_ = w; K.none = ''; K.ask = null; K.barSig = '';
+    if (w.cid){ K.cid = w.cid; K.pid = ''; nxLastCaseId_ = w.cid; } else if (w.pid){ K.cid = ''; K.pid = w.pid; nxLastCaseId_ = ''; }
+    if (!quiet) room_();
+    try { if (typeof window.nxAiSyncNow === 'function') window.nxAiSyncNow(); } catch (e) {}
+  }
+  function room_(){ // 오른쪽 아래를 그 사람 방으로
+    var w = window.frWho_, K = kit().K; if (!w || S.v === 'eumchat' || !window.FR_[S.v] || !FR_[S.v].eum) return;
+    if (w.pid){ if (typeof EC_ === 'undefined' || EC_.pid !== w.pid) kit().openRoom(w.pid); }
+    else if (w.cid && kit().roomsOf(w.cid).length){ if (window.frRoomState_() !== 'ok') kit().openRoom(kit().roomsOf(w.cid)[0].pid); }
+    else K.none = rooms().length ? '-' : '';
+    kit().layout(); kit().bar(true);
+  }
+  // 오른쪽 아래에 열린 방이 고른 분의 방인가 — ok(맞음) · wait(여는 중) · none(그 분 방이 없음)
+  window.frRoomState_ = function(){
+    var w = window.frWho_, now = typeof EC_ !== 'undefined' && EC_ ? EC_.pid : ''; if (S.v === 'eumchat') return 'ok'; if (!w) return 'none';
+    var ids = w.pid ? [w.pid] : w.cid ? kit().roomsOf(w.cid).map(function(r){ return r.pid; }) : [];
+    return now && ids.indexOf(now) !== -1 ? 'ok' : ids.length || !rooms().length ? 'wait' : 'none';
+  };
+  window.frPickRoom_ = function(pid){ var w = window.frWho_ || {}, r = rooms().filter(function(x){ return x.pid === pid; })[0]; who_({ pid: pid, cid: w.cid || '', name: r ? r.name : '' }); };
+  window.frEum_ = function(){ var d = window.FR_[kit().K.fr], w = window.frWho_; return !!(d && (d.mid || (d.eum && w && (w.pid || w.cid || w.name)))); };
+  window.frNexKey_ = function(){ var w = window.frWho_; if (!window.cdFrame_ || !window.cdFrame_() || !w || !FR_[S.v].eum) return ''; return w.cid ? String(w.cid) : w.pid ? 'p:' + w.pid : ''; };
+  window.frFromRoom_ = function(){
+    if (S.v !== 'eumchat' || !EC_.pid) return;
+    var c = window.ecScreenCaseId_ ? window.ecScreenCaseId_() : null, r = rooms().filter(function(x){ return x.pid === EC_.pid; })[0];
+    who_({ pid: EC_.pid, name: r ? r.name : '', cid: c || '' }, true); drawWho_(true);
+  };
+  var bookingsOf = function(w){ return arr(window._bookingAll).filter(function(b){ return (w.pid && b.pid === w.pid) || (w.cid && String(b.caseId || '') === String(w.cid)) || (!b.pid && !b.caseId && (w.phone ? digits(b.phone) === digits(w.phone) : w.name && sq(b.name) === sq(w.name) && rooms().filter(function(r){ return sq(r.name) === sq(w.name); }).length < 2)); }); };
+  function whoHtml_(w){
+    var r = rooms().filter(function(x){ return x.pid === w.pid; })[0], ids = {}, h = '';
+    arr(r && r.cases).forEach(function(c){ ids[c.id] = 1; }); if (w.cid) ids[w.cid] = 1;
+    var cs = cases().filter(function(c){ return ids[c.id] || (w.clientId && String(c.고객ID || '') === String(w.clientId)); }), bs = bookingsOf(w), K = kit().K;
+    h += '<section><h3>사건</h3>' + (cs.map(function(c){ return '<div class="fr-row"><div>' + esc(c.사건명 || c.고객명) + '<div class="fr-sub">' + esc(c.상태 || '') + ' ' + kit().due(kit().dueOf(c)) + '</div></div><button type="button" class="ghost-btn sm" data-fr="case" data-k="' + esc(c.id) + '">열기</button></div>'; }).join('') || '<p class="fr-sub">이어진 사건이 없습니다.</p>') + '</section>';
+    var d = w.cid && K.data[w.cid], ds = d && d.L ? arr(d.L.줄).filter(function(x){ return x.state === '증빙받을것'; }) : null;
+    if (w.cid) h += '<section><h3>받을 서류' + (ds && ds.length ? ' ' + ds.length : '') + '</h3>' + (ds ? ds.map(function(x){ return '<div class="fr-row"><div>' + esc(x.label) + '</div></div>'; }).join('') || '<p class="fr-sub">받을 서류가 없습니다.</p>' : '<p class="fr-sub">' + esc(d && d.err || '읽는 중…') + '</p>') + '</section>';
+    h += '<section><h3>예약</h3>' + (bs.slice(0, 6).map(function(b){ return '<div class="fr-row"><div>' + esc(b.reservedDate ? b.reservedDate + ' ' + (b.reservedTime || '') : '날짜 정하기 전') + '<div class="fr-sub">' + esc([b.type, b.status, b.result].filter(Boolean).join(' · ')) + '</div></div><button type="button" class="ghost-btn sm" data-fr="booking" data-k="' + b._rowIndex + '">열기</button></div>'; }).join('') || '<p class="fr-sub">예약이 없습니다.</p>') + '</section>';
+    return h;
+  }
+  function need_(cid, then){ if (!cid) return; var K = kit().K, d = K.data[cid]; if (d && (d.L || d.busy || d.err)){ if (d.busy) d.busy.then(then); return; } var p = kit().load(cid); if (p) p.then(then); }
+  function drawWho_(force){
+    var el = $('frWho'); if (!el || S.v !== 'eumchat') return; var w = EC_.pid ? window.frWho_ : null, h = w ? whoHtml_(w) : '<p class="fr-sub">왼쪽에서 사람을 고르면 사건, 받을 서류, 예약이 여기에 나옵니다.</p>';
+    if (force || h !== S.whoH){ S.whoH = h; el.innerHTML = h; }
+    if (w) need_(w.cid, function(){ drawWho_(); });
+    var v = $('view-eumchat'), home = !EC_.pid; v.classList.toggle('fr-home', home);
+    if (home){ var ws = rooms().filter(function(r){ return r.unread || r.wait; }), hh = '<div class="fr-box"><h3>답을 기다리는 분</h3>' + (ws.map(function(r){ return '<div class="fr-row"><div><b>' + esc(r.name || '(이름 없음)') + '</b>' + (r.unread ? ' <span class="cd-new">새 글 ' + r.unread + '</span>' : '') + '<div class="fr-sub">' + esc(r.last ? r.last.t : '') + '</div></div><button type="button" class="ghost-btn sm" data-fr="room" data-k="' + esc(r.pid) + '">열기</button></div>'; }).join('') || '<p class="fr-sub">기다리는 글이 없습니다. 왼쪽에서 사람을 고르세요.</p>') + '</div>'; if (S.homeH !== hh){ S.homeH = hh; $('frEumHome').innerHTML = hh; } }
+  }
+
+  // ── 예약 한 건(예약·상담, 대시보드에서 같이 씀) ─────────────────
+  window.frBkOne_ = function(list){
+    if (!S.bk || (S.v !== 'booking' && S.v !== 'dashboard')) return null;
+    return arr(window._bookingAll).filter(function(b){ return String(b._rowIndex) === String(S.bk); })[0] || null;
+  };
+  window.frBkCard_ = function(b, badge, acts, caseCell){
+    var kv = function(k, v){ return v ? '<dt>' + k + '</dt><dd>' + v + '</dd>' : ''; };
+    return '<div class="fr-box" data-bk-row="' + b._rowIndex + '"><h3>' + esc(b.name || '(이름 없음)') + '</h3><dl class="fr-kv">' + kv('희망일시', b.reservedDate ? esc(b.reservedDate) + ' ' + esc(b.reservedTime) : '검토 뒤 정함') + kv('연락처', esc(b.phone)) + kv('유형', esc(b.type)) + kv('관련분야', esc(b.field)) + kv('상태', badge) + kv('상황', esc(b.situation)) + kv('결과', esc([b.result, b.resultDate, b.resultMemo].filter(Boolean).join(' · '))) + '</dl><div class="fr-acts">' + (acts === '-' ? '' : acts) + '</div>' + (caseCell === '-' ? '' : '<div class="fr-acts">' + caseCell + '</div>') + '</div>';
+  };
+  function bkPick_(k){
+    S.bk = String(k); var b = arr(window._bookingAll).filter(function(x){ return String(x._rowIndex) === S.bk; })[0];
+    bookingRender_(); if (b) who_({ name: b.name, phone: b.phone, pid: b.pid || '', cid: b.caseId || '' });
+  }
+  function bkNow_(){ var t = bookingTodayStr_(); return arr(window._bookingAll).map(function(b){ b._kind = bookingKind_(b, t); return b; }); }
+
+  // ── 대시보드에서 그 자리 처리 ───────────────────────────
+  function pane_(html){
+    var v = $('view-dashboard'); v.classList.toggle('fr-one', !!html); if (!html) S.sel.dashboard = '';
+    if (html) $('frPane').innerHTML = '<div class="fr-acts" style="margin-top:0;"><button type="button" class="ghost-btn sm" data-fr="all">오늘 전체 보기</button></div>' + html;
+  }
+  function dashDraw_(){
+    var k = String(S.sel.dashboard || ''), i = k.slice(2); if (S.v !== 'dashboard' || !k) return;
+    if (k[0] === 'c'){
+      var c = caseOf(i); if (!c){ pane_(''); return; }
+      var d = kit().K.data[i], L = d && d.L, ask = L ? kit().ask(i) : [];
+      var h = '<div class="fr-box"><h3>' + esc(c.사건명 || c.고객명) + '</h3><dl class="fr-kv"><dt>기한</dt><dd>' + (kit().due(kit().dueOf(c)) || '없음') + '</dd><dt>상태</dt><dd>' + esc(c.상태) + '</dd></dl><div class="fr-acts"><button type="button" class="save-btn" data-fr="case" data-k="' + esc(i) + '">사건창 열기</button></div><section><h3>정하실 것' + (ask.length ? ' ' + ask.length : '') + '</h3>' + (!L ? '<p class="fr-sub">' + esc(d && d.err || '읽는 중…') + '</p>' : ask.map(function(x, n){ return '<form class="fr-row" data-fr-ask="' + esc(x.path) + '"><div>' + esc(x.q) + '<div class="fr-acts" style="margin:4px 0 0;">' + x.opts.map(function(o){ return '<button type="button" class="ghost-btn sm" data-fr="cand" data-k="' + esc(o[0]) + '">' + (o[2] ? o[1] : esc(o[1])) + '</button>'; }).join('') + '<input type="text" aria-label="답" style="flex:1 1 120px;"><button type="submit" class="ghost-btn sm">적기</button></div></div></form>'; }).join('') || '<p class="fr-sub">지금 정하실 것이 없습니다.</p>') + '</section></div>';
+      if (S.dashH !== k + h && !($('frPane').contains(document.activeElement) && document.activeElement.tagName === 'INPUT')){ S.dashH = k + h; pane_(h); }
+      need_(i, dashDraw_);
+    } else if (k[0] === 'b'){ var b = $('bookingList') ? $('bookingList').innerHTML : ''; if (S.dashH !== k + b){ S.dashH = k + b; pane_(b); } }
+    else if (k[0] === 'r'){ var w = window.frWho_; if (!w) return; var hh = '<div class="fr-box"><h3>' + esc(w.name) + '</h3><p class="fr-sub">대화는 오른쪽 아래 이음창에 열었습니다.</p>' + whoHtml_(w) + '</div>'; if (S.dashH !== k + hh){ S.dashH = k + hh; pane_(hh); } need_(w.cid, dashDraw_); }
+  }
+
+  // ── 화면 표 ───────────────────────────────────────────
+  var homeItems = function(){ return table('#hwRows tr[data-hw]', 'data-hw', 0, [1, 2]); };
+  var promo = function(sub){ return [['homepost', '글'], ['reporthub-content', '글감'], ['reporthub-shorts', '쇼츠']]; };
+  var promoGo = function(k){ var m = document.querySelector('#sideMenu .menu-item[data-view="' + k + '"]'); if (m) m.click(); };
+  var FR_ = window.FR_ = {
+    workmanage: { cases: true, eum: true, take: function(){ return true; } },
+    dashboard: { ttl: '이름 찾기', eum: true,
+      enter: function(){ if (typeof initBooking === 'function' && !window._bookingAll) initBooking(); },
+      items: function(){
+        var out = [], lim = new Date(Date.now() + 7 * 864e5), cut = nxLocalDateStr_(lim), sel = S.sel.dashboard;
+        cases().filter(function(c){ var d = kit().dueOf(c); return d && d <= cut && !closed(c); }).sort(function(a, b){ return kit().dueOf(a) < kit().dueOf(b) ? -1 : 1; }).forEach(function(c){ out.push({ g: '기한', k: 'c:' + c.id, nm: c.사건명 || c.고객명, mt: kit().due(kit().dueOf(c)) }); });
+        rows('#dashOrder > div [data-or-row]').forEach(function(x){ if (x.closest('#dashOrderDone')) return; out.push({ g: '맡긴 일', k: 'o:' + x.getAttribute('data-or-row'), nm: txt(x), mt: '' }); });
+        bkNow_().filter(function(b){ return bookingIsTodo_(b._kind); }).forEach(function(b){ out.push({ g: '예약', k: 'b:' + b._rowIndex, nm: b.name, mt: esc((b.reservedDate ? b.reservedDate.slice(5) + ' ' : '') + b.status) }); });
+        rooms().filter(function(r){ return r.unread || r.hold; }).forEach(function(r){ out.push({ g: '새 글', k: 'r:' + r.pid, nm: r.name || '(이름 없음)', mt: '', n: r.unread || 0 }); });
+        out.forEach(function(x){ x.on = x.k === sel; }); return out;
+      },
+      go: function(k){
+        var i = k.slice(2); S.sel.dashboard = k; S.dashH = ''; S.bk = null;
+        if (k[0] === 'c') who_({ cid: i });
+        else if (k[0] === 'b') bkPick_(i);
+        else if (k[0] === 'r'){ kit().rf(false); var r = rooms().filter(function(x){ return x.pid === i; })[0]; who_({ pid: i, name: r && r.name }); }
+        else { pane_(''); S.sel.dashboard = k; var b = document.querySelector('[data-or-row="' + CSS.escape(i) + '"]'); if (b){ if (b.getAttribute('aria-expanded') !== 'true') b.click(); b = document.querySelector('[data-or-row="' + CSS.escape(i) + '"]'); if (b) b.scrollIntoView({ block: 'center' }); } return; }
+        dashDraw_();
+      }, tick: dashDraw_ },
+    eumchat: { ttl: '이름 찾기', mid: true, eum: true, segs: [['all', '전체'], ['new', '새 글'], ['ask', '새 문의']],
+      enter: function(){ if (typeof initBooking === 'function' && !window._bookingAll) initBooking(); },
+      items: function(seg){ return rooms().filter(function(r){ return seg === 'new' ? r.unread : seg === 'ask' ? r.isNew : true; }).slice().sort(function(a, b){ return (b.unread ? 1 : 0) - (a.unread ? 1 : 0) || Number(b.at || 0) - Number(a.at || 0); }).map(function(r){ return { k: r.pid, nm: r.name || '(이름 없음)', mt: (r.isNew ? '<span class="cd-red">새 문의</span> ' : '') + esc(r.last ? r.last.t : ''), n: r.unread, on: r.pid === EC_.pid }; }); },
+      go: function(k){ ecOpen_(k); }, foot: [['ecOpenBtn', '방 생성'], ['ecWalk', '현장접수']],
+      take: function(w){ if (!rooms().length) return false; if (w.pid && EC_.pid !== w.pid) ecOpen_(w.pid); else if (!w.pid && w.cid && kit().roomsOf(w.cid).length) ecOpen_(kit().roomsOf(w.cid)[0].pid); return true; },
+      tick: function(){ drawWho_(); } },
+    booking: { ttl: '이름 찾기', eum: true, segs: [['todo', '처리할 것'], ['past', '지난 기록'], ['all', '전체']], seg: function(s){ if (s){ bookingMode_ = s; try { localStorage.setItem('nxBookingMode', s); } catch (e) {} S.bk = null; bookingRender_(); } return bookingMode_; },
+      items: function(){ bkNow_(); var l = S.bk ? arr(window._bookingAll).filter(function(b){ return bookingMode_ === 'all' || (bookingMode_ === 'todo') === bookingIsTodo_(b._kind); }) : arr(window._bookingShown);
+        return l.slice().sort(function(a, b){ var x = BOOKING_KIND_ORDER_[a._kind] - BOOKING_KIND_ORDER_[b._kind]; return bookingMode_ === 'todo' && x ? x : String(b.reservedDate).localeCompare(String(a.reservedDate)) * (bookingMode_ === 'todo' ? -1 : 1); }).map(function(b){ return { k: String(b._rowIndex), nm: b.name || '(이름 없음)', mt: esc([b.reservedDate ? b.reservedDate.slice(2) + ' ' + String(b.reservedTime || '').slice(0, 5) : '날짜 전', b.type].filter(Boolean).join(' · ')), on: String(b._rowIndex) === S.bk }; }); },
+      go: bkPick_, foot: [['bkWalk', '현장접수'], ['bkAdminToggle', '직권등록']],
+      take: function(w){ if (!arr(window._bookingAll).length) return false; var b = bookingsOf(w).slice(-1)[0]; if (b){ if (bookingMode_ !== 'all' && (bookingMode_ === 'todo') !== bookingIsTodo_(bkNow_().filter(function(x){ return x === b; })[0]._kind)) bookingMode_ = 'all'; bkPick_(b._rowIndex); } return true; },
+      tick: function(){ if (window._bookingFocusRow){ var f = window._bookingFocusRow; window._bookingFocusRow = null; bkPick_(f); return; } if (!S.bk && !S.take && !window.frWho_){ var x = FR_.booking.items()[0]; if (x){ S.bk = x.k; bookingRender_(); var b = bkNow_().filter(function(y){ return String(y._rowIndex) === x.k; })[0]; who_({ name: b.name, phone: b.phone, pid: b.pid || '', cid: b.caseId || '' }); } } } },
+    clientmanage: { ttl: '이름·전화 찾기', eum: true,
+      items: function(){ var by = {}; clients.forEach(function(c){ by[c.id] = c; }); return rows('#clientList [data-ms-id]').map(function(r){ var c = by[r.getAttribute('data-ms-id')] || {}; return { k: String(c.id), nm: c.성명 || '(이름 없음)', mt: esc([c.구분 && c.구분 !== '보통' ? c.구분 : '', c.전화번호].filter(Boolean).join(' · ')), on: !clientShowingNewForm && String(c.id) === String(selectedClientId) }; }); },
+      go: function(k){ clOpen_(k); }, foot: [['btnClientNew', '새 고객']],
+      take: function(w){ if (!clients.length || !rows('#clientList [data-ms-id]').length) return false; var c = w.clientId ? clients.filter(function(x){ return String(x.id) === String(w.clientId); })[0] : only(clients.filter(function(x){ return sq(x.성명) === sq(w.name) && w.name; })); if (c && String(c.id) !== String(selectedClientId) && !clientShowingNewForm) clOpen_(c.id); return true; },
+      tick: function(){ if (clientShowingNewForm || !clients.length) return; if (!selectedClientId && !S.take && !S.auto && !window.frWho_){ S.auto = 1; var x = FR_.clientmanage.items()[0]; if (x) clOpen_(x.k); return; }
+        if (selectedClientId && S.cl !== selectedClientId){ var c = clients.filter(function(x){ return String(x.id) === String(selectedClientId); })[0]; if (c){ S.cl = selectedClientId; if (!window.frWho_ || String(window.frWho_.clientId || '') !== String(c.id)) who_({ clientId: String(c.id), name: c.성명, phone: c.전화번호 }); } } } },
+    collections: { ttl: '고객 찾기', eum: true, rf: true,
+      items: function(){
+        var fv = $('colSourceFilter').value, q = $('colSearchInput').value.trim(), L = arr(colLogsCache_).filter(function(l){ return !l.중복정리; }), by = {}, out = [];
+        [['', '모두'], ['unlinked', '고객 못 찾은 것'], ['issued', '발행자료'], ['download', '홈택스 자료'], ['download-unlinked', '홈택스 자료 중 고객 못 찾은 것']].forEach(function(x){ var n = L.filter(function(l){ return (!/unlinked/.test(x[0]) || !l.고객ID) && (!/issued/.test(x[0]) || !l.승인번호) && (!/download/.test(x[0]) || l.승인번호); }).length; out.push({ g: '거르기', k: 'f:' + x[0], nm: x[1], mt: n + '건', on: !q && fv === x[0], keep: true }); });
+        L.forEach(function(l){ var n = String(l.고객명 || '').trim(); if (!n || !l.고객ID) return; (by[n] = by[n] || { s: 0, n: 0 }).s += Number(l.금액) || 0; by[n].n++; });
+        Object.keys(by).sort(function(a, b){ return a.localeCompare(b, 'ko', { numeric: true }); }).forEach(function(n){ out.push({ g: '고객', k: 'n:' + n, nm: n, mt: by[n].n + '건 · ' + by[n].s.toLocaleString('ko-KR') + '원', on: q === n }); });
+        return out; },
+      go: function(k){ var v = k.slice(2), f = $('colSourceFilter'), s = $('colSearchInput'); if (k[0] === 'f'){ s.value = ''; f.value = v; } else { s.value = v; f.value = ''; var l = arr(colLogsCache_).filter(function(x){ return String(x.고객명 || '').trim() === v; }), id = l.map(function(x){ return String(x.고객ID || ''); }).filter(function(x, i, a){ return x && a.indexOf(x) === i; }); who_({ name: v, clientId: id.length === 1 ? id[0] : '' }); } colRenderList_(); },
+      foot: [['btnColNew', '새 수금']],
+      take: function(w){ if (!arr(colLogsCache_).length) return false; if (w.name && colLogsCache_.some(function(l){ return String(l.고객명 || '').trim() === w.name && (!w.clientId || String(l.고객ID) === String(w.clientId)); })){ $('colSearchInput').value = w.name; $('colSourceFilter').value = ''; colRenderList_(); } return true; } },
+    bookkeep: { ttl: '상호·대표자 찾기', eum: true, rf: true, segs: [['all', '이름순'], ['due', '기한순']],
+      items: function(seg){ var one = BKB_.tab === 'list' && BK_.cur && BK_.cur.id, due = S.due = S.due || {}; if (!$('bkbClient').value) S.due = due = {}; arr(BKB_.rows).forEach(function(x){ if (!/^(끝|해당 없음)$/.test(x.stage || '') && (!due[x.bid] || x.due < due[x.bid])) due[x.bid] = x.due; }); return [{ k: '', nm: '전체 진행판', mt: '', on: !one, keep: true }].concat(arr(BK_.rows).filter(function(o){ return (o.status || '진행') === '진행'; }).sort(function(a, b){ return seg === 'due' ? String(due[a.id] || '9').localeCompare(String(due[b.id] || '9')) : String(a.name).localeCompare(String(b.name), 'ko'); }).map(function(o){ return { k: String(o.id), nm: o.name, mt: (due[o.id] ? '<b>' + esc(due[o.id].slice(5)) + '</b> ' : '') + esc([o.ceo, o.kind].filter(Boolean).join(' · ')), on: one === o.id, f: o.bno }; })); },
+      go: function(k){ if (!bkLeave_()) return; BK_.dirty = false; var c = $('bkbClient');
+        if (!k){ c.value = ''; window.frWho_ = null; bkTab_('board'); return; }
+        var o = BK_.rows.filter(function(x){ return String(x.id) === k; })[0]; bkTab_('list'); bkOpen_(o.id); c.value = k; if (c.value === k) bkbLoad_(); who_({ name: o.ceo, bk: o.name }); },
+      foot: [['bkNewBtn', '새 거래처']],
+      take: function(w){ if (!arr(BK_.rows).length) return false; var o = only(BK_.rows.filter(function(x){ return (w.bk && sq(x.name) === sq(w.bk)) || (w.name && sq(x.ceo) === sq(w.name)); })); if (o && BKB_.tab === 'list') FR_.bookkeep.go(String(o.id)); return true; },
+      tick: function(){ if (!BK_.loaded && !BK_.rows.length && !BK_.loading) bkLoad_(); document.body.classList.toggle('fr-bkone', BKB_.tab === 'list' && !!(BK_.cur && BK_.cur.id) && $('bkbClient').value === String(BK_.cur.id)); } },
+    lawsearch: { ttl: '법령·예규·판례 찾기', enterKey: true,
+      items: function(){
+        var cur = (document.querySelector('.lsi-tab.active') || { dataset: {} }).dataset.lsitab;
+        return rows('.lsi-tab').map(function(b){ return { g: '자료', k: 't:' + b.dataset.lsitab, nm: txt(b), mt: '', on: !S.law && b.dataset.lsitab === cur, keep: true }; })
+          .concat(arr(lsResultItems).map(function(r, i){ return { g: '찾은 것 ' + lsResultItems.length, k: 'r:' + i, nm: r.title, mt: esc([LS_CATEGORY_LABELS_[r.category] || r.category, r.sub].filter(Boolean).join(' · ')), on: S.law === r, keep: true }; }));
+      },
+      go: function(k){ var i = k.slice(2); if (k[0] === 't'){ law_(null); lsiShowTab_(i); return; } lsiShowTab_('law'); law_(lsResultItems[i]); },
+      search: function(q){ law_(null); lsiShowTab_('law'); var i = $('lsQuery'); if (!i) return; i.value = q; $('lsSearchBtn').click(); } },
+    taxplan: { ttl: '절세 글 찾기', find: function(q){ var i = $('tpiQuery'); if (i && i.value !== q){ i.value = q; fire(i, 'input'); } }, segs: [['items', '절세 글'], ['calc', '비교 계산']], seg: function(s){ var b = document.querySelector('[data-tp-mode="' + s + '"]'); if (b) b.click(); return (document.querySelector('.tp-mode.on, .tp-mode.active') || { getAttribute: function(){ return 'items'; } }).getAttribute('data-tp-mode'); },
+      items: function(){ return rows('#tpiList [data-tpi-open]').map(function(b){ var s = b.querySelector('small'), n = b.cloneNode(true); if (n.querySelector('small')) n.querySelector('small').remove(); return { g: b.getAttribute('data-tpi-group'), k: b.getAttribute('data-tpi-open'), nm: txt(n), mt: esc(txt(s)), on: b.classList.contains('on'), el: b }; }); },
+      go: function(k){ var x = FR_.taxplan.items().filter(function(y){ return y.k === k; })[0]; press(x); } },
+    reporthub: { ttl: '고객·사건·파일 찾기', segs: function(){ return promoOn_() ? promo() : [['collect', '모아보기'], ['template', '템플릿'], ['taxgap', '건전세정']]; },
+      seg: function(s){ if (s === 'taxgap') goToView_('taxgap'); else if (/^(homepost|reporthub-)/.test(s || '')) promoGo(s); else if (s) window.rhShowTab_(s); return promoOn_() ? 'reporthub-' + rhTab_() : rhTab_(); },
+      items: function(){ var t = rhTab_();
+        if (t === 'collect') return rows('#rhFileListWrap tr[data-file-id]').map(function(r){ var c = r.children; return { k: r.dataset.fileId, nm: txt(c[2]), mt: esc([txt(c[1]), txt(c[3]), txt(c[0])].filter(Boolean).join(' · ')), on: S.sel.rh === r.dataset.fileId, cid: r.dataset.caseId }; });
+        if (t === 'shorts') return rows('#rhShortsWrap table.list-table > tbody > tr').filter(function(r){ return r.children.length === 4 && r.children[0].tagName === 'TD'; }).map(function(r, i){ return { k: 's' + i, nm: txt(r.children[0]), mt: esc(txt(r.children[2])), el: r, on: S.sel.sh === 's' + i }; });
+        if (t === 'content'){ var s = srcSel_(); return s ? Array.prototype.filter.call(s.options, function(o){ return o.value; }).map(function(o){ return { k: o.value, nm: txt(o), mt: '', on: s.value === o.value }; }) : []; }
+        return []; },
+      go: function(k){ var t = rhTab_();
+        if (t === 'collect'){ var x = FR_.reporthub.items().filter(function(y){ return y.k === k; })[0]; S.sel.rh = k; window.cdDocOpen_({ id: k, name: x.nm }, {}, x.cid); }
+        else if (t === 'shorts'){ S.sel.sh = k; var r = FR_.reporthub.items().filter(function(y){ return y.k === k; })[0]; if (r){ r.el.scrollIntoView({ block: 'center' }); r.el.style.background = 'var(--gold-light)'; setTimeout(function(){ r.el.style.background = ''; }, 1500); } }
+        else { var s = srcSel_(); if (s){ s.value = k; fire(s, 'change'); } } },
+      tick: function(){ if (!$('cdDoc')) S.sel.rh = ''; } },
+    taxgap: { ttl: '사례 찾기', segs: [['collect', '모아보기'], ['template', '템플릿'], ['taxgap', '건전세정']], seg: function(s){ if (s && s !== 'taxgap'){ window.nxRhWantTab_ = s; goToView_('reporthub'); window.rhShowTab_(s); } return 'taxgap'; },
+      items: function(){ return table('#tgRows tr[data-tg-id]', 'data-tg-id', 0, [1, 2]); }, go: function(k){ press(FR_.taxgap.items().filter(function(x){ return x.k === k; })[0]); }, foot: [['tgNewBtn', '새 사례']] },
+    homepost: { ttl: '글 찾기', segs: promo, seg: function(s){ if (s && s !== 'homepost') promoGo(s); return 'homepost'; }, items: homeItems, go: function(k){ press(homeItems().filter(function(x){ return x.k === k; })[0]); }, foot: [['hwNew', '새 글'], ['hwTopicBtn', '글감 창고']] },
+    shortcuts: { nolist: true, items: function(){ return []; } },
+    manual: { ttl: '차례에서 찾기', items: function(){ return rows('#help-toc li a').map(function(a){ return { k: a.getAttribute('href').slice(1), nm: txt(a), mt: '', on: S.sel.manual === a.getAttribute('href').slice(1) }; }); }, go: function(k){ S.sel.manual = k; var e = $(k); if (e) e.scrollIntoView({ block: 'start' }); } },
+    'memo-text': { ttl: '지난 메모 찾기', rf: true, items: function(){ return arr(comboEntries).map(function(x, i){ return { k: String(i), nm: String(x.label || '').replace(/📁|📄/g, '').trim(), mt: esc(String(x.preview || '').slice(0, 60)), on: !!editingGeneralMemoFile && x.file === editingGeneralMemoFile }; }); },
+      go: function(k){ var x = comboEntries[k], t = memoText.value, same = comboEntries.some(function(y){ return y.content === t; }); var open = function(){ if ($('memoModeBtn').textContent.trim() !== '글') $('memoModeBtn').click(); selectMemoEntry_(x); };
+        if (!t.trim() || same) open(); else nxConfirm_('저장하지 않은 내용이 있습니다. 다른 메모를 열까요?').then(function(ok){ if (ok) open(); }); }, foot: [['memoBtnNew', '새 메모']] },
+    settings: { ttl: '설정 이름 찾기',
+      items: function(){ var nm = {}; rows('#stTabs [data-sttab]').forEach(function(b){ nm[b.getAttribute('data-sttab')] = txt(b); }); var order = Object.keys(nm); return stCards_().sort(function(a, b){ return order.indexOf(a.getAttribute('data-sttab')) - order.indexOf(b.getAttribute('data-sttab')); }).map(function(c){ var h = c.querySelector('h3'), t = txt(h && h.querySelector('.st-nm')); return { g: nm[c.getAttribute('data-sttab')], k: c.id, nm: t || txt(h), mt: '', on: S.sel.st === c.id }; }); },
+      go: function(k){ S.sel.st = k; window.stOpenCard_(k); stOnly_(); }, tick: function(){ if (!S.sel.st){ var x = FR_.settings.items()[0]; if (x) FR_.settings.go(x.k); } else stOnly_(); } }
+  };
+  function stCards_(){ return rows('#view-settings .st-fold[data-sttab]').filter(function(c, i){ if (!c.id) c.id = 'frSt' + i; return !c.hidden; }); }
+  function stOnly_(){ var f = $('stFind'), find = !!(f && f.value.trim()); stCards_().forEach(function(c){ c.classList.toggle('fr-hide', !!window.cdFrame_() && !find && c.id !== S.sel.st); }); }
+  function rhTab_(){ var b = document.querySelector('.rh-subtab-btn.active'); return b ? b.dataset.rhtab : 'collect'; }
+  function promoOn_(){ return /content|shorts/.test(rhTab_()); }
+  function srcSel_(){ return $('rhContentSourceSelect'); }
+  function law_(r){ // 찾은 것 하나를 가운데에 넓게
+    S.law = r; var p = $('lsiPane-law'), d = $('frLawDoc'); if (!p) return; if (!d){ d = document.createElement('div'); d.id = 'frLawDoc'; p.insertBefore(d, p.firstChild); }
+    d.hidden = !r; $('view-lawsearch').classList.toggle('fr-law', !!r); if (!r) return;
+    var w = window.frWho_, S_ = {}, put = function(t, x){ if (S.law !== r) return; S_.x = x || null;
+      d.innerHTML = '<b>' + esc(r.title) + '</b><div class="fr-sub">' + esc(r.sub || '') + '</div><div class="fr-acts"><select aria-label="붙일 사건"><option value="">사건 고르기</option>' + arr(lsCases).filter(function(c){ return !closed(c); }).map(function(c){ return '<option value="' + esc(c.id) + '"' + (w && String(w.cid) === String(c.id) ? ' selected' : '') + '>' + esc(c.사건명 || c.고객명) + '</option>'; }).join('') + '</select><button type="button" class="ghost-btn sm" data-fr-att="1">사건에 붙이기</button></div><div class="fr-t">' + esc(t) + '</div>'; };
+    d.onclick = function(e){ var b = e.target.closest('[data-fr-att]'); if (!b) return; var c = lsCases.filter(function(x){ return String(x.id) === d.querySelector('select').value; })[0];
+      if (!c){ showToast('붙일 사건을 먼저 고르세요.', 'warning'); return; }
+      var had = arr(c.법령예규판례); if (had.some(function(y){ return y.category === r.category && y.id === r.item.id; })){ showToast('이미 붙어 있습니다.'); return; }
+      var en = { category: r.category, id: r.item.id, 제목: r.title, 요약: S_.x ? lsDetailSummary_(r.category, S_.x) : LS_NO_DETAIL_[r.category] ? lsSearchOnlySummary_(r.category, r.item) : (r.sub || ''), 번호: r.sub || '', 첨부일: nxLocalDateStr_(), 첨부: '직접', 쓸곳: '' }, res = S_.x ? lsInferOutcome_(r.category, S_.x) : ''; if (res) en.결과 = res;
+      b.disabled = true; lsSaveAttachments_(had.concat([en]), c).then(function(ok){ b.disabled = false; if (ok){ b.textContent = '붙였습니다'; showToast('「' + (c.사건명 || '') + '」에 붙였습니다.', 'success'); } });
+    };
+    $('view-lawsearch').querySelector('.view-body').scrollTop = 0;
+    if (LS_NO_DETAIL_[r.category]){ put(lsSearchOnlySummary_(r.category, r.item)); return; }
+    put('원문을 읽는 중…'); callGas('law_get_precedent_detail', { category: r.category, id: r.item.id }).then(function(x){ if (x && x.error) throw new Error(x.error); put(lsDetailSummary_(r.category, x) || '원문이 비어 있습니다.', x); }).catch(function(e){ put('읽지 못했습니다: ' + nxErrText_(e)); });
+  }
+
+  // ── 목록 그리기 ─────────────────────────────────────────
+  function draw_(){
+    var d = FR_[S.v], el = $('frList'); if (!d || d.cases || d.nolist || !el) return;
+    var seg = d.seg ? d.seg() : S.seg[S.v] || 'all', segs = typeof d.segs === 'function' ? d.segs() : d.segs || [], q = sq(S.q[S.v]).toLowerCase(), its = [];
+    try { its = d.items(seg); } catch (e) { if (window.console) console.warn('목록', S.v, e); }
+    if (d.find) d.find(S.q[S.v] || ''); if (q && !d.enterKey && !d.find) its = its.filter(function(x){ return x.keep || sq(x.nm + x.mt.replace(/<[^>]*>/g, '') + (x.f || '')).toLowerCase().indexOf(q) !== -1; });
+    var g = '', h = its.map(function(x){ var t = x.g && x.g !== g ? '<div class="frl-g">' + esc(x.g) + '</div>' : ''; if (x.g) g = x.g; return t + '<button type="button" class="cdl-it' + (x.on ? ' on' : '') + '" data-frk="' + esc(x.k) + '" title="' + esc(x.nm) + '"><span class="nm">' + esc(x.nm) + '</span>' + (x.mt || x.n ? '<span class="mt">' + (x.mt ? '<span style="overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">' + x.mt + '</span>' : '') + (x.n ? '<span class="cd-new" style="flex:none;">새 글 ' + x.n + '</span>' : '') + '</span>' : '') + '</button>'; }).join('') || '<p class="fr-sub" style="padding:10px;">' + (q ? '찾은 것이 없습니다.' : '보일 것이 없습니다.') + '</p>';
+    var s = segs.map(function(x){ return '<button type="button" data-frs="' + x[0] + '" class="' + (x[0] === seg ? 'on' : '') + '">' + x[1] + '</button>'; }).join('') + '<button type="button" class="fold" data-frs="_fold" title="목록 접기" aria-label="목록 접기">«</button>';
+    var f = arr(d.foot).filter(function(x){ return $(x[0]); }).map(function(x){ return '<button type="button" class="ghost-btn sm" data-frf="' + x[0] + '">' + x[1] + '</button>'; }).join('') + '<button type="button" class="old" data-frf="_old" title="이 화면만 예전 배치로 봅니다">예전 모양으로</button>';
+    var sig = S.v + s + f + h; if (sig === S.sig || S.down) return; S.sig = sig;
+    el.querySelector('.cdl-seg').innerHTML = s; $('frListFoot').innerHTML = f; $('frListBody').innerHTML = h;
+  }
+  function click_(e){
+    var b = e.target.closest('button'), d = FR_[S.v]; if (!b || !d) return;
+    var k = b.getAttribute('data-frk'), s = b.getAttribute('data-frs'), f = b.getAttribute('data-frf');
+    if (k !== null) d.go(k);
+    else if (s === '_fold') fold_(true);
+    else if (s){ if (d.seg) d.seg(s); else S.seg[S.v] = s; }
+    else if (f === '_old'){ try { localStorage.setItem('nxFrOff_' + S.v, '1'); } catch (x) {} window.cdApply_(); return; }
+    else if (f) $(f).click();
+    setTimeout(draw_, 0);
+  }
+  function fold_(x){ kit().K.lfold = x; try { localStorage.setItem('nxCdListFold', x ? '1' : '0'); } catch (e) {} kit().layout(); }
+  function ensure_(){
+    if ($('frList')) return; var root = $('appRoot'), cw = $('centerWork');
+    var l = document.createElement('nav'); l.id = 'frList'; l.setAttribute('aria-label', '목록');
+    l.innerHTML = '<div class="cdl-top"><input type="search" id="frFind" aria-label="목록에서 찾기"><div class="cdl-seg"></div></div><div id="frListBody"></div><div id="frListFoot"></div>'; root.insertBefore(l, cw);
+    l.addEventListener('click', click_);
+    l.addEventListener('pointerdown', function(){ S.down = true; }); ['pointerup', 'pointercancel'].forEach(function(t){ document.addEventListener(t, function(){ setTimeout(function(){ S.down = false; }, 60); }, true); });
+    $('frFind').addEventListener('input', function(){ S.q[S.v] = this.value; draw_(); });
+    $('frFind').addEventListener('keydown', function(e){ var d = FR_[S.v]; if (e.key === 'Enter' && !e.isComposing && d && d.search && this.value.trim()){ e.preventDefault(); d.search(this.value.trim()); } });
+    var s = document.createElement('button'); s.type = 'button'; s.id = 'cdLStrip'; s.textContent = '목록 펴기'; s.addEventListener('click', function(){ fold_(false); }); root.insertBefore(s, cw);
+    var w = document.createElement('section'); w.id = 'frWho'; w.className = 'fr-box'; w.setAttribute('aria-label', '이 사람'); root.appendChild(w);
+    var h = document.createElement('div'); h.id = 'frEumHome'; $('view-eumchat').appendChild(h);
+    var p = document.createElement('div'); p.id = 'frPane'; $('view-dashboard').appendChild(p);
+  }
+  document.addEventListener('click', function(e){
+    var b = e.target.closest && e.target.closest('[data-fr]');
+    if (b){ var k = b.getAttribute('data-fr'), i = b.getAttribute('data-k');
+      if (k === 'all'){ S.bk = null; pane_(''); draw_(); }
+      else if (k === 'case') goToCaseHandling_(i);
+      else if (k === 'room'){ ecOpen_(i); drawWho_(true); }
+      else if (k === 'booking'){ S.take = null; bookingMode_ = 'all'; goToView_('booking'); S.take = null; bkPick_(i); }
+      else if (k === 'cand') answer_(b.closest('form'), i);
+      else if (k === 'new'){ try { localStorage.removeItem('nxFrOff_' + i); } catch (x) {} b.remove(); window.cdApply_(); }
+      return; }
+    if (e.target.closest && e.target.closest('body.cd-fr #view-clientmanage .cc-board > .cc-col:first-child > .ch-col-h:first-child')){ var op = document.body.classList.toggle('fr-ccopen'); try { localStorage.setItem('nxFrCc', op ? '1' : '0'); } catch (x) {} return; }
+    var r = e.target.closest && e.target.closest('#colList .log-entry');
+    if (r && r._log && window.cdFrame_ && window.cdFrame_() === 'collections' && !e.target.closest('button, input, select, .log-edit, .log-del, .col-goto-client, .col-goto-case, .col-link-case')){
+      rows('#colList .fr-on').forEach(function(x){ x.classList.remove('fr-on'); }); r.classList.add('fr-on'); var l = r._log; if (l.고객ID || l.사건ID) who_({ name: l.고객명, clientId: l.고객ID || '', cid: l.사건ID || '' }); }
+  });
+  document.addEventListener('submit', function(e){ var f = e.target.closest && e.target.closest('[data-fr-ask]'); if (!f) return; e.preventDefault(); var v = f.querySelector('input').value.trim(); if (v) answer_(f, v); });
+  function answer_(f, v){ // 사건창의 답 적기와 같은 길로
+    var cid = String(S.sel.dashboard || '').slice(2), p = f.getAttribute('data-fr-ask');
+    rows('#frPane [data-fr-ask] button').forEach(function(b){ b.disabled = true; });
+    window.cdAnswerRow_(cid, p, v).then(function(){ S.dashH = ''; if (document.activeElement) document.activeElement.blur(); dashDraw_(); });
+  }
+
+  // ── 틀이 바뀔 때(casedesk.html apply_가 부름) ───────────────────
+  window.frApply_ = function(fr){
+    var b = document.body, d = FR_[fr], was = S.v; b.classList.toggle('cd-fr', !!fr); b.classList.toggle('cd-mid', !!(d && d.mid)); b.classList.toggle('fr-cases', !!(d && d.cases)); b.classList.toggle('fr-nolist', !!(d && d.nolist));
+    old_(); if (fr === was) return; S.v = fr; S.sig = '';
+    if (was === 'lawsearch') $('view-lawsearch').classList.remove('fr-law'); else if (fr === 'lawsearch') law_(null);
+    if (was === 'eumchat') $('view-eumchat').classList.remove('fr-home');
+    if (was === 'settings') rows('#view-settings .fr-hide').forEach(function(x){ x.classList.remove('fr-hide'); });
+    if (was === 'booking' || was === 'dashboard'){ S.bk = null; if (window._bookingAll) bookingRender_(); }
+    if (was !== 'bookkeep' || fr !== 'bookkeep') b.classList.remove('fr-bkone');
+    if (!fr) return;
+    ensure_(); var K = kit().K; try { b.classList.toggle('fr-ccopen', localStorage.getItem('nxFrCc') === '1'); } catch (e) {}
+    if (fr === 'dashboard') pane_('');
+    if (!was && K.cid && (!window.frWho_ || window.frWho_.cid !== K.cid)) who_({ cid: K.cid }, true); // 사건창에서 오셨으면 그 사건의 고객
+    if (d.cases) return;
+    $('frFind').value = S.q[fr] || ''; $('frFind').placeholder = d.ttl || '찾기'; S.auto = 0; S.cl = ''; S.tries = 0;
+    S.take = window.frWho_ && d.take && fr !== 'dashboard' ? window.frWho_ : null;
+    if (fr === 'dashboard') window.frWho_ = null; else if (!S.take) room_();
+    if (d.enter) try { d.enter(); } catch (e) {}
+    draw_();
+  };
+  function old_(){ // 예전 모양으로 두신 화면에는 되돌리는 단추를 제목 옆에
+    if (!window.cdDesk_()) return; var v = nxCbActiveView_(), off = false; try { off = localStorage.getItem('nxFrOff_' + v) === '1'; } catch (e) {} if (!FR_[v] || !off) return;
+    var h = document.querySelector('#view-' + v + ' :is(.view-head, .editor-toolbar)'); if (h && !h.querySelector('.fr-new')){ var n = document.createElement('button'); n.type = 'button'; n.className = 'ghost-btn sm fr-new'; n.setAttribute('data-fr', 'new'); n.setAttribute('data-k', v); n.textContent = '새 모양으로'; h.appendChild(n); }
+  }
+  window.frTick_ = function(){
+    var d = FR_[S.v]; if (!d) return;
+    if (S.take){ var ok = false, w = S.take; try { ok = d.take(w); } catch (e) { ok = true; if (window.console) console.warn('따라가기', e); } if (ok || ++S.tries > 30){ S.take = null; room_(); } }
+    if (d.tick) try { d.tick(); } catch (e) { if (window.console) console.warn('틀', S.v, e); }
+    draw_(); kit().bar();
+  };
+})();
+</script>
