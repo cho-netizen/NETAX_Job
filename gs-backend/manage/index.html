@@ -103,8 +103,19 @@
         <button type="submit" id="loginBtn">입장</button>
       </form>
       <div class="login-err" id="loginErr"></div>
+      <div class="login-opening">여는 중…</div>
     </div>
   </div>
+  <script>
+  // [2027-01-02] 이미 로그인된 창이면 화면이 다 내려올 때까지 비밀번호 칸 대신 「여는 중…」 — 느린 곳에서 비밀번호를 또 치시지 않게. 다 내려오면 script.html이 걷는다(못 걷으면 3초 뒤 비밀번호 칸)
+  (function(){
+    try {
+      var t = sessionStorage.getItem('nxManageSessionToken'), x = t ? Number(t.split('.')[0]) : 0, g = document.getElementById('loginGate');
+      if (!(t && !(x && x < Date.now())) && !localStorage.getItem('nxWatchTok')) return;
+      g.classList.add('opening'); window.addEventListener('load', function(){ setTimeout(function(){ g.classList.remove('opening'); }, 3000); });
+    } catch (e) {}
+  })();
+  </script>
 
   <div id="globalProgressBar"></div>
 

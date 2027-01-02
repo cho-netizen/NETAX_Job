@@ -688,29 +688,76 @@
   }
 
   // ---------- 통화 메모 ----------
-  function showMemo() {
+  // [2027-01-02] 보던 사건에서 누르셨으면 그 사건이 먼저 골라져 있고, 사건이 없는 전화는 「사건 없이 적기」로 일반메모에 남긴다.
+  //  적는 글은 저장이 끝날 때까지 이 기기에 사건별로 보관한다(닫히거나 끊겨도 다음에 이어 적음).
+  var MEMO_KEY = 'nxCallMemoDraft';
+  function memoDrafts() { var d = null; try { d = JSON.parse(lsGet(MEMO_KEY) || '{}'); } catch (e) {} return d && typeof d === 'object' ? d : {}; }
+  function memoKeep(k, name, text) { var d = memoDrafts(); if (String(text || '').trim()) d[k] = { text: text, name: name, at: Date.now() }; else delete d[k]; lsSet(MEMO_KEY, Object.keys(d).length ? JSON.stringify(d) : null); }
+  // 앱에서 넘어온 창이면 뒤로 가서 보던 자리 그대로, 아니면 앱을 연다
+  function backToApp() { handOffToken(); if (/\/app\//.test(document.referrer) && history.length > 1) history.back(); else location.href = APP_URL; }
+  function memoFoot(box) { var b = document.createElement('button'); b.type = 'button'; b.className = 'sub'; b.textContent = '넥스로 돌아가기'; b.onclick = backToApp; box.appendChild(b); }
+  // 사건 없는 메모 — 앱의 「일반메모」와 같은 자리(0 NETAX › 일반메모)에 같은 이름 꼴(첫 줄_날짜.md)로
+  function saveLooseMemo(text) {
+    var first = text.split(/\r?\n/)[0].replace(/[\\\/:*?"<>|]/g, '').trim().slice(0, 30) || '통화 메모';
+    return call('getNetaxRootPath', {}, 60000).then(function (r) { return Array.isArray(r && r.path) ? r.path : []; }).then(function (base) {
+      return call('listFolder', { path: base }, 60000).then(function (l) {
+        var has = (l.folders || []).some(function (f) { return f.name === '일반메모'; });
+        return (has ? Promise.resolve() : call('createFolder', { path: base, name: '일반메모' }, 60000)).then(function () { return base.concat(['일반메모']); });
+      });
+    }).then(function (path) {
+      return textToBase64('[통화 ' + hhmm() + '] ' + text + '\n').then(function (b64) { return call('uploadFile', { path: path, name: first + '_' + stamp() + '.md', mimeType: 'text/markdown', base64Data: b64 }, 60000); });
+    });
+  }
+  function showMemo(pickAgain) {
     root.innerHTML = '<div class="card" id="mm"></div>';
-    var box = document.getElementById('mm');
-    withLogin(function () { return todayCaseIds().then(function (ids) { return pickCase(box, '📞 통화 메모 — 어느 사건?', ids); }); }).then(function (c) {
-      box.innerHTML = '<b>📞 ' + esc(c.name || c.client) + '</b><textarea id="mt" rows="6" style="width:100%; margin-top:8px; font-size:16px; border-radius:10px; padding:10px; box-sizing:border-box;" placeholder="통화 내용(🎤를 누르면 말로 받아 적음)"></textarea>' +
-        '<button id="mic" class="sub">🎤 말로 적기</button><button id="ms">상담 기록·작업일지에 남기기</button><div id="mo"></div>';
-      var ta = document.getElementById('mt'), SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    var box = document.getElementById('mm'), want = ''; try { want = pickAgain ? '' : sessionStorage.getItem('nxMemoCase') || ''; } catch (e) {}
+    if (want) {
+      box.innerHTML = '<b>📞 통화 메모</b>' + msg('info', '보던 사건을 여는 중…');
+      withLogin(loadCases).then(function (all) { var c = all.filter(function (x) { return x.id === want; })[0]; if (c) memoWrite(box, c); else memoPick(box); }, function () { memoPick(box); });
+    } else memoPick(box);
+  }
+  function memoPick(box) {
+    box.innerHTML = '<b>📞 통화 메모</b><div id="mdr"></div><button type="button" id="mno">사건 없이 적기</button><div id="mpk" style="margin-top:14px"></div>';
+    document.getElementById('mno').onclick = function () { memoWrite(box, null); };
+    var d = memoDrafts(), dr = document.getElementById('mdr');
+    Object.keys(d).sort(function (a, b) { return d[b].at - d[a].at; }).slice(0, 3).forEach(function (k) {
+      var b = document.createElement('button'); b.type = 'button'; b.className = 'sub'; b.textContent = '적던 메모 이어서 — ' + (d[k].name || '사건 없음') + ': ' + d[k].text.slice(0, 20);
+      b.onclick = function () { memoWrite(box, k === '-' ? null : { id: k, name: d[k].name, client: '' }); }; dr.appendChild(b);
+    });
+    memoFoot(box);
+    withLogin(function () { return todayCaseIds().then(function (ids) { var p = document.getElementById('mpk'); return p ? pickCase(p, '어느 사건?', ids) : new Promise(function () {}); }); }).then(function (c) { memoWrite(box, c); }, function (err) { var p = document.getElementById('mpk'); if (p) p.innerHTML = msg('err', '사건 목록을 불러오지 못했습니다: ' + esc(err.message) + ' — 「사건 없이 적기」로 먼저 적어 두실 수 있습니다.'); });
+  }
+  function memoWrite(box, c) {
+      var key = c ? c.id : '-', nm = c ? (c.name || c.client) : '', old = (memoDrafts()[key] || {}).text || '';
+      box.innerHTML = '<b>📞 ' + (c ? esc(nm) : '사건 없이 적기') + '</b><button type="button" id="mch" class="sub">' + (c ? '다른 사건 고르기' : '사건 고르기') + '</button>' + (old ? msg('info', '적던 글을 이어 불러왔습니다.') : '') +
+        '<textarea id="mt" rows="6" style="width:100%; margin-top:8px; font-size:16px; border-radius:10px; padding:10px; box-sizing:border-box;" placeholder="' + (c ? '통화 내용(🎤를 누르면 말로 받아 적음)' : '누구 전화인지(이름·전화번호)와 통화 내용') + '"></textarea>' +
+        '<button id="mic" class="sub">🎤 말로 적기</button><button id="ms">' + (c ? '상담 기록·작업일지에 남기기' : '일반메모로 저장') + '</button><div id="mo"></div>';
+      memoFoot(box);
+      document.getElementById('mch').onclick = function () { if (rec) rec.stop(); showMemo(true); };
+      var ta = document.getElementById('mt'); ta.value = old; ta.addEventListener('input', function () { memoKeep(key, nm, ta.value); });
+      var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
       var rec = null, micBtn = document.getElementById('mic');
       micBtn.onclick = function () {
         if (rec) { rec.stop(); return; } // 듣는 중이면 멈춤
         if (!SR) { alert('이 기기는 말로 적기를 지원하지 않습니다 — 키보드의 마이크를 쓰세요.'); return; }
         rec = new SR(); rec.lang = 'ko-KR'; rec.interimResults = false; rec.continuous = true; micBtn.textContent = '🎤 듣는 중… (누르면 멈춤)';
-        rec.onresult = function (e) { for (var i = e.resultIndex; i < e.results.length; i++) if (e.results[i].isFinal) ta.value += (ta.value ? ' ' : '') + e.results[i][0].transcript; };
+        rec.onresult = function (e) { for (var i = e.resultIndex; i < e.results.length; i++) if (e.results[i].isFinal) ta.value += (ta.value ? ' ' : '') + e.results[i][0].transcript; memoKeep(key, nm, ta.value); };
+        rec.onerror = function (e) {
+          var w = { 'not-allowed': '마이크가 막혀 있습니다 — 주소창 왼쪽 자물쇠(앱이면 휴대폰 설정 › 앱 › NETAX job › 권한)에서 마이크를 허용해 주세요. 키보드의 마이크로도 적을 수 있습니다.', 'service-not-allowed': '이 기기는 말로 적기를 쓸 수 없습니다 — 키보드의 마이크를 쓰세요.', 'audio-capture': '마이크를 찾지 못했습니다. 다른 앱(통화·녹음)이 쓰는 중인지 봐 주세요.', network: '인터넷이 끊겨 받아 적지 못했습니다.' }[e.error];
+          if (w) document.getElementById('mo').innerHTML = msg('err', w);
+        };
         rec.onend = function () { rec = null; micBtn.textContent = '🎤 말로 적기'; };
-        rec.start();
+        document.getElementById('mo').innerHTML = ''; rec.start();
       };
       document.getElementById('ms').onclick = function () {
-        var t = ta.value.trim(); if (!t) { alert('내용이 비어 있습니다.'); return; } var b = this; b.disabled = true;
-        call('work_append_log', { caseId: c.id, text: '[통화 ' + hhmm() + '] ' + t, consult: true, kind: '통화' }, 60000).then(function () {
-          document.getElementById('mo').innerHTML = msg('ok', '남겼습니다(사건 작업일지·고객 상담 기록).') + '<a class="btn sub" href="/m/?memo=1">다른 통화 메모</a>';
-        }, function (err) { b.disabled = false; document.getElementById('mo').innerHTML = msg('err', esc(err.message)); });
+        var t = ta.value.trim(); if (!t) { alert('내용이 비어 있습니다.'); return; } var b = this; b.disabled = true; if (rec) rec.stop(); ta.readOnly = true;
+        var at = hhmm(); document.getElementById('mo').innerHTML = msg('info', '저장하는 중…');
+        withLogin(function () { return c ? call('work_append_log', { caseId: c.id, text: '[통화 ' + at + '] ' + t, consult: true, kind: '통화' }, 60000) : saveLooseMemo(t); }).then(function () {
+          memoKeep(key, nm, ''); b.remove(); document.getElementById('mic').remove();
+          document.getElementById('mo').innerHTML = msg('ok', c ? '남겼습니다(사건 작업일지·고객 상담 기록).' : '일반메모에 저장했습니다.') + '<button type="button" class="sub" id="mmore">다른 통화 메모</button>';
+          document.getElementById('mmore').onclick = function () { showMemo(true); };
+        }, function (err) { b.disabled = false; ta.readOnly = false; document.getElementById('mo').innerHTML = msg('err', '저장하지 못했습니다: ' + esc(err.message) + ' — 글은 이 기기에 그대로 남아 있습니다.'); });
       };
-    });
   }
 
   // ---------- 방문 시작·끝 ----------

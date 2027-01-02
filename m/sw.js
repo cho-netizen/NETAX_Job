@@ -6,6 +6,8 @@
 // 공유하기(manifest.json share_target)는 POST로 들어오는데 깃허브 페이지는 POST를 받을 수 없으므로,
 // 여기서 가로채 파일을 Cache Storage에 잠깐 담아두고 /m/?share=1로 다시 연다(work의 sw.js와 같은 방식).
 // 그 밖의 요청은 손대지 않는다(캐시 안 함 — 항상 최신 화면).
+// [2027-01-02] 화면을 열 때 인터넷이 끊겨 있으면 브라우저 오류 대신 「연결이 끊겼습니다」 안내만 보인다(offline.js — 화면은 보관하지 않음).
+importScripts('/m/offline.js');
 const SHARE_CACHE = 'nx-m-share-v1';
 const META_KEY = '/m/__share/meta';
 
@@ -47,5 +49,5 @@ self.addEventListener('fetch', (e) => {
   const url = new URL(e.request.url);
   if (e.request.method === 'POST' && url.pathname === '/m/share-target') {
     e.respondWith(handleShareTarget(e.request));
-  }
+  } else if (e.request.mode === 'navigate' && e.request.method === 'GET') e.respondWith(nxOffline_(e.request));
 });

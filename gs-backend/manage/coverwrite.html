@@ -36,15 +36,15 @@
   }
   function make_(){
     var el = document.createElement('div'); el.id = 'nxCw'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', '적기');
-    el.innerHTML = '<div class="r kind"><button type="button" data-k="suggest">개선 건의</button><button type="button" data-k="memo">메모</button></div>'
+    el.innerHTML = '<div class="r kind"><button type="button" data-k="memo">메모</button><button type="button" data-k="suggest">개선 건의</button></div>'
       + '<textarea aria-label="적을 내용"></textarea><div class="m" role="status"></div>'
       + '<div class="r"><button type="button" class="go" data-a="save">저장</button><button type="button" class="unfold" data-a="unfold">펴서 이어 적기</button><button type="button" data-a="close">닫기</button></div>';
     document.body.appendChild(el);
-    box = { el: el, ta: el.querySelector('textarea'), m: el.querySelector('.m'), kind: 'suggest', where: '' };
+    box = { el: el, ta: el.querySelector('textarea'), m: el.querySelector('.m'), kind: 'memo', where: '' };
     box.ta.addEventListener('input', function(){ if (!keep_(true)) say_('이 기기에 글을 보관하지 못했습니다. 저장을 먼저 눌러 주세요.', true); });
     el.addEventListener('click', function(e){
       var b = e.target.closest('button'); if (!b || busy) return;
-      if (b.hasAttribute('data-k')){ kind_(b.getAttribute('data-k')); keep_(true); box.ta.focus(); return; }
+      if (b.hasAttribute('data-k')){ kind_(b.getAttribute('data-k')); try { localStorage.setItem('nx_cover_kind', box.kind); } catch (x) {} keep_(true); box.ta.focus(); return; }
       var a = b.getAttribute('data-a');
       if (a === 'save') save_();
       else if (a === 'close') close_(false);
@@ -58,7 +58,7 @@
     if (on_()) return;
     d = d || read_();
     box.where = (d && d.where) || (window.nxCover ? '커버화면' : '휴대폰') + (typeof nxSuggestContext_ === 'function' && nxSuggestContext_() ? ' · ' + nxSuggestContext_() : '');
-    box.ta.value = d ? d.text : ''; kind_(d ? d.kind : 'suggest');
+    box.ta.value = d ? d.text : ''; var last = ''; try { last = localStorage.getItem('nx_cover_kind') || ''; } catch (e) {} kind_(d && d.text.trim() ? d.kind : last || 'memo'); // [2027-01-02] 처음엔 「메모」, 그다음부터는 마지막에 고른 것
     say_(d && d.text.trim() ? '적던 글을 이어 불러왔습니다.' : '');
     box.el.classList.add('on'); keep_(true); box.ta.focus();
   }
