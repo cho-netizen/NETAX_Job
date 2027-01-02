@@ -13,6 +13,8 @@
   .nxfv-title{ flex:1 1 200px; min-width:120px; font-weight:600; font-size:13.5px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   .nxfv-tools{ display:flex; flex-wrap:wrap; align-items:center; gap:4px; }
   .nxfv-btn{ min-width:32px; height:30px; padding:0 8px; border:1px solid var(--line, #ccd); border-radius:6px; background:var(--panel, #fff); color:inherit; font-size:13.5px; cursor:pointer; white-space:nowrap; }
+  .nxfv-btn.nxfv-x{ flex:none; width:44px; height:44px; font-size:17px; } .nxfv-head:has(> .nxfv-x) .nxfv-title{ flex:1 1 calc(100% - 60px); min-width:0; max-width:calc(100% - 52px); }
+  body:is(.lay-phone, .lay-touch) .nxfv-btn:not(.nxfv-x){ height:40px; min-width:40px; } body.lay-phone .nxfv-find{ width:104px; height:38px; }
   .nxfv-btn:hover{ background:var(--hover, #eef3ff); }
   .nxfv-btn[disabled]{ opacity:.4; cursor:default; }
   .nxfv-btn.pri{ background:var(--navy, #0D1B3D); color:#fff; border-color:transparent; }
@@ -231,7 +233,10 @@
     cur_ = { el: ov, body: ov.querySelector('.nxfv-body'), tools: ov.querySelector('.nxfv-tools'), info: ov.querySelector('.nxfv-info'), cleanup: [] };
     return cur_;
   }
-  function addClose_(c){ c.tools.appendChild(btn_('✕', '닫기(Esc)', closeCur_)); }
+  function addClose_(c){ // 손가락 기기는 제목 줄 오른쪽 끝에 크게 — 다른 단추와 붙어 있어 잘못 눌렀다
+    var x = btn_('✕', '닫기(Esc)', closeCur_), k = document.body.classList;
+    if (k.contains('lay-phone') || k.contains('lay-touch')){ x.classList.add('nxfv-x'); c.el.querySelector('.nxfv-title').insertAdjacentElement('afterend', x); } else c.tools.appendChild(x);
+  }
   function addT_(c, el){ if (c.endMark && c.endMark.parentNode === c.tools) c.tools.insertBefore(el, c.endMark); else c.tools.appendChild(el); return el; }
 
   // ---------- 열기 ----------
@@ -256,8 +261,8 @@
       addT_(c, sep_());
       // 손가락으로 옆으로 밀면 앞·뒤 파일
       var sx = null;
-      c.body.addEventListener('touchstart', function(e){ if (e.touches.length === 1) sx = { x: e.touches[0].clientX, y: e.touches[0].clientY, t: Date.now() }; }, { passive: true });
-      c.body.addEventListener('touchend', function(e){ if (!sx) return; var d = e.changedTouches[0], dx = d.clientX - sx.x, dy = d.clientY - sx.y; if (Date.now() - sx.t < 600 && Math.abs(dx) > 80 && Math.abs(dy) < 50 && c.zoom === 1){ if (dx < 0 && c.next) c.next(); else if (dx > 0 && c.prev) c.prev(); } sx = null; }, { passive: true });
+      c.body.addEventListener('touchstart', function(e){ if (e.touches.length > 1) sx = null; else sx = { x: e.touches[0].clientX, y: e.touches[0].clientY, t: Date.now() }; }, { passive: true });
+      c.body.addEventListener('touchend', function(e){ if (!sx) return; var d = e.changedTouches[0], dx = d.clientX - sx.x, dy = d.clientY - sx.y; var big = window.visualViewport && window.visualViewport.scale > 1.02; if (!big && !e.touches.length && Date.now() - sx.t < 600 && Math.abs(dx) > 80 && Math.abs(dy) < 50 && c.zoom === 1){ if (dx < 0 && c.next) c.next(); else if (dx > 0 && c.prev) c.prev(); } sx = null; }, { passive: true });
     }
     c.zoom = 1;
     var r = ({ pdf: viewPdf_, image: viewImage_, hwp: viewHwp_, excel: viewExcel_, zip: viewZip_, archive: viewArchive_, gdoc: viewGoogle_, gsheet: viewGoogle_, media: viewDrive_, drive: viewDrive_ })[kind] || viewDrive_;

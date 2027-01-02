@@ -953,13 +953,13 @@
     });
 
     document.getElementById('wcDeleteCase').addEventListener('click', function(){
-      nxConfirm_('"' + c.사건명 + '" 사건을 삭제할까요? 하위업무와 캘린더 일정도 함께 지워집니다.').then(function(ok){
+      nxConfirm_('사건 「' + c.사건명 + '」을 지울까요?\n\n' + [c.고객명 ? '고객 ' + c.고객명 : '', c.법정일 ? '기한 ' + String(c.법정일).slice(0, 10) : '', c.상태 || ''].filter(Boolean).join(' · ') + '\n하위업무와 달력 일정도 함께 지워집니다.\n되돌릴 수 없습니다.', '사건 지우기', { ok: '지우기', danger: true }).then(function(ok){
         if (!ok) return;
         // [2026.11.03 전수조사 다시] 화면 먼저 — 목록에서 바로 빼고 서버엔 뒤에서(달력·보고서 목록 정리는 서버 뒤에서). 실패하면 화면 아래 띠에 남고 [지우기]하면 목록을 다시 받는다
         nxSaveLater_('work_delete_case', { id: c.id }, { key: 'case_' + c.id, label: (c.사건명 || '사건') + ' 지우기', patch: [{ list: 'cases', op: 'delete', id: c.id }],
-          onFail: function(why){ showToast('삭제하지 못했습니다 — ' + why, 'error'); } });
+          onFail: function(why){ showToast('지우지 못했습니다 — ' + why, 'error'); } });
         workSelectedCaseId = null;
-        showToast('삭제했습니다.', 'success');
+        showToast('지웠습니다.', 'success');
         renderWorkCaseList(); workCaseDetail.innerHTML = '<div class="explorer-status">목록에서 사건을 고르거나 「새 사건」을 눌러주세요.</div>';
       });
     });
@@ -1114,7 +1114,7 @@
         '<input title="항목 이름" type="text" class="wcNodeTitle" value="' + escapeHtml(node.title || '') + '" style="flex:1; min-width:120px; font-size:13.5px;">' +
         '<input title="기한" type="date" class="wcNodeDue" value="' + escapeHtml(node.dueDate || '') + '" style="font-size:12px;' + (overdue ? ' color:#b3261e;' : '') + '">' +
         '<button type="button" class="ghost-btn wcNodeAddChild sm">+ 하위</button>' +
-        '<span class="log-del wcNodeDelete" title="삭제">✕</span>' +
+        '<span class="log-del wcNodeDelete" title="지우기">✕</span>' +
         '</div>' +
         '<div class="wcChildFormWrap" style="display:none; margin-top:4px; margin-left:20px; gap:6px; flex-wrap:wrap;"></div>' +
         '<div class="wcChildren"></div>';
@@ -1129,7 +1129,7 @@
       dueInput.addEventListener('change', function(){ updateWorkSubtask(caseId, node.id, { dueDate: dueInput.value }); });
 
       row.querySelector('.wcNodeDelete').addEventListener('click', function(){
-        nxConfirm_('"' + (node.title || '') + '" 항목을 삭제할까요?' + (node.children && node.children.length ? ' 하위 항목도 함께 지워집니다.' : '')).then(function(ok){
+        nxConfirm_('"' + (node.title || '') + '" 항목을 지울까요?' + (node.children && node.children.length ? ' 하위 항목도 함께 지워집니다.' : '') + '\n되돌릴 수 없습니다.', '항목 지우기', { ok: '지우기', danger: true }).then(function(ok){
           if (!ok) return;
           deleteWorkSubtask(caseId, node.id);
         });
