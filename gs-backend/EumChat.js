@@ -601,12 +601,12 @@ function eumFiledToCase_(c, fileId, fileName) {
   try { var sh = SpreadsheetApp.openById(MY_SHEET_ID).getSheetByName(MY_SHEET_SUB_LOG); if (sh && c.my_report_id) sh.appendRow([String(c.my_report_id), fileName, '(이음챗 제출)', new Date()]); } catch (e) { console.error('이음챗 제출 기록 못 적음: ' + ((e && e.message) || e)); }
   try { if (typeof awPortalUploaded_ === 'function') awPortalUploaded_(c, fileId); } catch (e) {}
 }
-// [2027-01-02] 파일 수 한도 — 한 분 하루 150개, 사무소 전체 하루 600개. 세무사님 「이음챗으로 파일을 1만개를 보내면 어떻게 되나?」
+// [2027-01-02] 파일 수 한도 — 한 분 하루 50개, 사무소 전체 하루 600개. 세무사님 「파일 150개도 너무 많다. 하루 50개로 제한할까?」
 //  닿은 뒤에는 기억해 둔 표시만 보고 곧바로 거절한다(시트·잠금 안 씀). 처음 닿을 때 한 번 봇으로 알린다. limit이 오면 고객 화면은 남은 파일을 멈춘다
-var EUM_UP_DAY_ = 150, EUM_UP_DAY_ALL_ = 600;
+var EUM_UP_DAY_ = 50, EUM_UP_DAY_ALL_ = 600;
 function eumUpFull_(pid) {
   var c = CacheService.getScriptCache(), day = eumDayKey_(eumNow_()), mine = 'eum_uf_' + pid + day, all = 'eum_uf_all' + day;
-  var no = { ok: false, limit: 1, message: '오늘 보낼 수 있는 파일 수를 넘었습니다. 나머지는 내일 보내 주시거나 사무실로 전화 주십시오.' };
+  var no = { ok: false, limit: 1, message: '하루에 보낼 수 있는 파일 50개를 넘었습니다. 종이 서류 여러 장은 「촬영 제출」로 찍으시면 한 파일로 묶입니다. 나머지는 내일 보내 주시거나 사무실로 전화 주십시오.' };
   if (c.get(mine) || c.get(all)) return no;
   var a = eumDayBump_('ul', pid) > EUM_UP_DAY_, b = !a && eumDayBump_('ua', 'all') > EUM_UP_DAY_ALL_;
   if (!a && !b) return null;

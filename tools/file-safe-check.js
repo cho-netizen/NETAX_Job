@@ -68,12 +68,12 @@ ok(up('장부.xls', ole('_VBA_PROJECT')).ok && /매크로/.test(JSON.parse(sheet
 made.length = 0; const ms = C.sfMailSave_({ messageId: 'x', folderId: 'f' });
 ok(!ms.error && made.join() === '안내.pdf,장부.xlsm' && /설치\.exe/.test(ms.blocked.join()) && /매크로/.test(ms.caution.join()), '메일 첨부 저장: ' + JSON.stringify(ms));
 
-// 1만 개를 쉬지 않고 보낼 때 — 한 분 150개, 모두 600개에서 멈추고 알림은 한 번씩, 닿은 뒤에는 세지 않는다
+// 1만 개를 쉬지 않고 보낼 때 — 한 분 50개, 모두 600개에서 멈추고 알림은 한 번씩, 닿은 뒤에는 세지 않는다
 { const cnt = {}, cache = {}, tell = []; let bumps = 0;
   Object.assign(C, { eumDayBump_: (g, k) => { bumps++; return (cnt[g + k] = (cnt[g + k] || 0) + 1); }, eumDayKey_: () => 'd', tg_sys_: (x) => tell.push(x), eumRoom_: (p) => ({ room: { 이름: p } }), CacheService: { getScriptCache: () => ({ get: (k) => cache[k] || null, put: (k, v) => { cache[k] = v; } }) } });
-  vm.runInContext('var EUM_UP_DAY_ = 150, EUM_UP_DAY_ALL_ = 600;\n' + cut('EumChat.js', 'eumUpFull_'), C);
+  vm.runInContext('var EUM_UP_DAY_ = 50, EUM_UP_DAY_ALL_ = 600;\n' + cut('EumChat.js', 'eumUpFull_'), C);
   const send = (p) => { let k = 0; for (let i = 0; i < 10000; i++) if (!C.eumUpFull_(p)) k++; return k; };
-  ok(send('가') === 150 && tell.length === 1 && bumps < 400, '한 분 1만 개: 150개에서 안 멈추거나 알림·셈이 되풀이됨');
-  const rest = ['나', '다', '라', '마', '바'].map(send).reduce((a, b) => a + b, 0); ok(rest === 450 && tell.some((x) => /600개/.test(x)), '모두 합쳐 600개에서 안 멈춤: ' + rest); }
-ok(/EUM_UP_DAY_ = 150, EUM_UP_DAY_ALL_ = 600/.test(rd('EumChat.js')) && cut('EumChat.js', 'eumUpload_').includes('eumUpFull_('), '파일 수 한도가 이어져 있지 않음');
+  ok(send('가') === 50 && tell.length === 1 && bumps < 400, '한 분 1만 개: 50개에서 안 멈추거나 알림·셈이 되풀이됨');
+  const rest = Array.from('나다라마바사아자차카타파하').map(send).reduce((a, b) => a + b, 0); ok(rest === 550 && tell.some((x) => /600개/.test(x)), '모두 합쳐 600개에서 안 멈춤: ' + rest); }
+ok(/EUM_UP_DAY_ = 50, EUM_UP_DAY_ALL_ = 600/.test(rd('EumChat.js')) && cut('EumChat.js', 'eumUpload_').includes('eumUpFull_('), '파일 수 한도가 이어져 있지 않음');
 console.log(bad.length ? '실패 ' + bad.length + '/' + n + '\n - ' + bad.join('\n - ') : '받은 파일 검사 통과 ' + n + '개'); process.exit(bad.length ? 1 : 0);
