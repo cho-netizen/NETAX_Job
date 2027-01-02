@@ -69,7 +69,7 @@ function sfUnzipToFolder_(body) {
     var base = name.replace(/\.zip$/i, '');
     var it = parent.getFoldersByName('압축풀기_' + base);
     var dest = it.hasNext() ? it.next() : parent.createFolder('압축풀기_' + base);
-    var done = [], skipped = [], fail = [], encNote = '';
+    var done = [], skipped = [], fail = [], caution = [], encNote = '';
     blobs.slice(0, 200).forEach(function (b) {
       var raw = String(b.getName() || ''), leaf = raw.split('/').pop();
       if (!leaf || /^__MACOSX/.test(raw) || /\/$/.test(raw) || /^\./.test(leaf)) return;
@@ -78,6 +78,8 @@ function sfUnzipToFolder_(body) {
       var bytes = b.getBytes();
       if (!bytes.length) return;
       if (bytes.length > 45 * 1024 * 1024) { fail.push(leaf + '(너무 큼)'); return; }
+      var sl = fsafeLook_(leaf, bytes); if (sl.kind === 'run') { fail.push(leaf + '(' + sl.why + '이라 넣지 않음)'); return; } // [2027-01-02] FileSafe.js
+      if (sl.kind) caution.push(leaf + '(' + sl.why + ')');
       var ex = dest.getFilesByName(leaf), same = false;
       while (ex.hasNext()) { if (ex.next().getSize() === bytes.length) { same = true; break; } }
       if (same) { skipped.push(leaf); return; }
@@ -88,7 +90,7 @@ function sfUnzipToFolder_(body) {
       } catch (e2) { fail.push(leaf + '(' + (e2 && e2.message || e2) + ')'); }
     });
     if (done.length) { try { done.forEach(function (d) { if (typeof cpPrereadQueue_ === 'function') cpPrereadQueue_(d.id); }); if (typeof cpPrereadEnsureTrigger_ === 'function') cpPrereadEnsureTrigger_(); } catch (e3) {} }
-    return { ok: true, folderId: dest.getId(), folderName: dest.getName(), done: done, skipped: skipped, fail: fail, encNote: encNote };
+    return { ok: true, folderId: dest.getId(), folderName: dest.getName(), done: done, skipped: skipped, fail: fail, caution: caution, encNote: encNote };
   } catch (e) { return { error: '압축 풀기 중 오류: ' + (e && e.message || e) }; }
 }
 function sfMimeOf_(n) {
@@ -155,19 +157,22 @@ function sfMailSave_(body) {
     var m = GmailApp.getMessageById(body.messageId);
     var atts = m.getAttachments({ includeInlineImages: false, includeAttachments: true });
     var idx = Array.isArray(body.indexes) && body.indexes.length ? body.indexes.map(Number) : atts.map(function (_, i) { return i; });
-    var saved = [], skipped = [];
+    var saved = [], skipped = [], blocked = [], caution = [];
     idx.forEach(function (i) {
       var a = atts[i]; if (!a) return;
       var nm = a.getName() || ('첨부' + (i + 1));
       var ex = folder.getFilesByName(nm), same = false;
       while (ex.hasNext()) { if (ex.next().getSize() === a.getSize()) { same = true; break; } }
       if (same) { skipped.push(nm); return; }
+      var sl = fsafeLook_(nm, a.getBytes()); // [2027-01-02] 받은 파일 검사(FileSafe.js) — 실행 파일은 넣지 않는다(메일에는 그대로 남음)
+      if (sl.kind === 'run' || sl.kind === 'zip') { blocked.push(nm + '(' + sl.why + ')'); return; }
+      if (sl.kind) caution.push(nm + '(' + sl.why + ')');
       var f = folder.createFile(a.copyBlob().setName(nm));
       saved.push({ id: f.getId(), name: nm });
       try { if (typeof cpPrereadQueue_ === 'function') cpPrereadQueue_(f.getId()); } catch (e) {}
     });
     try { if (saved.length && typeof cpPrereadEnsureTrigger_ === 'function') cpPrereadEnsureTrigger_(); } catch (e) {}
-    return { ok: true, folderId: folderId, saved: saved, skipped: skipped };
+    return { ok: true, folderId: folderId, saved: saved, skipped: skipped, blocked: blocked, caution: caution };
   } catch (e) { return { error: '첨부를 넣지 못했습니다: ' + (e && e.message || e) }; }
 }
 

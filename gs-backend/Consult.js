@@ -363,7 +363,7 @@ function consult_sumPrompt_(job, transcript, extra) {
   const when = Utilities.formatDate(new Date(job.startedAt), 'Asia/Seoul', 'yyyy-MM-dd HH:mm');
   return '아래는 세무사 사무실의 납세자 상담 녹취록이다(' + when + ', 약 ' + Math.round(job.durationSec / 60) + '분' +
     (job.caseName ? ', 사건: ' + job.caseName : '') + '). 세무사가 나중에 사건 처리에 바로 쓸 수 있게 마크다운으로 정리하라.\n' +
-    '형식(제목은 그대로):\n' +
+    docGuard_().trim() + '\n형식(제목은 그대로):\n' +
     '## 핵심 요약\n(3~5줄)\n' +
     '## 사실관계\n(인적사항·재산·거래의 날짜·금액·지번 등 — 녹취록에 나온 것만, 시각 (분:초) 근거 표시)\n' +
     '## 쟁점과 세무사 안내 내용\n' +

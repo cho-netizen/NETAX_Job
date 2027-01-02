@@ -215,7 +215,7 @@ function caseProcAiCall_(model, system, tools, messages, maxTokens, effort, cost
   // [2026.10.20 보안 — 세무사님 조건 "AI로 보낼 때 주민·전화·계좌 가림"] 보내기 직전 한 곳에서 한 번 더 가린다(화면·PC가 이미 가렸어도).
   //  모든 글(사용자 글·본문·도구 결과·도구 입력)에 cxMask_(없으면 caseProcAiMask_). 생각 블록은 서명이 있어 그대로 둔다
   messages = caseProcAiMaskMsgs_(typeof aiPlainMessages_ === "function" ? aiPlainMessages_(messages) : messages); // [2026.11.04] 여분 칸 떼기
-  const payload = { model: model, max_tokens: maxTokens || 3000, system: [{ type: 'text', text: system, cache_control: { type: 'ephemeral' } }], messages: messages };
+  const payload = { model: model, max_tokens: maxTokens || 3000, system: [{ type: 'text', text: system + docGuard_(), cache_control: { type: 'ephemeral' } }], messages: messages };
   if (tools && tools.length) payload.tools = tools;
   if (cfg.thinkingMode === 'adaptive') { payload.thinking = { type: 'adaptive' }; payload.output_config = { effort: effort || 'medium' }; }
   let res, json;

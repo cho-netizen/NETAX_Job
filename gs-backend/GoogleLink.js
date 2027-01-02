@@ -347,7 +347,7 @@ function gl_tgButton_(parts) {
     }
     var r2 = sfMailSave_({ messageId: o.m, caseId: cid });
     if (!r2 || r2.error) return { ok: false, text: (r2 && r2.error) || '넣지 못했습니다' };
-    return drop(glCaseLabel_(c) + ' 제출자료에 ' + r2.saved.length + '개 넣음' + (r2.skipped.length ? '(이미 있는 ' + r2.skipped.length + '개 뺌)' : ''));
+    return drop(glCaseLabel_(c) + ' 제출자료에 ' + r2.saved.length + '개 넣음' + (r2.skipped.length ? '(이미 있는 ' + r2.skipped.length + '개 뺌)' : '') + (r2.blocked.length ? ' · ⚠ 위험해서 안 넣음: ' + r2.blocked.join(', ') : '') + (r2.caution.length ? ' · ⚠ 주의: ' + r2.caution.join(', ') : ''));
   } catch (e) { return { ok: false, text: '못 했습니다: ' + String(e && e.message || e).slice(0, 120) }; } finally { lease.release(); }
 }
 

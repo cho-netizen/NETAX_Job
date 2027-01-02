@@ -36,7 +36,7 @@ const cal = { getEvents: () => evs.slice(), getEventsForDay: d => evs.filter(e =
 // 메일·드라이브
 const mails = [], put = [];
 const GmailApp = { search: () => mails.map(m => ({ getLastMessageDate: () => m.date, getMessages: () => [m] })), getMessageById: id => mails.find(m => m.getId() === id) };
-const mkMail = (id, from, sub, atts) => { const m = { date: new FD(), getId: () => id, getFrom: () => from, getSubject: () => sub, getDate() { return this.date; }, getAttachments: () => atts.map(n => ({ getName: () => n, getSize: () => 10, copyBlob: () => ({ setName: x => x }) })) }; mails.push(m); return m; };
+const mkMail = (id, from, sub, atts) => { const m = { date: new FD(), getId: () => id, getFrom: () => from, getSubject: () => sub, getDate() { return this.date; }, getAttachments: () => atts.map(n => ({ getName: () => n, getSize: () => 10, getBytes: () => [37, 80, 68, 70], copyBlob: () => ({ setName: x => x }) })) }; mails.push(m); return m; };
 const folder = { getId: () => 'SUB', getFilesByName: () => ({ hasNext: () => false }), createFile: b => { put.push(b); return { getId: () => 'F' + put.length }; } };
 
 const ctx = {

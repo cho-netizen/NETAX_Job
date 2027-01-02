@@ -85,7 +85,7 @@ function mk(o) {
     work_getSheet_: () => ({ getDataRange: () => ({ getValues: () => [['id']] }) }), work_colMap_: () => col, work_findCaseRow_: (s, c, id) => id === 'c1' ? { row } : null, work_readRow_: () => ({ 작업일지: [], 수정일: 'x' }), work_updateCase: u => { notes.push(u.작업일지[u.작업일지.length - 1].text); return { success: true }; },
     soonTrigger_: (fn, ms) => { if (!trig.some(x => x.fn === fn)) trig.push({ fn, ms, getHandlerFunction: () => fn }); return true; },
     runLease_: () => ({ ok: true, renew() {}, release() {} }), withLockStrict_: (ms, fn) => fn(), geminiClientDataAllowed_: () => !!o.paid, GEMINI_CLIENT_BLOCK_MSG_: '무료 열쇠', ai_logPaid_() {}, buildClaudeUsageInfo_: () => ({ costUsd: 0.05 }), MODEL_CONFIG: {}, DEFAULT_MODEL: 'claude-sonnet-5-6', LIGHT_MODEL: 'x', NXTALK_SA_: 'nex-talk@netax-job.iam.gserviceaccount.com', NXTALK_AUD_: 'https://job.netax.kr/nxtalk' };
-  vm.createContext(ctx); vm.runInContext(grab(cx, 'cxMask_') + '\n' + grab(nx, 'nxTalk_verify_') + '\n' + code, ctx);
+  vm.createContext(ctx); vm.runInContext(rd('gs-backend/FileSafe.js') + '\n' + grab(cx, 'cxMask_') + '\n' + grab(nx, 'nxTalk_verify_') + '\n' + code, ctx);
   ctx.G = 'G'.repeat(120);
   ctx.stt = (action, b) => JSON.parse(JSON.stringify(ctx.consult_sttServe_(Object.assign({ action, _idt: ctx.G, exec: 'e1', use: 0 }, b || {}))));
   ctx.rec = (id, sec, b) => { const data = Buffer.from(JSON.stringify({ sec })); ctx.consult_chunk_({ id, index: 0, base64: data.toString('base64') }); return ctx.consult_finish_(Object.assign({ id, total: 1, mimeType: 'audio/webm', caseId: 'c1', durationSec: 0, startedAt: now }, b || {})); };

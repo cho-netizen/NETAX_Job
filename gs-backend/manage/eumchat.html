@@ -833,7 +833,7 @@
       var rcA = !m.sending ? ' data-mid="' + ecEsc_(m.id) + '"' : '', rcC = (EC_.sel && EC_.sel[m.id] ? ' rc-on' : '') + (m.hid ? ' hid' : '');
       var dd = ecDay_(m.at); if (dd !== day){ day = dd; html += '<div class="ec-day">' + dd + '</div>'; }
       if (m.who === 's'){ html += '<div class="ec-row s' + rcC + '"' + rcA + '>' + ck + '<div class="ec-bub">' + ecEsc_(m.text) + '</div></div>'; return; }
-      var files = (m.files || []).map(function(f, i){ var v = m.who === 't' ? vers[m.id + '#' + i] : null; return '<div class="ec-file' + (v && v.old ? ' old' : '') + '"><span class="k">' + ecKind_(f) + '</span>' + (f.fid ? '<a data-fid="' + ecEsc_(f.fid) + '" title="열어 보기">' + ecEsc_(f.name) + '</a>' : '<span>' + ecEsc_(f.name) + '</span>') + (f.view ? '<span class="ver">보기만</span>' : '') + (v && v.n > 1 ? '<span class="ver">수정 ' + (v.n - 1) + '</span>' : '') + '</div>' + (v && v.old ? '<div class="ec-oldnote">지난 판 — 아래에 새 판이 있습니다</div>' : ''); }).join('');
+      var files = (m.files || []).map(function(f, i){ var v = m.who === 't' ? vers[m.id + '#' + i] : null; return '<div class="ec-file' + (v && v.old ? ' old' : '') + '"><span class="k">' + ecKind_(f) + '</span>' + (f.fid ? '<a data-fid="' + ecEsc_(f.fid) + '" title="열어 보기">' + ecEsc_(f.name) + '</a>' : '<span>' + ecEsc_(f.name) + '</span>') + (f.warn ? '<span class="ver" title="넥스 화면에서만 열어 주세요">⚠ ' + ecEsc_(f.warn) + '</span>' : '') + (f.view ? '<span class="ver">보기만</span>' : '') + (v && v.n > 1 ? '<span class="ver">수정 ' + (v.n - 1) + '</span>' : '') + '</div>' + (v && v.old ? '<div class="ec-oldnote">지난 판 — 아래에 새 판이 있습니다</div>' : ''); }).join('');
       var meta = m.fail ? '<span class="ec-meta" style="color:#c0392b;cursor:pointer" data-retry="' + ecEsc_(m.id) + '" title="누르면 다시 보냅니다">보내지 못했습니다 · 다시 보내기</span>'
         : m.who === 't' && !m.sending && m.read !== undefined ? '<span class="ec-meta rd">' + ecReadTxt_(m.read, rm.seenOld || rm.seen) + '<span>' + ecHm_(m.at) + '</span></span>' // [2026-12-03] 고객이 읽었나
         : '<span class="ec-meta"' + (m.sending ? ' data-snd="' + ecEsc_(m.id) + '"' + (ecSlow_(m) ? ' title="아직 나가지 않았습니다"' : ' style="opacity:.55" title="보내는 중"') : '') + '>' + (ecSlow_(m) ? '보내는 중… ' : '') + ecHm_(m.at) + '</span>'; // [2026-12-01 최고 속도] 누르는 즉시 말풍선 — 서버 답이 오면 진하게
@@ -894,7 +894,7 @@
       if (who === 'tax' && prev !== 'tax') html += '<div class="cu-who">이음세무컨설팅 세무사</div>';
       var b = (m.files || []).map(function(f, i){
         var nm = f.was || f.name || '', v = who === 'tax' ? vers[m.id + '#' + i] : null;
-        return '<div class="cu-file' + (v && v.old ? ' old' : '') + '"><span class="ic">' + ecKind_({ name: nm, mime: f.mime }) + '</span><span class="nm">' + ecEsc_(nm) + '</span>' + (v && v.n > 1 ? '<span class="ver">수정 ' + (v.n - 1) + '</span>' : '') + (who === 'tax' ? '<span class="bt">열기</span>' : '') + '</div>' + (v && v.old ? '<div class="cu-oldnote">지난 판 — 아래에 새 판이 있습니다</div>' : '');
+        return '<div class="cu-file' + (v && v.old ? ' old' : '') + '"><span class="ic">' + ecKind_({ name: nm, mime: f.mime }) + '</span><span class="nm">' + ecEsc_(nm) + '</span>' + (f.warn ? '<span class="ver" title="넥스 화면에서만 열어 주세요">⚠ ' + ecEsc_(f.warn) + '</span>' : '') + (v && v.n > 1 ? '<span class="ver">수정 ' + (v.n - 1) + '</span>' : '') + (who === 'tax' ? '<span class="bt">열기</span>' : '') + '</div>' + (v && v.old ? '<div class="cu-oldnote">지난 판 — 아래에 새 판이 있습니다</div>' : '');
       }).join('');
       if (m.text) b += '<div>' + link(m.text) + '</div>';
       if (who === 'tax' && /^sign:/.test(m.mark || '')){

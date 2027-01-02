@@ -601,14 +601,31 @@ function eumFiledToCase_(c, fileId, fileName) {
   try { var sh = SpreadsheetApp.openById(MY_SHEET_ID).getSheetByName(MY_SHEET_SUB_LOG); if (sh && c.my_report_id) sh.appendRow([String(c.my_report_id), fileName, '(이음챗 제출)', new Date()]); } catch (e) { console.error('이음챗 제출 기록 못 적음: ' + ((e && e.message) || e)); }
   try { if (typeof awPortalUploaded_ === 'function') awPortalUploaded_(c, fileId); } catch (e) {}
 }
+// [2027-01-02] 파일 수 한도 — 한 분 하루 150개, 사무소 전체 하루 600개. 세무사님 「이음챗으로 파일을 1만개를 보내면 어떻게 되나?」
+//  닿은 뒤에는 기억해 둔 표시만 보고 곧바로 거절한다(시트·잠금 안 씀). 처음 닿을 때 한 번 봇으로 알린다. limit이 오면 고객 화면은 남은 파일을 멈춘다
+var EUM_UP_DAY_ = 150, EUM_UP_DAY_ALL_ = 600;
+function eumUpFull_(pid) {
+  var c = CacheService.getScriptCache(), day = eumDayKey_(eumNow_()), mine = 'eum_uf_' + pid + day, all = 'eum_uf_all' + day;
+  var no = { ok: false, limit: 1, message: '오늘 보낼 수 있는 파일 수를 넘었습니다. 나머지는 내일 보내 주시거나 사무실로 전화 주십시오.' };
+  if (c.get(mine) || c.get(all)) return no;
+  var a = eumDayBump_('ul', pid) > EUM_UP_DAY_, b = !a && eumDayBump_('ua', 'all') > EUM_UP_DAY_ALL_;
+  if (!a && !b) return null;
+  c.put(a ? mine : all, '1', 21600);
+  try { var rr = a ? eumRoom_(pid) : null; tg_sys_('이음챗 — ' + (a ? '「' + (rr ? rr.room.이름 : '') + '」 님이 오늘 파일 ' + EUM_UP_DAY_ + '개를 넘겨' : '오늘 받은 파일이 모두 ' + EUM_UP_DAY_ALL_ + '개를 넘어') + ' 더 받지 않습니다(내일 풀림).'); } catch (e) { console.error('파일 한도 알림: ' + (e && e.message || e)); }
+  return no;
+}
 function eumUpload_(au, b) {
   var name = eumSafeName_(b.name), b64 = String(b.b64 || '');
   if (!b64) return { ok: false, message: '파일이 비어 있습니다.' };
   if (b64.length > EUM_MAX_B64_) return { ok: false, message: '파일이 너무 큽니다(한 개 10MB까지).' };
   if (!EUM_OK_EXT_.test(name)) return { ok: false, message: '이 종류의 파일은 받을 수 없습니다.' };
-  if (eumDayBump_('ul', au.pid) > 150) return { ok: false, message: '오늘은 더 보낼 수 없습니다. 내일 다시 보내 주세요.' };
+  var full = eumUpFull_(au.pid); if (full) return full;
   var rr = eumRoom_(au.pid); if (!rr) return { ok: false, auth: false, message: '다시 확인이 필요합니다.' };
   if (eumAskBlocked_(rr.room)) return { ok: false, blocked: 1, message: EUM_ASK_BLOCK_MSG_ };
+  // [2027-01-02 성능정비 09] 받은 파일 검사(FileSafe.js) — 실행 파일·이름과 내용이 다른 파일은 드라이브에 넣지 않는다
+  var raw = Utilities.base64Decode(b64), safe = fsafeLook_(name, raw);
+  if (safe.kind === 'run' || safe.kind === 'zip') return { ok: false, message: safe.why + '은 받을 수 없습니다. 서류만 골라 다시 보내 주세요.' };
+  if (safe.kind === 'diff') return { ok: false, message: '파일 이름과 내용이 서로 다릅니다. 원래 파일을 다시 보내 주세요.' };
   var own = eumCasesOf_(rr.room.고객ID).own, hold = own.length > 1;
   var askUp = Number(b.ask) === 1; // [2026-12-23 차례 2] 자문 의뢰와 함께 보낸 자료 — 사건에 잇지 않고 받은 자리에 둔다(입금 전엔 넥스가 읽지 않음)
   if (askUp) { own = []; hold = true; }
@@ -618,7 +635,7 @@ function eumUpload_(au, b) {
   var bkT = null; if (!askUp && !own.length && typeof bkcal_eumTarget_ === 'function') { try { bkT = bkcal_eumTarget_(rr.room.고객ID); } catch (e) { bkT = null; } }
   if (!askUp && !own.length && !bkT && typeof bke_eumTarget_ === 'function') { try { bkT = bke_eumTarget_(rr.room, name); } catch (e) { bkT = null; } } // [2026-12-08] 방의 주인이 기장 거래처 「관계자」면 그 거래처 기간 폴더로
   var folder = own.length === 1 && own[0].폴더ID ? eumCaseUploadFolder_(own[0]) : (bkT ? bkT.folder : eumLooseFolder_(rr.room, hold));
-  var blob = Utilities.newBlob(Utilities.base64Decode(b64), String(b.mime || 'application/octet-stream'), name);
+  var blob = Utilities.newBlob(raw, String(b.mime || 'application/octet-stream'), name);
   var file = folder.createFile(blob), fid = file.getId();
   var inCase = own.length === 1 && own[0].폴더ID;
   if (inCase) eumFiledToCase_(own[0], fid, name);
@@ -632,6 +649,7 @@ function eumUpload_(au, b) {
     // 한 번에 고른 묶음은 한 말풍선으로
     if (batch) M.rows.forEach(function (m) { if (m.pid === au.pid && m.누가 === 'c' && String(m.표시 || '').indexOf('b:' + batch) === 0) msg = m; });
     var f = { fid: fid, name: name, mime: String(b.mime || ''), size: Math.round(b64.length * 0.75), hold: hold ? 1 : 0 };
+    if (safe.kind) f.warn = safe.why;
     if (bkT) f.bk = String(bkT.label || '').slice(0, 80);
     if (it) f.item = String(it.e.label || '').slice(0, 80);
     if (msg) { var arr = eumJson_(msg.파일, []); arr.push(f); msg.파일 = JSON.stringify(arr); eumPut_(M.sh, EUM_MH_, msg); }
@@ -1506,6 +1524,7 @@ function eumTickTell_(pid, all) {
   else if (own.length === 1) line += ' → 제출자료에 넣음';
   else if (files.some(function (f) { return f.bk; })) line += ' → 기장 거래처 폴더(' + files.filter(function (f) { return f.bk; })[0].bk + ')'; // [2026-12-03] BookkeepCal.js
   else line += ' → 「1 상담사건/이음챗」에 받아 둠';
+  var wf = files.filter(function (f) { return f && f.warn; }); if (wf.length) line += '\n⚠ 주의 — ' + wf.map(function (f) { return f.name + '(' + f.warn + ')'; }).join(', ') + '. 넥스 화면에서만 열어 주세요.';
   buttons.push([eumOpenBtn_(x.room, own)]);
   var tmid = '';
   // [2026-12-17] 이음챗 봇으로 · 같은 방 2분 안 글과 한 통(「어느 사건?」 단추가 붙는 묶음은 새 글로)

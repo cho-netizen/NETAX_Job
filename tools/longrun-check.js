@@ -129,7 +129,7 @@ vm.runInContext(/<script>([\s\S]*)<\/script>/.exec(rd('manage/longrun.html'))[1]
   mk('[사본] 사건 2026-01-15', 'o1'); mk('[사본] 사건 2026-12-01', 'o2'); mk('세무사님 문서 2020-01-15', 'o3');
   const r = C.lrBackupRun_(); ok(r.됨.length === 6 && !r.안됨.length && files[0].off && !files[1].off && !files[2].off, '시트 사본: ' + JSON.stringify(r)); const m = files.length; C.lrBackupRun_(); ok(files.length === m, '같은 날 사본이 둘');
   files.forEach((f) => { f.off = true; }); broken = true; notices.length = 0; const q = C.lrBackupRun_(); ok(q.안됨.length === 1 && notices.length === 1 && files.filter((f) => /사건/.test(f.name)).every((f) => f.off), '모자란 사본을 성공으로 침'); broken = false;
-  C.WORK_LONG_MEMO_ = null; W.사건.getRange(3, col.개요 + 1).setValue('가'.repeat(45000)); const k = C.lrCheck_(); ok(k.문제.some((p) => p.무엇 === '칸 한도') && !/못 함/.test(JSON.stringify(k.문제)), '밤 점검: ' + JSON.stringify(k.문제).slice(0, 300)); }
+  C.WORK_LONG_MEMO_ = null; W.사건.getRange(3, col.개요 + 1).setValue('가'.repeat(45000)); C.fsafePublic_ = () => ({ 전체: 5, 처음: false, 새것: [] }); const k = C.lrCheck_(); ok(k.문제.some((p) => p.무엇 === '칸 한도') && !/못 함/.test(JSON.stringify(k.문제)), '밤 점검: ' + JSON.stringify(k.문제).slice(0, 300)); }
 
 // ⑩ 헛돌기 지킴이
 { const g = S.nxLoopGuard_, ob = new S.MutationObserver(() => {}); ok(ob instanceof MO && g.seen.length === 1, '지킴이가 감시 장치를 바꿔치기함'); const spin = (k) => { for (let i = 0; i < k; i++) ob.f([], ob); };

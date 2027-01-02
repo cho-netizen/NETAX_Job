@@ -451,8 +451,8 @@ function cxCallAi_(model, user) {
     const res = UrlFetchApp.fetch('https://api.anthropic.com/v1/messages', { method: 'post', contentType: 'application/json', headers: { 'x-api-key': apiKey, 'anthropic-version': '2023-06-01' }, muteHttpExceptions: true,
       // [2026.10.21 모델 맞추기] 생각이 기본으로 켜지는 모델(하이쿠 5.5)은 생각 낮음·답 한도 6000 — 기본(medium·3000)이면 생각에 한도를 다 써 답이 잘림(10-21 23건 비교: 3000이면 잘림 6번, 6000이면 0번)
       payload: JSON.stringify(cfg.thinkingMode === 'adaptive'
-        ? { model: model, max_tokens: 6000, thinking: { type: 'adaptive' }, output_config: { effort: 'low' }, system: CX_AI_SYSTEM_, messages: [{ role: 'user', content: user }] }
-        : { model: model, max_tokens: 3000, system: CX_AI_SYSTEM_, messages: [{ role: 'user', content: user }] }) });
+        ? { model: model, max_tokens: 6000, thinking: { type: 'adaptive' }, output_config: { effort: 'low' }, system: CX_AI_SYSTEM_ + docGuard_(), messages: [{ role: 'user', content: user }] }
+        : { model: model, max_tokens: 3000, system: CX_AI_SYSTEM_ + docGuard_(), messages: [{ role: 'user', content: user }] }) });
     let j = {}; try { j = JSON.parse(res.getContentText() || '{}'); } catch (e) {}
     if (j.error) return { error: 'AI 호출 실패: ' + (j.error.message || '') };
     txt = (j.content || []).filter(function (b) { return b.type === 'text'; }).map(function (b) { return b.text; }).join('\n');

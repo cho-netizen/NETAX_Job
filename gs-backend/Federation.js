@@ -74,7 +74,7 @@ function aiBuildRequest_(e, prompt, maxTokens) {
   }
   if (e.provider === 'claude') {
     return { url: 'https://api.anthropic.com/v1/messages', method: 'post', contentType: 'application/json', muteHttpExceptions: true, headers: { 'x-api-key': key, 'anthropic-version': '2023-06-01' },
-      payload: JSON.stringify({ model: model, max_tokens: maxTokens || 1200, messages: [{ role: 'user', content: prompt }] }) };
+      payload: JSON.stringify({ model: model, max_tokens: maxTokens || 1200, system: docGuard_().trim(), messages: [{ role: 'user', content: prompt }] }) };
   }
   return null;
 }

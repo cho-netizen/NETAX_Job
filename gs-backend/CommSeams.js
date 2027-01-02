@@ -332,6 +332,11 @@ function commSeamList_() {
       if (!x) return og_nm_('hr') + ' 매뉴얼을 읽지 못함';
       return x.bad.length ? '「저절로 시작」 줄을 읽지 못함: ' + x.bad[0] : x.list.length ? '' : og_nm_('hr') + ' 매뉴얼에 「저절로 시작」 줄이 없음';
     } },
+    { 길: '받은 파일 검사 — 이음챗·메일 첨부·압축 → 실행 파일 막기·주의 표시(FileSafe.js)', fn: function () { // [2027-01-02 성능정비 09]
+      if (typeof fsafeLook_ !== 'function') return '받칠 서버 함수(FileSafe.js)가 없음';
+      var b = Utilities.newBlob('%PDF-1.4').getBytes(), w = Utilities.newBlob('<html>').getBytes();
+      return fsafeLook_('a.pdf', b).kind || fsafeLook_('a.pdf', w).kind !== 'diff' || fsafeLook_('a.exe', b).kind !== 'run' ? '가르기가 틀림' : '';
+    } },
     { 길: '고객 주민번호 잠그기 — 저장 → 새 방식 → 서식·위임장에서 풀기(RrnSeal.js)', fn: function () { // [2027-01-02 성능정비 09]
       return typeof rrnSeam_ === 'function' ? rrnSeam_() : '받칠 서버 함수(RrnSeal.js)가 없음';
     } },

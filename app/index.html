@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ko">
 <head>
-  <!-- 자동 생성 파일 — 직접 고치지 말 것. 원본: gs-backend/manage/*.html, 생성: tools/build-app.js (2027-01-02 11:35 UTC) -->
+  <!-- 자동 생성 파일 — 직접 고치지 말 것. 원본: gs-backend/manage/*.html, 생성: tools/build-app.js (2027-01-02 12:55 UTC) -->
   <base target="_top">
   <!-- [2026-12-24] 공용 PC — 세무사님 「언제어디서든 항상 같은 환경」·전자책상 검토서에서 찾은 흠(남의 PC에서 넥스를 쓰고 창만 닫으면
      고객 이름·사건 내용 사본이 그 브라우저에 남음) → 「권커푸배」.
@@ -2772,7 +2772,7 @@ document.addEventListener('click', function(ev){
           if (!pick.some(function(e){ return e.encrypted; })){
             callGas('sf_unzip_to_folder', { fileId: f.id, names: pick.map(function(e){ return e.filename.split('/').pop(); }) }).then(function(res){
               if (!res || res.error){ fin('풀지 못했습니다: ' + ((res && res.error) || '')); return; }
-              fin('「' + res.folderName + '」에 ' + res.done.length + '개 풀었습니다' + (res.skipped.length ? '(이미 있는 ' + res.skipped.length + '개 건너뜀)' : '') + (res.fail.length ? ' · 못 푼 것 ' + res.fail.length : ''));
+              fin('「' + res.folderName + '」에 ' + res.done.length + '개 풀었습니다' + (res.skipped.length ? '(이미 있는 ' + res.skipped.length + '개 건너뜀)' : '') + (res.fail.length ? ' · 못 푼 것: ' + res.fail.join(', ') : '') + ((res.caution || []).length ? ' · ⚠ 주의: ' + res.caution.join(', ') : ''));
             });
             return;
           }
@@ -2795,7 +2795,7 @@ document.addEventListener('click', function(ev){
       callGas('sf_unzip_to_folder', { fileId: f.id }).then(function(res){
         if (!res || res.error){ b.disabled = false; b.textContent = '다시 풀기'; say('풀지 못했습니다: ' + ((res && res.error) || '')); return; }
         b.textContent = '다 풀었습니다';
-        c.body.querySelector('.nxfv-msg').insertAdjacentHTML('beforeend', '<div style="margin-top:10px">「' + esc(res.folderName) + '」에 ' + res.done.length + '개' + (res.skipped.length ? ' · 이미 있는 ' + res.skipped.length + '개 건너뜀' : '') + (res.fail.length ? ' · 못 푼 것: ' + esc(res.fail.join(', ')) : '') + (res.encNote ? '<br>🔒 ' + esc(res.encNote) + ' — 비밀번호 압축은 15MB 아래로 나눠 받으면 이 창에서 비밀번호를 넣어 풉니다.' : '') + '</div>');
+        c.body.querySelector('.nxfv-msg').insertAdjacentHTML('beforeend', '<div style="margin-top:10px">「' + esc(res.folderName) + '」에 ' + res.done.length + '개' + (res.skipped.length ? ' · 이미 있는 ' + res.skipped.length + '개 건너뜀' : '') + ((res.caution || []).length ? ' · ⚠ 주의: ' + esc(res.caution.join(', ')) : '') + (res.fail.length ? ' · 못 푼 것: ' + esc(res.fail.join(', ')) : '') + (res.encNote ? '<br>🔒 ' + esc(res.encNote) + ' — 비밀번호 압축은 15MB 아래로 나눠 받으면 이 창에서 비밀번호를 넣어 풉니다.' : '') + '</div>');
         if (typeof docsReloadQuiet_ === 'function') docsReloadQuiet_();
       });
     });
@@ -2925,9 +2925,9 @@ document.addEventListener('click', function(ev){
         var byMsg = {}; c.body.querySelectorAll('.att:checked').forEach(function(x){ (byMsg[x.dataset.mi] = byMsg[x.dataset.mi] || []).push(Number(x.dataset.i)); });
         var keys = Object.keys(byMsg); if (!keys.length){ say('넣을 첨부를 고르세요.'); return; }
         put.disabled = true; var info = c.body.querySelector('.putInfo'); info.textContent = '넣는 중…';
-        var saved = 0, skipped = 0, seq = Promise.resolve();
-        keys.forEach(function(mi){ seq = seq.then(function(){ return callGas('sf_mail_save', { messageId: res.messages[mi].id, indexes: byMsg[mi], caseId: caseId }).then(function(r){ if (r && !r.error){ saved += r.saved.length; skipped += r.skipped.length; } else throw new Error((r && r.error) || ''); }); }); });
-        seq.then(function(){ put.disabled = false; info.textContent = saved + '개 넣음' + (skipped ? '(이미 있는 ' + skipped + '개 건너뜀)' : '') + ' — 서류 읽기가 이어서 읽습니다.'; say('첨부 ' + saved + '개를 사건의 제출자료에 넣었습니다.'); })
+        var saved = 0, skipped = 0, warns = [], seq = Promise.resolve();
+        keys.forEach(function(mi){ seq = seq.then(function(){ return callGas('sf_mail_save', { messageId: res.messages[mi].id, indexes: byMsg[mi], caseId: caseId }).then(function(r){ if (r && !r.error){ saved += r.saved.length; skipped += r.skipped.length; (r.blocked || []).forEach(function(x){ warns.push('안 넣음: ' + x); }); (r.caution || []).forEach(function(x){ warns.push('주의: ' + x); }); } else throw new Error((r && r.error) || ''); }); }); });
+        seq.then(function(){ put.disabled = false; info.textContent = saved + '개 넣음' + (skipped ? '(이미 있는 ' + skipped + '개 건너뜀)' : '') + ' — 서류 읽기가 이어서 읽습니다.' + (warns.length ? ' ⚠ ' + warns.join(' · ') : ''); say('첨부 ' + saved + '개를 사건의 제출자료에 넣었습니다.'); })
           .catch(function(e){ put.disabled = false; info.textContent = '못 넣음: ' + e.message; });
       });
     });
@@ -73705,7 +73705,7 @@ function bizAdjCalc(i) {
       var rcA = !m.sending ? ' data-mid="' + ecEsc_(m.id) + '"' : '', rcC = (EC_.sel && EC_.sel[m.id] ? ' rc-on' : '') + (m.hid ? ' hid' : '');
       var dd = ecDay_(m.at); if (dd !== day){ day = dd; html += '<div class="ec-day">' + dd + '</div>'; }
       if (m.who === 's'){ html += '<div class="ec-row s' + rcC + '"' + rcA + '>' + ck + '<div class="ec-bub">' + ecEsc_(m.text) + '</div></div>'; return; }
-      var files = (m.files || []).map(function(f, i){ var v = m.who === 't' ? vers[m.id + '#' + i] : null; return '<div class="ec-file' + (v && v.old ? ' old' : '') + '"><span class="k">' + ecKind_(f) + '</span>' + (f.fid ? '<a data-fid="' + ecEsc_(f.fid) + '" title="열어 보기">' + ecEsc_(f.name) + '</a>' : '<span>' + ecEsc_(f.name) + '</span>') + (f.view ? '<span class="ver">보기만</span>' : '') + (v && v.n > 1 ? '<span class="ver">수정 ' + (v.n - 1) + '</span>' : '') + '</div>' + (v && v.old ? '<div class="ec-oldnote">지난 판 — 아래에 새 판이 있습니다</div>' : ''); }).join('');
+      var files = (m.files || []).map(function(f, i){ var v = m.who === 't' ? vers[m.id + '#' + i] : null; return '<div class="ec-file' + (v && v.old ? ' old' : '') + '"><span class="k">' + ecKind_(f) + '</span>' + (f.fid ? '<a data-fid="' + ecEsc_(f.fid) + '" title="열어 보기">' + ecEsc_(f.name) + '</a>' : '<span>' + ecEsc_(f.name) + '</span>') + (f.warn ? '<span class="ver" title="넥스 화면에서만 열어 주세요">⚠ ' + ecEsc_(f.warn) + '</span>' : '') + (f.view ? '<span class="ver">보기만</span>' : '') + (v && v.n > 1 ? '<span class="ver">수정 ' + (v.n - 1) + '</span>' : '') + '</div>' + (v && v.old ? '<div class="ec-oldnote">지난 판 — 아래에 새 판이 있습니다</div>' : ''); }).join('');
       var meta = m.fail ? '<span class="ec-meta" style="color:#c0392b;cursor:pointer" data-retry="' + ecEsc_(m.id) + '" title="누르면 다시 보냅니다">보내지 못했습니다 · 다시 보내기</span>'
         : m.who === 't' && !m.sending && m.read !== undefined ? '<span class="ec-meta rd">' + ecReadTxt_(m.read, rm.seenOld || rm.seen) + '<span>' + ecHm_(m.at) + '</span></span>' // [2026-12-03] 고객이 읽었나
         : '<span class="ec-meta"' + (m.sending ? ' data-snd="' + ecEsc_(m.id) + '"' + (ecSlow_(m) ? ' title="아직 나가지 않았습니다"' : ' style="opacity:.55" title="보내는 중"') : '') + '>' + (ecSlow_(m) ? '보내는 중… ' : '') + ecHm_(m.at) + '</span>'; // [2026-12-01 최고 속도] 누르는 즉시 말풍선 — 서버 답이 오면 진하게
@@ -73766,7 +73766,7 @@ function bizAdjCalc(i) {
       if (who === 'tax' && prev !== 'tax') html += '<div class="cu-who">이음세무컨설팅 세무사</div>';
       var b = (m.files || []).map(function(f, i){
         var nm = f.was || f.name || '', v = who === 'tax' ? vers[m.id + '#' + i] : null;
-        return '<div class="cu-file' + (v && v.old ? ' old' : '') + '"><span class="ic">' + ecKind_({ name: nm, mime: f.mime }) + '</span><span class="nm">' + ecEsc_(nm) + '</span>' + (v && v.n > 1 ? '<span class="ver">수정 ' + (v.n - 1) + '</span>' : '') + (who === 'tax' ? '<span class="bt">열기</span>' : '') + '</div>' + (v && v.old ? '<div class="cu-oldnote">지난 판 — 아래에 새 판이 있습니다</div>' : '');
+        return '<div class="cu-file' + (v && v.old ? ' old' : '') + '"><span class="ic">' + ecKind_({ name: nm, mime: f.mime }) + '</span><span class="nm">' + ecEsc_(nm) + '</span>' + (f.warn ? '<span class="ver" title="넥스 화면에서만 열어 주세요">⚠ ' + ecEsc_(f.warn) + '</span>' : '') + (v && v.n > 1 ? '<span class="ver">수정 ' + (v.n - 1) + '</span>' : '') + (who === 'tax' ? '<span class="bt">열기</span>' : '') + '</div>' + (v && v.old ? '<div class="cu-oldnote">지난 판 — 아래에 새 판이 있습니다</div>' : '');
       }).join('');
       if (m.text) b += '<div>' + link(m.text) + '</div>';
       if (who === 'tax' && /^sign:/.test(m.mark || '')){

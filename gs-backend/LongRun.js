@@ -185,6 +185,11 @@ function lrCheck_() {
     s.slice(-3).forEach(function (x) { out.문제.push({ 무엇: '화면 헛돌기', 글: '가만히 둔 화면이 쉬지 않고 일함(' + x.화면 + ', 1초 ' + x.번 + '번) — ' + x.자리, key: 'loop:' + x.자리 }); });
     return '이레 동안 ' + s.length + '번';
   });
+  step('링크로 열리는 파일', function () { // [2027-01-02 성능정비 09] 로그인 없이 열리는 드라이브 파일이 새로 생겼나(FileSafe.js)
+    var r = fsafePublic_();
+    r.새것.forEach(function (x) { out.문제.push({ 무엇: '링크로 열리는 파일', 글: '주소만 알면 누구나 여는 ' + x.종류 + '가 새로 생김: 「' + x.이름 + '」 — 고객 자료면 드라이브에서 공유를 「제한됨」으로 바꿔 주세요', key: 'pub:' + x.id }); });
+    return r.전체 + '개' + (r.처음 ? '(오늘을 기준으로 삼음)' : ' · 새로 생긴 것 ' + r.새것.length + '개');
+  });
   out.문제.forEach(function (p) { awNoticeAdd_('오래 쓰기', p.글, '', 'lr:' + p.key); });
   out.문제 = out.문제.slice(0, 20);
   lrPropSet_(LR_STATE_PROP_, out);

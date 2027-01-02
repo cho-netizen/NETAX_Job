@@ -3372,6 +3372,7 @@ function handleUploadFile(body) {
   try {
     const mimeType = body.mimeType || 'application/octet-stream';
     const bytes = Utilities.base64Decode(body.base64Data);
+    if (fsafeRunName_(body.name) || fsafeRunBody_(fsafeStr_(bytes.slice(0, 4096)))) return { error: '「' + body.name + '」은 실행되는 파일이라 넣지 않았습니다.' }; // [2027-01-02] FileSafe.js
     const blob = Utilities.newBlob(bytes, mimeType, body.name);
     if (body.replaceSameName && !/^text\/|json$|xml$|javascript$/.test(mimeType)) { try { const ex = folder.getFilesByName(String(body.name)); if (ex.hasNext()) { const f0 = ex.next(); Drive.Files.update({}, f0.getId(), blob); return { id: f0.getId(), name: f0.getName(), url: f0.getUrl(), updated: true }; } } catch (e) { return { error: '같은 이름 파일 갱신 중 오류: ' + e.message }; } }
     if (body.replaceSameName) { try { const ex = folder.getFilesByName(String(body.name)); if (ex.hasNext()) { const f0 = ex.next(); f0.setContent(Utilities.newBlob(bytes).getDataAsString('UTF-8')); return { id: f0.getId(), name: f0.getName(), url: f0.getUrl(), updated: true }; } } catch (e) {} }
@@ -7255,7 +7256,7 @@ function runTemplateReview_() {
       + '전부 문제/패턴이 없으면 정확히 이 한 단어만 답하라: NO_ISSUES\n\n'
       + '템플릿 이름별로 "## 템플릿이름" 제목 아래 발견한 내용과, 원본에 구체적으로 어떤 줄을 어떻게 바꾸면 좋을지 제안을 적어라. '
       + '코드 용어나 함수 이름은 쓰지 말고, 실제 문서에 쓰인 항목 이름과 문장으로만 설명해라(이 메모를 읽는 사람은 개발자가 아니라 세무사다).\n\n'
-      + sections.join('\n\n---\n\n');
+      + docGuard_() + '\n\n' + sections.join('\n\n---\n\n');
 
     const response = UrlFetchApp.fetch('https://api.anthropic.com/v1/messages', {
       method: 'post',
@@ -10536,7 +10537,7 @@ function handleGenerateReportContent(body) {
     '- 세무 실무 사례를 소개하되, 실제 사건을 그대로 옮기지 말고 "이런 상황에서는 이런 점을 주의해야 한다"는 교훈 중심으로 재구성\n' +
     '- 마크다운으로 작성(제목이 있는 경우 #, 소제목은 ##)\n' +
     '- 끝에 "※ 개별 상황에 따라 결과가 달라질 수 있으니 반드시 전문가와 상담하세요."라는 문구로 마무리\n\n' +
-    '=== 원본 보고서 내용 ===\n' + cxMask_(content.slice(0, 8000)); // [2026.10.20 보안] 공개 글 재료 — 주민·전화·계좌는 AI에 보내기 전 가림
+    docGuard_() + '\n\n=== 원본 보고서 내용 ===\n' + cxMask_(content.slice(0, 8000)); // [2026.10.20 보안] 공개 글 재료 — 주민·전화·계좌는 AI에 보내기 전 가림
 
   try {
     const response = UrlFetchApp.fetch('https://api.anthropic.com/v1/messages', {
